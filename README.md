@@ -30,3 +30,5 @@ python3 -m scripts.compare_variants runs
 A calibração mede as janelas de 5, 10, 15 e 20 segundos. Para medir a detecção, use `--examples exemplos.json` com uma lista de objetos contendo `window_s`, `type`, `source_ip` e `pcap`. Cada arquivo deve conter somente a primeira janela rotulada do evento. O comparador exige quatro variantes por cenário, máquina e repetição. Os pesos do DDQN original dependem da representação antiga. Os construtores de redes Q e a política de inferência estão em `coord_seg_sla/baselines`.
 
 [Arquitetura e formato dos dados](docs/ARQUITETURA.md) · [Multi-instância](docs/MULTI_INSTANCIA.md) · [Snort](docs/SNORT.md) · [Origens](docs/ORIGENS.md) · [Licenças](docs/LICENCAS.md) · [Limitações](docs/PROBLEMAS_CONHECIDOS.md)
+
+[Resultados medidos no WSL2](docs/VALIDACAO.md)

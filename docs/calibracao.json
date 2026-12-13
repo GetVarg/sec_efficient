@@ -1,0 +1,230 @@
+[
+  {
+    "window_s": 5,
+    "baseline_delta_over_slack": [
+      0.154076064104588,
+      0.0032841605969259877,
+      0.01841213855953838,
+      0.00016367021903481585,
+      0.0065815273621764305,
+      0.005827105956309464,
+      0.00817215589641827,
+      0.008450869720928912,
+      0.00972788247417008,
+      0.0004939619819726017,
+      0.0036439336288248856,
+      13.791284069081431
+    ],
+    "first_window_alerts": [],
+    "settling": [
+      {
+        "action": "replica_increase",
+        "seconds": 5
+      },
+      {
+        "action": "replica_decrease",
+        "seconds": 5
+      },
+      {
+        "action": "replica_expand",
+        "seconds": 5
+      },
+      {
+        "action": "replica_shrink",
+        "seconds": 5
+      },
+      {
+        "action": "port_hopping",
+        "seconds": 5
+      },
+      {
+        "action": "bw_decrease",
+        "seconds": 5
+      },
+      {
+        "action": "bw_increase",
+        "seconds": 5
+      },
+      {
+        "action": "redirect",
+        "seconds": 5
+      }
+    ],
+    "processing_s": [
+      2.9483595259998765,
+      2.5147760429999835,
+      2.7721452099999624
+    ]
+  },
+  {
+    "window_s": 10,
+    "baseline_delta_over_slack": [
+      0.013300024630300632,
+      0.0076252226762002434,
+      0.00579018208076089,
+      0.0044297542153095,
+      0.011462164596679167,
+      0.0011734057199707124,
+      0.005236674552556882,
+      0.003579202511192112,
+      0.004976221825222651,
+      0.006166830413330204,
+      0.00690921507946675,
+      39.609336870521545
+    ],
+    "first_window_alerts": [],
+    "settling": [
+      {
+        "action": "replica_increase",
+        "seconds": 10
+      },
+      {
+        "action": "replica_decrease",
+        "seconds": 10
+      },
+      {
+        "action": "replica_expand",
+        "seconds": 10
+      },
+      {
+        "action": "replica_shrink",
+        "seconds": 10
+      },
+      {
+        "action": "port_hopping",
+        "seconds": 10
+      },
+      {
+        "action": "bw_decrease",
+        "seconds": 10
+      },
+      {
+        "action": "bw_increase",
+        "seconds": 10
+      },
+      {
+        "action": "redirect",
+        "seconds": 10
+      }
+    ],
+    "processing_s": [
+      4.50111982999988,
+      7.29277163200004,
+      5.337044408999873
+    ]
+  },
+  {
+    "window_s": 15,
+    "baseline_delta_over_slack": [
+      0.0011957580066450032,
+      0.0023290227498156107,
+      0.00036430501261512654,
+      0.008096931777922168,
+      0.009158195206026083,
+      0.0021901024838350846,
+      28.50111852660139,
+      0.007709546472729111,
+      0.006701950417503691,
+      0.001998408595438869,
+      0.9662114724011734,
+      0.0001290604791550226
+    ],
+    "first_window_alerts": [],
+    "settling": [
+      {
+        "action": "replica_increase",
+        "seconds": 15
+      },
+      {
+        "action": "replica_decrease",
+        "seconds": 15
+      },
+      {
+        "action": "replica_expand",
+        "seconds": 15
+      },
+      {
+        "action": "replica_shrink",
+        "seconds": 15
+      },
+      {
+        "action": "port_hopping",
+        "seconds": 15
+      },
+      {
+        "action": "bw_decrease",
+        "seconds": 15
+      },
+      {
+        "action": "bw_increase",
+        "seconds": 15
+      },
+      {
+        "action": "redirect",
+        "seconds": 15
+      }
+    ],
+    "processing_s": [
+      9.526425075000134,
+      9.883555068000078,
+      10.09843696400003
+    ]
+  },
+  {
+    "window_s": 20,
+    "baseline_delta_over_slack": [
+      0.0005609420194612301,
+      4.215267199624574e-05,
+      0.002325605275539328,
+      1.0,
+      0.0016694715340433296,
+      0.0007262623196569041,
+      0.0013528632880801168,
+      0.0011677526181355451,
+      0.004072018123238768,
+      0.0007609497087732609,
+      0.0004729264341135563,
+      0.0017666486933542833
+    ],
+    "first_window_alerts": [],
+    "settling": [
+      {
+        "action": "replica_increase",
+        "seconds": 20
+      },
+      {
+        "action": "replica_decrease",
+        "seconds": 20
+      },
+      {
+        "action": "replica_expand",
+        "seconds": 20
+      },
+      {
+        "action": "replica_shrink",
+        "seconds": 20.183692586999996
+      },
+      {
+        "action": "port_hopping",
+        "seconds": 20
+      },
+      {
+        "action": "bw_decrease",
+        "seconds": 20
+      },
+      {
+        "action": "bw_increase",
+        "seconds": 20
+      },
+      {
+        "action": "redirect",
+        "seconds": 20
+      }
+    ],
+    "processing_s": [
+      16.36477292299992,
+      13.917966072000127,
+      14.318373585000018
+    ]
+  }
+]
