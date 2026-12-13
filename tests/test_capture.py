@@ -28,8 +28,9 @@ def test_capture_kpis(tmp_path):
             for h in hosts
         ]
         with capture(edge, edge_ports), capture(client, access_ports):
-            net.sample(1.0)
+            probes = net.sample(1.0)
         metrics = read_kpis(edge, client, net.endpoints(), 1.0)
-        assert all(
-            m["throughput_bps"] > 1 and m["latency_s"] < 30 for m in metrics.values()
-        )
+        # vazão: do pcap (fluxo D-ITG real)
+        assert all(m["throughput_bps"] > 1 for m in metrics.values())
+        # latência do SLA: da sonda, que é o que o ambiente passa a usar
+        assert all(p["latency_s"] < 30 for p in probes.values())
