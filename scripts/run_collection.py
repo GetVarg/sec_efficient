@@ -23,6 +23,7 @@ def main():
     p.add_argument("--cfg", required=True)
     p.add_argument("--output", type=Path, default=ROOT / "runs")
     p.add_argument("--repetitions", type=int, default=1)
+    p.add_argument("--attack", action="store_true", help="gera variantes com ataque (AD/A0)")
     args = p.parse_args()
     if not 0 <= args.worker_global_id < args.num_workers_global or args.repetitions < 1:
         p.error("Partição ou repetições inválidas")
@@ -47,6 +48,7 @@ def main():
                         args.policy,
                         rep,
                         model,
+			attack=args.attack,
                     )
                 )
 

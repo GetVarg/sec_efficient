@@ -282,21 +282,22 @@ class Fabric:
                     proc.wait()
 
     def attack(self, victims, attack_type):
-        """Inicia a inundação dos serviços em `victims`. Reutiliza o
-        external/SMART/network/ScapyFlooding.py. Rede Mininet isolada."""
-        from coord_seg_sla import ROOT
-        tool = str(ROOT / "external/SMART/network/ScapyFlooding.py")
+        """Inicia a inundacao dos servicos em `victims` com ferramentas nativas
+        (ping -f para ICMP, hping3 para SYN), rapidas o bastante para disparar o
+        detector. Rede Mininet isolada."""
         kind = attack_type.upper()
         if kind not in ("ICMP", "SYN"):
-            raise ValueError("Tipos suportados nesta versão: ICMP, SYN")
+            raise ValueError("Tipos suportados nesta versao: ICMP, SYN")
         for group in victims:
             if group in self._floods:
                 continue
             atk, vip = self.attackers[group], self.services[group].vip
+            if kind == "ICMP":
+                cmd = ["ping", "-i", "0.002", "-q", vip]
+            else:
+                cmd = ["hping3", "-S", "-p", "80", "--flood", "-q", vip]
             self._floods[group] = atk.popen(
-                [sys.executable, tool, "-ip", vip, "-p", "80", "-att", kind],
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
+                cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
             )
 
     def stop_attack(self, victims=None):

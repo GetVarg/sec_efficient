@@ -90,9 +90,10 @@ class SmartEnv(EntityEnv):
             metrics["jitter_s"] = probe["jitter_s"]
             # throughput continua do pcap: é o fluxo D-ITG real, usado na utilização
         alerts = run_snort_on_pcap(cap, self.cfg, self.folder / f"{label}.alerts.jsonl")
-        flags = alerts_to_host_flags(
-            alerts, {h.IP(): name for name, h in net.clients.items()}
-        )
+        ip_to_host = {h.IP(): name for name, h in net.clients.items()}
+        for group, ip in net.attacker_ips.items():
+            ip_to_host[ip] = net.groups[group][0]   # alerta do atacante marca o grupo
+        flags = alerts_to_host_flags(alerts, ip_to_host)
         obs = observe(
             net.groups,
             samples,
