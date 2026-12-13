@@ -29,3 +29,13 @@ python3 -m scripts.validate_snort tests/data/icmp-limiar.pcap --cfg /usr/local/e
 ```
 
 A fixture contém 48 ecos ICMP com origem 192.0.2.1 em um PCAP sintético gravado em disco. O parser exige um objeto JSON por linha, com os quatro campos configurados. Erros de processo e de parsing interrompem a execução. Atribuição ao host usa o IP de origem. Os limites provisórios por origem e por segundo são 40 ecos ICMP, 100 datagramas UDP, 50 SYN e 30 requisições HTTP reconhecidas. O filtro gera eventos depois de ultrapassar o limite. Valide sensibilidade e falsos alarmes com capturas independentes antes de tirar conclusões sobre tipos de carga.
+
+## Detecção de camada 7 sem http_inspect
+
+As regras de GET (sid 1000004) e POST (sid 1000005) casam o método HTTP como
+**conteúdo bruto** (`content:"GET "` / `content:"POST "` em TCP porta 80), em vez de
+`http_method`. Isso dispensa o inspetor HTTP (`http_inspect`) e sua configuração de
+binder/porta no `snort.lua`: basta a reassembly TCP padrão (`stream_tcp`), presente na
+configuração base do Snort. Foi a mudança que fez o flood HTTP passar de falso-negativo
+(`fn`) a detectado (`tp`). Validar rodando o Snort sobre um pcap de borda capturado
+durante um A0 HTTP e conferir que a regra 1000004 dispara com `src` = IP do atacante.

@@ -13,3 +13,11 @@
 | Snort 3 | 3.13.3.0 | Executável externo. Configuração complementar e regras locais |
 
 O código de rede, o coletor, os modelos auxiliares e os testes foram escritos para este projeto. Os componentes originais de HTTP, agrupamento, TCP e intermediação continuam acessíveis no submódulo SMART.
+
+## Ataques (tipos do SMART)
+
+Os 7 tipos de ataque (`ICMP, SYN, TCP, UDP, HTTP, POST, STRESS`) seguem a
+especificação do SMART (`Main.get_supported_attack_types` e o disparo via MHDDoS/
+ScapyFlooding no `network/ApiManager.py`), mas são **reimplementados** com ferramentas
+nativas (`ping`, `hping3`, `ab`, `conn_flood.py`), sem vendorizar o MHDDoS. Ver
+`docs/ATAQUES.md`.
