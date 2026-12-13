@@ -4,6 +4,7 @@ import argparse
 import csv
 import json
 import sys
+from contextlib import redirect_stdout
 from pathlib import Path
 
 TYPES = {"ICMP", "TCP", "UDP", "SYN", "HTTP", "POST", "STRESS"}
@@ -61,7 +62,8 @@ if __name__ == "__main__":
         if not args.cfg:
             p.error("Informe evidências existentes ou --cfg para medir na rede")
         examples = json.loads(args.examples.read_text()) if args.examples else []
-        evidence = list(measure(args.cfg, examples, args.worker))
+        with redirect_stdout(sys.stderr):
+            evidence = list(measure(args.cfg, examples, args.worker))
         if args.save:
             args.save.write_text(json.dumps(evidence, indent=2))
     rows = list(evaluate(evidence))

@@ -21,17 +21,13 @@ def test_capture_kpis(tmp_path):
         Instance(0), ROOT / "configs/smart_topologies/hosts-toplogy-6hosts.json", 0
     ) as net:
         edge, client = tmp_path / "edge.pcapng", tmp_path / "client.pcapng"
-        with (
-            capture(edge, [net.links[net.edge, p].name for p in net.transit.values()]),
-            capture(
-                client,
-                [
-                    net.links[net.access[g], net.clients[h]].name
-                    for g, hosts in net.groups.items()
-                    for h in hosts
-                ],
-            ),
-        ):
+        edge_ports = [net.links[net.edge, p].name for p in net.transit.values()]
+        access_ports = [
+            net.links[net.access[g], net.clients[h]].name
+            for g, hosts in net.groups.items()
+            for h in hosts
+        ]
+        with capture(edge, edge_ports), capture(client, access_ports):
             net.sample(1.0)
         metrics = read_kpis(edge, client, net.endpoints(), 1.0)
         assert all(

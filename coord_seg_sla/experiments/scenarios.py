@@ -1,5 +1,6 @@
 import hashlib
 import json
+import math
 import random
 import yaml
 from coord_seg_sla import ROOT
@@ -31,7 +32,13 @@ def bank(path=ROOT / "configs/scenarios.yaml"):
 
 
 def windows(phases, seconds):
-    if seconds <= 0 or any(t < 0 for t in phases) or not sum(phases):
+    if (
+        len(phases) != 3
+        or not math.isfinite(seconds)
+        or seconds <= 0
+        or any(not math.isfinite(t) or t < 0 for t in phases)
+        or not sum(phases)
+    ):
         raise ValueError("Durações inválidas")
     for name, remaining in zip(("antes", "durante", "depois"), phases):
         while remaining > 1e-9:

@@ -51,7 +51,9 @@ def test_merge_and_pair(tmp_path):
         meta = make_run(folder, variant)
         rows = list(records(folder / "steps.csv"))
         pairs.append((meta, rows))
-        assert report(folder, 2)["groups"]["s1"]["violation"]["A"] == 2
+        summary = report(folder, 2)
+        assert summary["groups"]["s1"]["violation"]["A"] == 2
+        assert summary["classes"]["padrao"]["D"] == 2
     assert all(r["A_ind"] == r["A_evit"] == 0 for r in compare(pairs))
     with pytest.raises(ValueError):
         compare(pairs[:-1])

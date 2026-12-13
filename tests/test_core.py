@@ -102,3 +102,16 @@ def test_scenarios():
         ("depois", 1),
     ]
     assert all(row[1:] == (None, None, None, None) for row in evaluate([]))
+
+
+def test_smart_actions():
+    from coord_seg_sla.net.smart_actions import translate
+    from coord_seg_sla.core.types import Action
+
+    groups = {"s101": ["h1"], "s102": ["h2"]}
+    links = [("s101", "s0"), ("s102", "s0")]
+    assert translate("bw:s0:s102:1", groups, links) == Action(3, "bw_increase")
+    assert translate("redirect:h2:through:s101", groups, links) == Action(
+        1, "redirect:s101"
+    )
+    assert translate("NO_ACTION", groups, links) == Action(None, "NOTHING")

@@ -10,6 +10,7 @@ from coord_seg_sla.core.sla import load_classes
 from coord_seg_sla.core.types import Action, StepRecord
 from coord_seg_sla.detection.snort import run_snort_on_pcap, alerts_to_host_flags
 from coord_seg_sla.net.smart_network.kpis import read_kpis
+from coord_seg_sla.net.smart_actions import translate
 
 
 def import_episode(description, cfg, destination):
@@ -63,7 +64,14 @@ def import_episode(description, cfg, destination):
                 truth["source_groups"] = [
                     g for g, hosts in groups.items() if sources.intersection(hosts)
                 ]
-                action = Action(**step["action"])
+                raw_action = step["action"]
+                if isinstance(raw_action, str):
+                    links = meta.get(
+                        "controlled_links", [(g, "s0") for g in sorted(groups)]
+                    )
+                    action = translate(raw_action, groups, links)
+                else:
+                    action = Action(**raw_action)
                 category = classify(action, truth.get("attacker_path", []))
                 if meta["variant"].endswith("0") and category != "nada":
                     raise ValueError("Ação incompatível com o controle")

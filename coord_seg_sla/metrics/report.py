@@ -2,6 +2,7 @@
 
 import csv
 import json
+from collections import defaultdict
 from coord_seg_sla.core.types import Action, Observation, StepRecord
 from coord_seg_sla.core.sla import load_classes, excess
 from .metrics import cost, containment, detection, violations
@@ -26,6 +27,7 @@ def report(folder, recovery_s):
     rows = list(records(folder / "steps.csv"))
     classes, groups = load_classes(), {}
     durations = [r.duration_s for r in rows]
+    by_class = defaultdict(list)
     for i, (group, cls) in enumerate(sorted(meta["scenario"]["classes"].items())):
         limits = classes[cls]
         values = [
@@ -38,13 +40,21 @@ def report(folder, recovery_s):
         # A regra do Snort atribui alertas à origem. A vítima pode estar em outro grupo.
         labels = [int(group in r.ground_truth.get("source_groups", [])) for r in rows]
         flags = [r.observation.attack_detected[i] for r in rows]
+        by_class[cls].append(values)
         groups[group] = dict(
             sla_class=cls,
+            excess=values,
             violation=violations(values, durations, recovery_s),
             detection=detection(flags, labels, durations),
         )
     return dict(
-        groups=groups, cost=cost(rows), delivered_attacker_packets=containment(rows)
+        groups=groups,
+        classes={
+            cls: violations([max(v) for v in zip(*series)], durations, recovery_s)
+            for cls, series in by_class.items()
+        },
+        cost=cost(rows),
+        delivered_attacker_packets=containment(rows),
     )
 
 

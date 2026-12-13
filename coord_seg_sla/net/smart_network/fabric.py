@@ -20,6 +20,8 @@ class Fabric:
         for host, spec in self.topology.items():
             groups[spec["default_path_switch"]].append(host)
         self.groups = dict(sorted(groups.items()))
+        if not self.groups or type(reserve) is not int or reserve < 0:
+            raise ValueError("Topologia vazia ou número de reservas inválido")
         self.reserve = reserve
         self.paths = {g: g for g in self.groups}
         self.bandwidth = {g: 10.0 for g in self.groups}

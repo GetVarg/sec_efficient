@@ -5,6 +5,13 @@ from coord_seg_sla.metrics.metrics import paired_areas
 from coord_seg_sla.core.sla import excess, load_classes
 
 
+def victims(truth):
+    value = truth["victim"]
+    if isinstance(value, list):
+        return set(value)
+    return {value} if value is not None else set()
+
+
 def compare(runs):
     """Pareia AD/A0 por cenário, repetição, relógio e máquina antes de integrar."""
     pairs = defaultdict(dict)
@@ -20,6 +27,10 @@ def compare(runs):
         if set(variants) != {"AD", "A0", "0D", "00"}:
             raise ValueError("Pareamento incompleto")
         meta, ad = variants["AD"]
+        if any(other["scenario"] != meta["scenario"] for other, _ in variants.values()):
+            raise ValueError("Configuração do cenário difere entre variantes")
+        if variants["0D"][0].get("policy") != meta.get("policy"):
+            raise ValueError("AD e 0D precisam da mesma política")
         a0 = variants["A0"][1]
         grid = [(r.step, r.duration_s) for r in ad]
         if any(
@@ -46,7 +57,7 @@ def compare(runs):
                 slots = [
                     t
                     for t, r in enumerate(a0)
-                    if (group == r.ground_truth["victim"]) == targeted
+                    if (group in victims(r.ground_truth)) == targeted
                 ]
                 areas = paired_areas(
                     [one[t] for t in slots],

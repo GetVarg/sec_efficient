@@ -18,6 +18,12 @@ A coleta publica `pronto` por renomeação no mesmo sistema de arquivos. O manif
 
 ## Episódios pré-gravados
 
+O relatório por classe usa o maior excesso entre seus grupos a cada janela. A duração da violação corresponde ao tempo com pelo menos um grupo em violação. Um grupo com duas violações simultâneas conta uma vez na duração.
+
+Para avaliar um checkpoint compatível, salve o modelo Keras em `model.keras` e o catálogo ordenado das saídas em `actions.json` no mesmo diretório. Cada entrada do catálogo tem `entity_index` e `action_type`. Execute a coleta com `--policy dqn_loaded --model CAMINHO`. A inferência escolhe o maior valor Q entre as ações aplicáveis.
+
+O importador aceita uma ação por entidade ou a string original de banda, redirecionamento ou inação do SMART. Para a tradução de banda, `controlled_links` lista os pares de switches na ordem das linhas de enlace. Na ausência da lista, assume-se um enlace de cada switch de grupo até `s0`.
+
 `python3 -m scripts.import_episode descricao.json --cfg /usr/local/etc/snort/snort.lua --output runs/importado` recebe a descrição de uma execução real. Os caminhos de captura são relativos à descrição. O cabeçalho contém `scenario` (id, seed e classes por switch), `groups` (hosts de cada switch), `endpoints` (par IP do host e VIP), `machine`, `worker`, `variant`, `policy`, `repetition`, `timing`, `commit` e `steps`. Em cada passo registre:
 
 - `duration_s`, `edge_pcap`, `client_pcap`, `action` com índice de entidade e tipo.
