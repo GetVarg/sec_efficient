@@ -29,6 +29,9 @@ class Fabric:
         self.services, self.clients, self.access, self.transit = {}, {}, {}, {}
         self.links = {}
         self.receivers = []
+        self.attackers = {}        # grupo -> host atacante
+        self.attacker_ips = {}     # grupo -> IP do atacante
+        self._floods = {}          # grupo -> processo de inundação em curso
         self.net = Mininet(
             controller=None,
             switch=OVSSwitch,
@@ -96,6 +99,13 @@ class Fabric:
                 )
                 self.join(host, access)
                 self.clients[name] = host
+            atk = self.net.addHost(
+                self.instance.name(f"k{i}"),
+                ip=f"10.253.0.{i + 1}/8",
+                mac=f"02:ac:00:00:00:{i + 1:02x}",
+            )
+            self.join(atk, access)
+            self.attackers[group] = atk
         for access in self.access.values():
             for path in self.transit.values():
                 self.join(access, path)
@@ -141,6 +151,26 @@ class Fabric:
                         f"priority=120,in_port={self.port(path, self.edge)},ip,nw_dst={ip},"
                         f"actions=output:{self.port(path, access)}",
                     )
+
+        # Atacantes: mesmas rotas de um cliente, mas fora de self.groups,
+        # logo não entram na observação nem na medição. Ambiente isolado.
+        for group in self.groups:
+            atk = self.attackers[group]
+            self.attacker_ips[group] = atk.IP()
+            access, path = self.access[group], self.transit[group]
+            for svc in self.services.values():
+                atk.setARP(svc.vip, svc.mac)
+                for backend in svc.pool:
+                    backend.setARP(atk.IP(), atk.MAC())
+            of(access, "add-flow",
+               f"in_port={self.port(access, atk)},actions=output:{self.port(access, path)}")
+            of(self.edge, "add-flow",
+               f"priority=90,ip,nw_dst={atk.IP()},actions=output:{self.port(self.edge, path)}")
+            of(path, "add-flow",
+               f"priority=120,in_port={self.port(path, self.edge)},ip,nw_dst={atk.IP()},"
+               f"actions=output:{self.port(path, access)}")
+            of(access, "add-flow",
+               f"priority=120,ip,nw_dst={atk.IP()},actions=output:{self.port(access, atk)}")
 
     def route(self, group, target):
         access, path = self.access[group], self.transit[target]
@@ -251,8 +281,36 @@ class Fabric:
                     proc.kill()
                     proc.wait()
 
+    def attack(self, victims, attack_type):
+        """Inicia a inundação dos serviços em `victims`. Reutiliza o
+        external/SMART/network/ScapyFlooding.py. Rede Mininet isolada."""
+        from coord_seg_sla import ROOT
+        tool = str(ROOT / "external/SMART/network/ScapyFlooding.py")
+        kind = attack_type.upper()
+        if kind not in ("ICMP", "SYN"):
+            raise ValueError("Tipos suportados nesta versão: ICMP, SYN")
+        for group in victims:
+            if group in self._floods:
+                continue
+            atk, vip = self.attackers[group], self.services[group].vip
+            self._floods[group] = atk.popen(
+                [sys.executable, tool, "-ip", vip, "-p", "80", "-att", kind],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+
+    def stop_attack(self, victims=None):
+        """Para a inundação dos grupos indicados (ou de todos)."""
+        alvos = list(self._floods) if victims is None else list(victims)
+        for group in alvos:
+            proc = self._floods.pop(group, None)
+            if proc and proc.poll() is None:
+                proc.kill()
+                proc.wait()
+
     def __exit__(self, *args):
         try:
+            self.stop_attack()
             for proc in self.receivers:
                 proc.kill()
                 proc.wait()

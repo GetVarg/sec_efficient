@@ -23,6 +23,7 @@ def bank(path=ROOT / "configs/scenarios.yaml"):
             topology=topology,
             phases=config["phase_seconds"],
             reserve=config["reserve_per_service"],
+            attack=config.get("attack"),
             classes={g: rng.choice(config["sla_classes"]) for g in groups},
         )
         scenario["id"] = hashlib.sha256(

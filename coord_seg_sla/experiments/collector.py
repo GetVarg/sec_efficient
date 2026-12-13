@@ -7,11 +7,12 @@ from coord_seg_sla.core.seeding import derive_seed
 from .policies import Policy
 
 
-def collect(root, instance, scenario, timing, cfg, name, repetition=0, model=None):
+def collect(root, instance, scenario, timing, cfg, name, repetition=0, model=None, attack=False):
     from coord_seg_sla.net.smart_env import SmartEnv
 
-    variant = "00" if name == "nothing" else "0D"
-    run = f"{scenario['id']}-{name}-r{repetition}"
+    idle = name == "nothing"
+    variant = ("A" if attack else "0") + ("0" if idle else "D")
+    run = f"{scenario['id']}-{variant}-{name}-r{repetition}"
     destination = root / f"w{instance.worker_id}" / run / "pronto"
     with atomic_folder(destination) as stage:
         env = SmartEnv(instance, scenario, timing, cfg, stage, variant)

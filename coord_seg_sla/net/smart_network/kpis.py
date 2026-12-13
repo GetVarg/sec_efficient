@@ -39,3 +39,13 @@ def read_kpis(edge_capture, client_capture, endpoints, duration):
             throughput_bps=calc.calculate_throughput(batch, ip, vip, 80, duration),
         )
     return result
+
+def count_from(pcap_path, ips):
+    """Conta pacotes IP de origem em `ips` numa captura (para contenção)."""
+    counts = {ip: 0 for ip in ips}
+    if not counts:
+        return counts
+    for packet in rdpcap(str(pcap_path)):
+        if IP in packet and packet[IP].src in counts:
+            counts[packet[IP].src] += 1
+    return counts
