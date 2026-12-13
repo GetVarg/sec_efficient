@@ -79,7 +79,16 @@ class SmartEnv(EntityEnv):
         start = time.monotonic()
         samples = read_kpis(cap, client_cap, net.endpoints(), duration)
         for name, metrics in samples.items():
-            metrics["probe"] = probes[name]
+            probe = probes[name]
+            # guarda o cálculo do pcap (SMART) só para análise
+            metrics["pcap"] = {
+                k: metrics[k] for k in ("latency_s", "jitter_s", "throughput_bps")
+            }
+            metrics["probe"] = probe
+            # latência e jitter do SLA vêm da sonda (ida-e-volta HTTP, sem casar seq/ack)
+            metrics["latency_s"] = probe["latency_s"]
+            metrics["jitter_s"] = probe["jitter_s"]
+            # throughput continua do pcap: é o fluxo D-ITG real, usado na utilização
         alerts = run_snort_on_pcap(cap, self.cfg, self.folder / f"{label}.alerts.jsonl")
         flags = alerts_to_host_flags(
             alerts, {h.IP(): name for name, h in net.clients.items()}
