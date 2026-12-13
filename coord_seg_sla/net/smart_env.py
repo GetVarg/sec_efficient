@@ -14,6 +14,10 @@ from coord_seg_sla.experiments.policies import IDLE
 from .smart_network.fabric import Fabric
 from .smart_network.capture import capture
 from .smart_network.kpis import read_kpis
+from .smart_network.kpis import read_kpis, count_from
+from .attackers_remtd import TargetSelector
+from random import Random
+from coord_seg_sla.core.seeding import derive_seed
 
 
 class SmartEnv(EntityEnv):
@@ -32,6 +36,13 @@ class SmartEnv(EntityEnv):
         self.close()
         self.seed, self.index = seed, 0
         self.reward = SmartReward()
+        # --- preparação do ataque (antes de a rede existir) ---
+        attack = self.scenario.get("attack")
+        self.attack_on = self.variant in ("AD", "A0") and attack is not None
+        self.attack_type = attack["type"] if attack else None
+        self.selector = None
+        self.last_obs = None
+        # ------------------------------------------------------
         self.schedule = list(
             windows(self.scenario["phases"], self.timing["capture_window_s"])
         )
@@ -39,10 +50,19 @@ class SmartEnv(EntityEnv):
         fabric = Fabric(self.instance, topology, self.scenario["reserve"])
         self.fabric = fabric.__enter__()
         try:
-            return self.measure(self.timing["capture_window_s"], "initial")[0]
+            if self.attack_on:
+                self.selector = TargetSelector(
+                    attack["profile"],
+                    list(fabric.groups),
+                    Random(derive_seed(seed, "attack")),
+                )
+            obs = self.measure(self.timing["capture_window_s"], "initial")[0]
+            self.last_obs = obs
+            return obs
         except BaseException:
             self.close()
             raise
+        
 
     def measure(self, duration, label):
         net = self.fabric
@@ -73,6 +93,7 @@ class SmartEnv(EntityEnv):
             net.bandwidth,
             net.paths,
         )
+        self.delivered = count_from(cap, list(net.attacker_ips.values()))
         if not self.timing["save_step_pcap"]:
             cap.unlink()
             client_cap.unlink()
@@ -126,18 +147,41 @@ class SmartEnv(EntityEnv):
         if self.index >= len(self.schedule):
             raise ValueError("Episódio encerrado")
         net = self.fabric
+        phase, duration = self.schedule[self.index]
+        victims = set()
+        if self.attack_on and phase == "durante":
+            util = {
+                g: self.last_obs.kpi[i][12]
+                for i, g in enumerate(sorted(net.groups))
+            }
+            victims = self.selector.choose(util)
+            net.stop_attack(set(net.groups) - victims)
+            net.attack(victims, self.attack_type)
+        else:
+            net.stop_attack()
         added = self.apply(action)
         phase, duration = self.schedule[self.index]
         observation, samples, elapsed = self.measure(duration, str(self.index))
         score = self.reward.evaluate(
             list(samples.values()), action == IDLE, True, added
         )
+        attacker_ips = {net.attacker_ips[g] for g in victims}
         truth = dict(
-            attackers=[],
-            attack_type=None,
-            victim=None,
+            attackers=sorted(attacker_ips),
+            attack_type=self.attack_type if victims else None,
+            victim=sorted(victims),
+            source_groups=sorted(victims),
             legitimate=samples,
-            attacker_metrics={},
+            attacker_metrics={
+                net.attackers[g].name: {
+                    "delivered_packets": self.delivered.get(net.attacker_ips[g], 0)
+                }
+                for g in victims
+            },
+            delivered_packets={
+                net.attackers[g].name: self.delivered.get(net.attacker_ips[g], 0)
+                for g in victims
+            },
         )
         resources = dict(
             phase=phase,
