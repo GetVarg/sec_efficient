@@ -1,5 +1,6 @@
 import fcntl
 import json
+import re
 import subprocess
 import sys
 from collections import defaultdict
@@ -100,6 +101,8 @@ class Fabric:
                 self.join(access, path)
         self.net.build()
         self.net.start()
+        for group in self.groups:
+            self.shape(group, self.bandwidth[group], verify_first=True)
         for group, hosts in self.groups.items():
             svc = self.services[group]
             access = self.access[group]
@@ -163,10 +166,31 @@ class Fabric:
                 )
         self.paths[group] = target
 
-    def shape(self, group, mbps):
+    def shape(self, group, mbps, verify_first=False):
         path = self.transit[group]
         for ends in [(path, self.edge), (self.edge, path)]:
-            self.links[ends].config(bw=mbps)
+            interface = self.links[ends]
+            for attempt in range(3):
+                if attempt or not verify_first:
+                    interface.config(bw=mbps)
+                table = subprocess.run(
+                    ["tc", "class", "show", "dev", interface.name],
+                    capture_output=True,
+                    text=True,
+                    check=True,
+                )
+                match = re.search(
+                    r"\bclass htb 5:1\b[^\n]*?\brate ([\d.]+)([KMG]?)bit\b",
+                    table.stdout,
+                )
+                if match:
+                    factor = {"": 1.0, "K": 1e3, "M": 1e6, "G": 1e9}[match[2]]
+                    if abs(float(match[1]) * factor - mbps * 1e6) < 1000:
+                        break
+            else:
+                raise RuntimeError(
+                    f"Banda de {mbps} Mbit/s não confirmada em {interface.name}"
+                )
         self.bandwidth[group] = mbps
 
     def endpoints(self):
