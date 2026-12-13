@@ -1,0 +1,4 @@
+alert icmp any any -> any any (msg:"Volume ICMP de origem"; itype:8; detection_filter:track by_src,count 40,seconds 1; sid:1000001; rev:1;)
+alert udp any any -> any any (msg:"Volume UDP de origem"; detection_filter:track by_src,count 100,seconds 1; sid:1000002; rev:1;)
+alert tcp any any -> any any (msg:"Volume SYN de origem"; flags:S; detection_filter:track by_src,count 50,seconds 1; sid:1000003; rev:1;)
+alert http any any -> any any (msg:"Volume de requisicoes HTTP de origem"; http_method; pcre:"/^(GET|POST|HEAD)$/"; detection_filter:track by_src,count 30,seconds 1; sid:1000004; rev:1;)

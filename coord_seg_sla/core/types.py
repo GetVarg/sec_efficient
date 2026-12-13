@@ -1,0 +1,42 @@
+from dataclasses import dataclass
+from enum import Enum
+from typing import Optional
+
+
+class EntityType(str, Enum):
+    HOST_GROUP = "HOST_GROUP"
+    LINK = "LINK"
+
+
+@dataclass(frozen=True)
+class Observation:
+    kpi: list
+    sla: list
+    attack_detected: list
+    entity_type: list
+    mask: list
+    global_features: list
+
+
+@dataclass(frozen=True)
+class Action:
+    entity_index: Optional[int]
+    action_type: str
+
+
+@dataclass
+class StepRecord:
+    episode: str
+    step: int
+    seed: int
+    variant: str
+    observation: Observation
+    action: Action
+    action_class: str
+    reward: float
+    ground_truth: dict
+    duration_s: float
+    machine: str
+    instance: int
+    processing_s: float
+    resources: dict

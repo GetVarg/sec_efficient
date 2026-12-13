@@ -1,0 +1,87 @@
+import select
+import subprocess
+import sys
+from pathlib import Path
+
+PROBE = str(Path(__file__).with_name("probe.py"))
+
+
+def of(switch, command, argument):
+    subprocess.run(
+        ["ovs-ofctl", "-O", "OpenFlow13", command, switch.name, argument], check=True
+    )
+
+
+class Service:
+    """Servidores em namespaces distintos atendem ao mesmo endereço virtual."""
+
+    def __init__(self, index, edge, pool, ports):
+        self.id = index + 1
+        self.vip = f"10.254.0.{self.id}"
+        self.mac = f"02:ab:00:00:00:{self.id:02x}"
+        self.edge, self.pool, self.ports = edge, pool, ports
+        self.active, self.port = 1, 8080
+        self.processes = []
+
+    def listen(self, port):
+        started = []
+        try:
+            for host in self.pool:
+                proc = host.popen(
+                    [sys.executable, PROBE, "server", self.vip, str(port), host.name],
+                    stdout=subprocess.PIPE,
+                )
+                started.append(proc)
+                if (
+                    not select.select([proc.stdout], [], [], 5)[0]
+                    or proc.stdout.readline().strip() != b"pronto"
+                ):
+                    raise RuntimeError("Servidor indisponível")
+        except BaseException:
+            self.stop(started)
+            raise
+        return started
+
+    @staticmethod
+    def stop(processes):
+        for proc in processes:
+            proc.terminate()
+            proc.wait(timeout=5)
+
+    def configure(self, initial=False):
+        buckets = ",".join(f"bucket=output:{p}" for p in self.ports[: self.active])
+        of(
+            self.edge,
+            "add-group" if initial else "mod-group",
+            f"group_id={self.id},type=select,{buckets}",
+        )
+        of(
+            self.edge,
+            "add-flow",
+            f"priority=150,tcp,nw_dst={self.vip},tp_dst=80,"
+            f"actions=mod_tp_dst:{self.port},group:{self.id}",
+        )
+
+    def start(self):
+        self.processes = self.listen(self.port)
+        self.configure(initial=True)
+
+    def apply(self, name):
+        if name == "port_hopping":
+            port = 8081 if self.port == 8080 else 8080
+            new = self.listen(port)
+            old, self.processes = self.processes, new
+            try:
+                self.port = port
+                self.configure()
+            finally:
+                self.stop(old)
+        else:
+            change = {
+                "replica_increase": 1,
+                "replica_expand": 2,
+                "replica_decrease": -1,
+                "replica_shrink": -2,
+            }[name]
+            self.active = min(len(self.pool), max(1, self.active + change))
+            self.configure()

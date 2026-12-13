@@ -1,0 +1,6 @@
+split: test
+count: 4
+phase_seconds: [5, 10, 5]
+topologies: [hosts-toplogy-6hosts.json, balanced-topo-15hosts.json]
+sla_classes: [critico, padrao, melhor_esforco]
+reserve_per_service: 2

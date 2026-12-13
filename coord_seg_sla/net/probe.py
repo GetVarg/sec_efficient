@@ -1,0 +1,65 @@
+"""Sondas TCP legítimas de baixa frequência, executadas no namespace do cliente."""
+
+import json
+import statistics
+import sys
+import time
+from http.server import BaseHTTPRequestHandler
+from socketserver import TCPServer
+
+
+class Handler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        body = (self.server.server_name + "\n").encode()
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *args):
+        pass
+
+
+def measure(ip, seconds):
+    import http.client
+
+    end = time.monotonic() + seconds
+    delays, replies, total = [], {}, 0
+    timestamps = []
+    while time.monotonic() < end:
+        start = time.monotonic()
+        conn = http.client.HTTPConnection(ip, 80, timeout=2)
+        try:
+            conn.request("GET", "/")
+            reply = conn.getresponse()
+            body = reply.read()
+            if reply.status != 200:
+                raise RuntimeError("Resposta HTTP inesperada")
+            backend = body.decode().strip()
+            replies[backend] = replies.get(backend, 0) + 1
+            total += len(body)
+            delays.append(time.monotonic() - start)
+            timestamps.append(time.monotonic())
+        finally:
+            conn.close()
+        time.sleep(min(0.2, max(0, end - time.monotonic())))
+    changes = [abs(a - b) for a, b in zip(delays, delays[1:])]
+    return dict(
+        latency_s=statistics.mean(delays),
+        jitter_s=statistics.mean(changes) if changes else 0.0,
+        throughput_bps=8 * total / seconds,
+        replies=replies,
+        transactions=list(zip(timestamps, delays)),
+    )
+
+
+if __name__ == "__main__":
+    role, addr, value = sys.argv[1:4]
+    if role == "server":
+        TCPServer.allow_reuse_address = True
+        server = TCPServer((addr, int(value)), Handler)
+        server.server_name = sys.argv[4]
+        print("pronto", flush=True)
+        server.serve_forever()
+    else:
+        print(json.dumps(measure(addr, float(value))))

@@ -1,0 +1,6 @@
+[submodule "external/SMART"]
+	path = external/SMART
+	url = https://github.com/shurok-khozam/smart
+[submodule "external/REMTD"]
+	path = external/REMTD
+	url = https://github.com/SEU-ProactiveSecurity-Group/RE-MTD

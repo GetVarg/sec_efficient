@@ -1,0 +1,59 @@
+"""Leitura do registro em CSV e cálculo de indicadores por grupo."""
+
+import csv
+import json
+from coord_seg_sla.core.types import Action, Observation, StepRecord
+from coord_seg_sla.core.sla import load_classes, excess
+from .metrics import cost, containment, detection, violations
+
+
+def records(path):
+    with path.open(encoding="utf8", newline="") as stream:
+        for row in csv.DictReader(stream):
+            for key in ("action", "observation", "ground_truth", "resources"):
+                row[key] = json.loads(row[key])
+            row["action"] = Action(**row["action"])
+            row["observation"] = Observation(**row["observation"])
+            for key in ("seed", "step", "instance"):
+                row[key] = int(row[key])
+            for key in ("duration_s", "processing_s", "reward"):
+                row[key] = float(row[key])
+            yield StepRecord(**row)
+
+
+def report(folder, recovery_s):
+    meta = json.loads((folder / "manifest.json").read_text())
+    rows = list(records(folder / "steps.csv"))
+    classes, groups = load_classes(), {}
+    durations = [r.duration_s for r in rows]
+    for i, (group, cls) in enumerate(sorted(meta["scenario"]["classes"].items())):
+        limits = classes[cls]
+        values = [
+            max(
+                excess(r.observation.kpi[i][2], limits["tolerable_latency_s"]),
+                excess(r.observation.kpi[i][6], limits["tolerable_jitter_s"]),
+            )
+            for r in rows
+        ]
+        # A regra do Snort atribui alertas à origem. A vítima pode estar em outro grupo.
+        labels = [int(group in r.ground_truth.get("source_groups", [])) for r in rows]
+        flags = [r.observation.attack_detected[i] for r in rows]
+        groups[group] = dict(
+            sla_class=cls,
+            violation=violations(values, durations, recovery_s),
+            detection=detection(flags, labels, durations),
+        )
+    return dict(
+        groups=groups, cost=cost(rows), delivered_attacker_packets=containment(rows)
+    )
+
+
+if __name__ == "__main__":
+    import argparse
+    from pathlib import Path
+
+    p = argparse.ArgumentParser()
+    p.add_argument("folder", type=Path)
+    p.add_argument("--recovery-s", type=float, required=True)
+    args = p.parse_args()
+    print(json.dumps(report(args.folder, args.recovery_s), indent=2))

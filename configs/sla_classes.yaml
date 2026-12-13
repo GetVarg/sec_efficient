@@ -1,0 +1,4 @@
+# TODO: justificar/medir no testbed. Limites em segundos.
+critico: {tolerable_latency_s: 0.0001, tolerable_jitter_s: 0.0001, max_latency_s: 1.25, max_jitter_s: 1.25}
+padrao: {tolerable_latency_s: 0.0002, tolerable_jitter_s: 0.0002, max_latency_s: 2.5, max_jitter_s: 2.5}
+melhor_esforco: {tolerable_latency_s: 0.0004, tolerable_jitter_s: 0.0004, max_latency_s: 5, max_jitter_s: 5}
