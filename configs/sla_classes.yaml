@@ -1,4 +1,4 @@
-# TODO: justificar/medir no testbed. Limites em segundos.
-critico: {tolerable_latency_s: 0.0001, tolerable_jitter_s: 0.0001, max_latency_s: 1.25, max_jitter_s: 1.25}
-padrao: {tolerable_latency_s: 0.0002, tolerable_jitter_s: 0.0002, max_latency_s: 2.5, max_jitter_s: 2.5}
-melhor_esforco: {tolerable_latency_s: 0.0004, tolerable_jitter_s: 0.0004, max_latency_s: 5, max_jitter_s: 5}
+# Limites de SLA. latencia/jitter em segundos; loss em fracao (0-1).
+critico: {tolerable_latency_s: 0.003, tolerable_jitter_s: 0.003, tolerable_loss: 0.001, max_latency_s: 0.05, max_jitter_s: 0.05}
+padrao: {tolerable_latency_s: 0.006, tolerable_jitter_s: 0.006, tolerable_loss: 0.01, max_latency_s: 0.1, max_jitter_s: 0.1}
+melhor_esforco: {tolerable_latency_s: 0.012, tolerable_jitter_s: 0.012, tolerable_loss: 0.05, max_latency_s: 0.2, max_jitter_s: 0.2}

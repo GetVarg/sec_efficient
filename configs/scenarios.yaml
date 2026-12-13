@@ -1,9 +1,9 @@
 split: test
-count: 4
+count: 1
 phase_seconds: [5, 10, 5]
 topologies: [hosts-toplogy-6hosts.json, balanced-topo-15hosts.json]
 sla_classes: [critico, padrao, melhor_esforco]
 reserve_per_service: 2
 attack:
   profile: SV        # SC | SV | MC | MV
-  type: SYN          # ICMP | SYN
+  type: HTTP          # ICMP | SYN

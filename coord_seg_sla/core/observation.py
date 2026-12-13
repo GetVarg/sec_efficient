@@ -38,18 +38,20 @@ def observe(groups, samples, flags, classes, assignments, bandwidth, paths):
             bandwidth[paths[name]] * 1e6
         )
         fraction = mean(flags[h] for h in hosts)
-        rows.append(row + [utilization, float(fraction > 0), fraction] + scaled)
+        loss = mean(samples[h].get("loss", 0.0) for h in hosts)
+        rows.append(row + [utilization, float(fraction > 0), fraction] + scaled + [loss])
         limits.append(
             [
                 sorted(classes).index(cls),
                 threshold["tolerable_latency_s"] - row[2],
                 threshold["tolerable_jitter_s"] - row[6],
+                threshold["tolerable_loss"] - loss,
             ]
         )
         alerts.append(int(fraction > 0))
     for link in names:
-        rows.append([bandwidth[link] / 10] + [0.0] * 26)
-        limits.append([0, 0, 0])
+        rows.append([bandwidth[link] / 10] + [0.0] * 27)
+        limits.append([0, 0, 0, 0])
         alerts.append(
             int(any(alerts[i] for i, name in enumerate(names) if paths[name] == link))
         )

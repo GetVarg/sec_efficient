@@ -26,10 +26,13 @@ def measure(ip, seconds):
     end = time.monotonic() + seconds
     delays, replies, total = [], {}, 0
     timestamps = []
+    attempts = failures = 0
     while time.monotonic() < end:
+        attempts += 1
         start = time.monotonic()
-        conn = http.client.HTTPConnection(ip, 80, timeout=2)
+        conn = None
         try:
+            conn = http.client.HTTPConnection(ip, 80, timeout=2)
             conn.request("GET", "/")
             reply = conn.getresponse()
             body = reply.read()
@@ -40,14 +43,22 @@ def measure(ip, seconds):
             total += len(body)
             delays.append(time.monotonic() - start)
             timestamps.append(time.monotonic())
+        except Exception:
+            failures += 1
         finally:
-            conn.close()
+            if conn is not None:
+                try:
+                    conn.close()
+                except Exception:
+                    pass
         time.sleep(min(0.2, max(0, end - time.monotonic())))
     changes = [abs(a - b) for a, b in zip(delays, delays[1:])]
+    loss = failures / attempts if attempts else 0.0
     return dict(
-        latency_s=statistics.mean(delays),
+        latency_s=statistics.mean(delays) if delays else 2.0,
         jitter_s=statistics.mean(changes) if changes else 0.0,
         throughput_bps=8 * total / seconds,
+        loss=loss,
         replies=replies,
         transactions=list(zip(timestamps, delays)),
     )

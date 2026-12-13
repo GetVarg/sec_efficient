@@ -1,22 +1,33 @@
 from contextlib import contextmanager
+import os
+import shutil
 import signal
 import subprocess
+import tempfile
 import time
 
 
 @contextmanager
 def capture(path, interfaces):
-    args = ["dumpcap", "-q", "-w", str(path)]
+    """Captura em /tmp (sempre gravável) e move para `path` ao final.
+
+    Evita o problema de o dumpcap largar privilégios e não conseguir escrever
+    na pasta do run (criada pelo root). O arquivo final fica em `path`.
+    """
+    fd, tmp = tempfile.mkstemp(suffix=".pcapng", dir="/tmp")
+    os.close(fd)
+    os.unlink(tmp)
+    args = ["dumpcap", "-q", "-w", tmp]
     for interface in interfaces:
         args.extend(["-i", interface])
     proc = subprocess.Popen(args, stderr=subprocess.PIPE)
     try:
         deadline = time.monotonic() + 8
-        while not path.exists() or path.stat().st_size == 0:
+        while not os.path.exists(tmp) or os.path.getsize(tmp) == 0:
             if proc.poll() is not None:
                 raise RuntimeError(proc.stderr.read().decode())
             if time.monotonic() >= deadline:
-                raise TimeoutError("dumpcap não iniciou a captura")
+                raise TimeoutError("dumpcap nao iniciou a captura")
             time.sleep(0.05)
         yield
     finally:
@@ -24,4 +35,8 @@ def capture(path, interfaces):
             proc.send_signal(signal.SIGINT)
             proc.wait(timeout=10)
         if proc.returncode:
+            if os.path.exists(tmp):
+                os.unlink(tmp)
             raise RuntimeError(proc.stderr.read().decode())
+        if os.path.exists(tmp):
+            shutil.move(tmp, str(path))

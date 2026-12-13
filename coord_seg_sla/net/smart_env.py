@@ -88,6 +88,7 @@ class SmartEnv(EntityEnv):
             # latência e jitter do SLA vêm da sonda (ida-e-volta HTTP, sem casar seq/ack)
             metrics["latency_s"] = probe["latency_s"]
             metrics["jitter_s"] = probe["jitter_s"]
+            metrics["loss"] = probe["loss"]
             # throughput continua do pcap: é o fluxo D-ITG real, usado na utilização
         alerts = run_snort_on_pcap(cap, self.cfg, self.folder / f"{label}.alerts.jsonl")
         ip_to_host = {h.IP(): name for name, h in net.clients.items()}

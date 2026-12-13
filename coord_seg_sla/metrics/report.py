@@ -34,6 +34,7 @@ def report(folder, recovery_s):
             max(
                 excess(r.observation.kpi[i][2], limits["tolerable_latency_s"]),
                 excess(r.observation.kpi[i][6], limits["tolerable_jitter_s"]),
+                excess(r.observation.kpi[i][27], limits["tolerable_loss"]),
             )
             for r in rows
         ]

@@ -80,7 +80,7 @@ class Fabric:
         for i, (group, hosts) in enumerate(self.groups.items()):
             access, path = self.switch(f"a{i}"), self.switch(f"p{i}")
             self.access[group], self.transit[group] = access, path
-            self.join(path, self.edge, bw=10)
+            self.join(path, self.edge, bw=10, max_queue_size=100)
             pool = []
             for j in range(1 + self.reserve):
                 host = self.net.addHost(
@@ -166,6 +166,11 @@ class Fabric:
                f"in_port={self.port(access, atk)},actions=output:{self.port(access, path)}")
             of(self.edge, "add-flow",
                f"priority=90,ip,nw_dst={atk.IP()},actions=output:{self.port(self.edge, path)}")
+            edge_out = f"output:{self.port(self.edge, path)}"
+            for sp in (8080, 8081):
+                of(self.edge, "add-flow",
+                   f"priority=120,tcp,tp_src={sp},nw_dst={atk.IP()},"
+                   f"actions=mod_tp_src:80,{edge_out}")
             of(path, "add-flow",
                f"priority=120,in_port={self.port(path, self.edge)},ip,nw_dst={atk.IP()},"
                f"actions=output:{self.port(path, access)}")
@@ -282,20 +287,23 @@ class Fabric:
                     proc.wait()
 
     def attack(self, victims, attack_type):
-        """Inicia a inundacao dos servicos em `victims` com ferramentas nativas
-        (ping -f para ICMP, hping3 para SYN), rapidas o bastante para disparar o
-        detector. Rede Mininet isolada."""
+        """Inicia o ataque aos servicos em `victims`. ICMP/SYN = ferramentas
+        nativas; HTTP = flood de camada 7 que satura o servidor. Rede isolada."""
+        from coord_seg_sla import ROOT
+        http_tool = str(ROOT / "coord_seg_sla/net/http_flood.py")
         kind = attack_type.upper()
-        if kind not in ("ICMP", "SYN"):
-            raise ValueError("Tipos suportados nesta versao: ICMP, SYN")
+        if kind not in ("ICMP", "SYN", "HTTP"):
+            raise ValueError("Tipos suportados: ICMP, SYN, HTTP")
         for group in victims:
             if group in self._floods:
                 continue
             atk, vip = self.attackers[group], self.services[group].vip
             if kind == "ICMP":
-                cmd = ["ping", "-i", "0.002", "-q", vip]
+                cmd = ["ping", "-s", "1400", "-i", "0.001", "-q", vip]
+            elif kind == "SYN":
+                cmd = ["hping3", "-S", "-p", "80", "-i", "u2000", "-q", vip]
             else:
-                cmd = ["hping3", "-S", "-p", "80", "--flood", "-q", vip]
+                cmd = ["ab", "-q", "-c", "100", "-t", "300", f"http://{vip}/"]
             self._floods[group] = atk.popen(
                 cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
             )
