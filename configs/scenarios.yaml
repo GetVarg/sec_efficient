@@ -1,6 +1,6 @@
 split: test
 count: 10
-phase_seconds: [5, 10, 5]
+phase_seconds: [2.5, 10, 2.5]
 topologies:
   - gen-0000-g2-h37.json
   - gen-0001-g8-h74.json
