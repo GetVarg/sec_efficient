@@ -10,6 +10,7 @@
 | SMART e RE-MTD, `LICENSE` | Commits acima | Textos em `licenses/` |
 | SMART, `reinforcement/DdqnAgent.py::build_model` | Mesmo commit SMART | `baselines/smart_ddqn/model.py::prepare` adapta GI/GOI, max-pooling, saída global e saídas de banda para as novas dimensões e ações |
 | RE-MTD, estratégias de defesa | Mesmo commit | Implementação própria com grupos select e reescrita de porta TCP no OVS |
+| SMART, `tools/hoststopo/HostsTopoGenerator.py` | Mesmo commit | `experiments/topologies.py` reusa o esquema de endereçamento (IP `10.0.1.{k}`, MAC `…:{k:02d}`, `router_switch=s{k}`, `default_path_switch=s{101+i}`) e o teto de 99 hosts. A camada de amostragem aleatória de grupos e populações, seeded, é própria |
 | Snort 3 | 3.13.3.0 | Executável externo. Configuração complementar e regras locais |
 
 O código de rede, o coletor, os modelos auxiliares e os testes foram escritos para este projeto. Os componentes originais de HTTP, agrupamento, TCP e intermediação continuam acessíveis no submódulo SMART.
