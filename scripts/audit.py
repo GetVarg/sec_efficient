@@ -167,6 +167,7 @@ def auditar(roots):
     fase_lat = defaultdict(list)          # (variante, fase) -> [latências]
     mordida = defaultdict(lambda: {"antes": [], "durante": []})  # tipo -> latências
     contingencia = defaultdict(lambda: defaultdict(int))  # tipo -> (det,viol) -> n
+    sla_tv = defaultdict(lambda: {"passos": 0, "violou": 0, "excessos": []})  # (tipo,variante)
     colapso = defaultdict(int)            # variante -> passos com latência >=2.5s
     reacao = defaultdict(list)            # variante -> passos do início do ataque à 1a contenção (None=não contido)
     dur_viol = defaultdict(list)          # variante -> maior sequência de passos violados sob ataque
@@ -243,7 +244,13 @@ def auditar(roots):
 
             # distribuições, colapso e mordida
             lat = mean_latency(obs)
-            hit, _ = violation(obs)
+            hit, worst = violation(obs)
+            # SLA por tipo (nominal do cenário) x variante -- inclui 00/0D como base
+            b = sla_tv[(tipo_run, variante)]
+            b["passos"] += 1
+            b["violou"] += int(hit)
+            if hit:
+                b["excessos"].append(worst)
             fase_lat[(variante, fase)].append(lat)
             fases_run.append(fase)
             viol_run.append(hit)
@@ -293,8 +300,22 @@ def auditar(roots):
         "recuperacao": {k: dict(v) for k, v in recuperou.items()},
         "contingencia": {k: {f"{d}|{h}": n for (d, h), n in v.items()}
                          for k, v in contingencia.items()},
+        "sla_tipo_variante": _nest_sla(sla_tv),
         "amostra": {f"{t}/{var}": p for (t, var), p in sorted(amostra.items())},
     }
+
+
+def _nest_sla(sla_tv):
+    """{(tipo,variante): bucket} -> {tipo: {variante: {taxa_violacao, excesso_medio, passos}}}."""
+    out = defaultdict(dict)
+    for (tipo, var), b in sla_tv.items():
+        passos = b["passos"] or 1
+        out[tipo][var] = {
+            "passos": b["passos"],
+            "taxa_violacao": round(b["violou"] / passos, 3),
+            "excesso_medio": round(statistics.mean(b["excessos"]), 4) if b["excessos"] else 0.0,
+        }
+    return {k: v for k, v in sorted(out.items())}
 
 
 def pct(vals, p):
