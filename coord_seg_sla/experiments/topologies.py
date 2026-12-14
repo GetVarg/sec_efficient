@@ -23,7 +23,8 @@ from coord_seg_sla.core.seeding import derive_seed
 
 IP_BASE = "10.0.1"            # Origem: SMART HostsTopoGenerator (IP_BASE)
 MAC_BASE = "00:00:00:00:00"   # Origem: SMART HostsTopoGenerator (MAC_BASE)
-HOST_LIMIT = 99               # limite do esquema de endereçamento do SMART
+HOST_LIMIT = 70               # teto de hosts por topologia (cabe K=3 em ~8 GB de RAM;
+                              #   o esquema do SMART suporta até 99)
 GROUPS_RANGE = (2, 8)         # nº de grupos (switches controlados s101..s108)
 HOSTS_RANGE = (1, 30)         # hosts por grupo
 

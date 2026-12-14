@@ -3,20 +3,20 @@ count: 10
 phase_seconds: [5, 10, 5]
 topologies:
   - gen-0000-g2-h37.json
-  - gen-0001-g8-h94.json
-  - gen-0002-g7-h97.json
-  - gen-0003-g7-h98.json
+  - gen-0001-g8-h70.json
+  - gen-0002-g7-h69.json
+  - gen-0003-g7-h70.json
   - gen-0004-g2-h28.json
   - gen-0005-g4-h54.json
   - gen-0006-g2-h37.json
   - gen-0007-g3-h36.json
-  - gen-0008-g7-h85.json
-  - gen-0009-g6-h94.json
-  - gen-0010-g6-h83.json
-  - gen-0011-g8-h98.json
-  - gen-0012-g4-h74.json
-  - gen-0013-g7-h86.json
-  - gen-0014-g7-h98.json
+  - gen-0008-g7-h70.json
+  - gen-0009-g6-h69.json
+  - gen-0010-g6-h66.json
+  - gen-0011-g8-h63.json
+  - gen-0012-g4-h66.json
+  - gen-0013-g7-h67.json
+  - gen-0014-g7-h70.json
   - gen-0015-g3-h48.json
 sla_classes: [critico, padrao, melhor_esforco]
 reserve_per_service: 2
