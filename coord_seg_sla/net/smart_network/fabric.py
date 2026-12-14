@@ -4,11 +4,34 @@ import re
 import subprocess
 import sys
 from collections import defaultdict
+from contextlib import contextmanager
 from pathlib import Path
 from mininet.net import Mininet
 from mininet.node import OVSSwitch
 from mininet.link import TCLink
 from ..defenses_remtd import Service, PROBE, of
+
+
+@contextmanager
+def _build_lock():
+    """Lock global: só uma instância sobe/derruba a rede por vez.
+
+    O subir/derruba do Mininet mexe pesado no OVS compartilhado; dois builds
+    simultâneos disputam o ``ovs-vswitchd`` e um dump de flows volta
+    inconsistente ("Dump was interrupted"). Este flock bloqueante serializa
+    apenas essas seções curtas — as fases longas de medição seguem em paralelo.
+    """
+    from coord_seg_sla import ROOT
+
+    path = ROOT / "tmp" / "ovs-build.lock"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    handle = path.open("a")
+    try:
+        fcntl.flock(handle, fcntl.LOCK_EX)
+        yield
+    finally:
+        fcntl.flock(handle, fcntl.LOCK_UN)
+        handle.close()
 
 
 class Fabric:
@@ -69,7 +92,8 @@ class Fabric:
             self.lock.close()
             raise
         try:
-            self.build()
+            with _build_lock():
+                self.build()
         except BaseException:
             self.__exit__(None, None, None)
             raise
@@ -348,6 +372,7 @@ class Fabric:
                 svc.stop(svc.processes)
         finally:
             try:
-                self.net.stop()
+                with _build_lock():
+                    self.net.stop()
             finally:
                 self.lock.close()
