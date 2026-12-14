@@ -50,13 +50,22 @@ if [ ! -d "$REPO_DIR/.git" ]; then
 fi
 cd "$REPO_DIR"
 git fetch origin && git checkout "$BRANCH" && git pull
+# submódulos: external/SMART (NetMetricsCalculator, lido em runtime) e external/REMTD
+git submodule update --init --recursive
 
 echo "== 5/5 ambiente Python =="
+# --system-site-packages: a venv PRECISA enxergar o mininet instalado pelo apt
 if [ ! -d .venv ]; then
-  python3 -m venv .venv
+  python3 -m venv --system-site-packages .venv
 fi
+# garante a flag mesmo numa venv criada antes sem ela
+sed -i 's/^include-system-site-packages *=.*/include-system-site-packages = true/' .venv/pyvenv.cfg
 .venv/bin/pip install --upgrade pip
 .venv/bin/pip install -r requirements.txt
+
+echo "== verificação dos imports críticos =="
+.venv/bin/python -c "import mininet, scapy, yaml; print('mininet, scapy, yaml OK')" || {
+  echo "ERRO: um import crítico falhou na venv (mininet/scapy/yaml)."; exit 1; }
 
 echo
 echo "Bootstrap concluído. Teste rápido (sem Mininet):"

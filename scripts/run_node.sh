@@ -27,6 +27,7 @@ if [ ! -d "$REPO_DIR/.git" ]; then
 fi
 cd "$REPO_DIR"
 git fetch origin && git checkout "$BRANCH" && git pull --ff-only
+git submodule update --init --recursive   # external/SMART, external/REMTD
 
 # 2. dependências — bootstrap é lento (build do Snort), então só roda se faltar algo
 if [ ! -d .venv ] || ! command -v snort >/dev/null 2>&1; then
