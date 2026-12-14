@@ -20,6 +20,6 @@ topologies:
   - gen-0015-g3-h48.json
 sla_classes: [critico, padrao, melhor_esforco]
 reserve_per_service: 2
-attack:
-  profile: SV        # SC | SV | MC | MV
-  type: HTTP          # ICMP | SYN
+# tipo e perfil sorteados por cenário (seed) a partir destas listas
+attack_types: [ICMP, SYN, TCP, UDP, HTTP, POST, STRESS]
+attack_profiles: [SC, SV, MC, MV]

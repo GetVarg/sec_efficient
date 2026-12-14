@@ -1,6 +1,14 @@
 from collections import Counter
 
+from coord_seg_sla.experiments.scenarios import bank
 from scripts.run_simulation import MIX, pick_policy
+
+
+def test_ataque_varia_por_cenario():
+    tipos = {s["attack"]["type"] for s in bank()}
+    assert len(tipos) >= 3  # o banco não é mais todo HTTP
+    perfis = {s["attack"]["profile"] for s in bank()}
+    assert perfis <= {"SC", "SV", "MC", "MV"}
 
 
 def test_mix_soma_um():

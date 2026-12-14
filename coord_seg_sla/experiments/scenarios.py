@@ -18,12 +18,19 @@ def bank(path=ROOT / "configs/scenarios.yaml"):
         topology = rng.choice(config["topologies"])
         spec = json.loads((ROOT / "configs/smart_topologies" / topology).read_text())
         groups = sorted({h["default_path_switch"] for h in spec.values()})
+        if "attack_types" in config:
+            attack = {
+                "type": rng.choice(config["attack_types"]),
+                "profile": rng.choice(config.get("attack_profiles", ["SV"])),
+            }
+        else:
+            attack = config.get("attack")
         scenario = dict(
             seed=seed,
             topology=topology,
             phases=config["phase_seconds"],
             reserve=config["reserve_per_service"],
-            attack=config.get("attack"),
+            attack=attack,
             classes={g: rng.choice(config["sla_classes"]) for g in groups},
         )
         scenario["id"] = hashlib.sha256(
