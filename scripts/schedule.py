@@ -121,6 +121,7 @@ def main():
             fits_live = mem_available_mb() - job["reserve"] >= total - int(args.budget_frac * total)
             if fits_budget and fits_live:
                 worker = free_ids.pop(0)
+                _cleanup_interfaces(worker)  # remove resíduo de run anterior antes de reusar o id
                 cmd = [
                     sys.executable, "-m", "scripts.run_simulation",
                     "--instance", str(worker),
