@@ -168,6 +168,9 @@ def auditar(roots):
     mordida = defaultdict(lambda: {"antes": [], "durante": []})  # tipo -> latências
     contingencia = defaultdict(lambda: defaultdict(int))  # tipo -> (det,viol) -> n
     colapso = defaultdict(int)            # variante -> passos com latência >=2.5s
+    reacao = defaultdict(list)            # variante -> passos do início do ataque à 1a contenção (None=não contido)
+    dur_viol = defaultdict(list)          # variante -> maior sequência de passos violados sob ataque
+    recuperou = defaultdict(lambda: {"sim": 0, "nao": 0})  # variante -> SLA limpa na fase depois
     amostra = {}                          # (tipo, variante) -> caminho do run
     n_runs = n_steps = 0
 
@@ -185,6 +188,8 @@ def auditar(roots):
                     break
         tipo_run = tipo_run or "sem_ataque"
         amostra.setdefault((tipo_run, variante), str(pronto.parent))
+
+        fases_run, viol_run, classes_run = [], [], []  # séries do run para reação/duração
 
         # passos contíguos 0..N-1
         inv["passos_contiguos"]["total"] += 1
@@ -238,12 +243,15 @@ def auditar(roots):
 
             # distribuições, colapso e mordida
             lat = mean_latency(obs)
+            hit, _ = violation(obs)
             fase_lat[(variante, fase)].append(lat)
+            fases_run.append(fase)
+            viol_run.append(hit)
+            classes_run.append(row.get("action_class"))
             if is_collapse(obs):
                 colapso[variante] += 1
             if active(truth):
                 tipo = truth.get("attack_type") or "?"
-                hit, _ = violation(obs)
                 contingencia[tipo][(det, hit)] += 1
             if variante in ("A0", "AD"):
                 tipo = tipo_run
@@ -251,6 +259,25 @@ def auditar(roots):
                     mordida[tipo]["antes"].append(lat)
                 elif fase == "durante":
                     mordida[tipo]["durante"].append(lat)
+
+        # --- reação e contenção (por run) -------------------------------
+        durante = [i for i, f in enumerate(fases_run) if f == "durante"]
+        if durante:
+            inicio = durante[0]
+            # passos do início do ataque até a 1a ação de contenção
+            cont = next((i for i in range(inicio, len(classes_run))
+                         if classes_run[i] == "contencao"), None)
+            reacao[variante].append(None if cont is None else cont - inicio)
+            # maior sequência de passos violados sob ataque
+            seq = maior = 0
+            for i in durante:
+                seq = seq + 1 if viol_run[i] else 0
+                maior = max(maior, seq)
+            dur_viol[variante].append(maior)
+        # recuperação: SLA limpa em todos os passos "depois"
+        depois = [i for i, f in enumerate(fases_run) if f == "depois"]
+        if depois and durante:
+            recuperou[variante]["sim" if not any(viol_run[i] for i in depois) else "nao"] += 1
 
     return {
         "n_runs": n_runs, "n_steps": n_steps,
@@ -261,6 +288,9 @@ def auditar(roots):
         "fase_lat": {f"{v}/{f}": vals for (v, f), vals in fase_lat.items()},
         "mordida": {k: dict(v) for k, v in mordida.items()},
         "colapso": dict(colapso),
+        "reacao": {k: v for k, v in reacao.items()},
+        "dur_violacao": {k: v for k, v in dur_viol.items()},
+        "recuperacao": {k: dict(v) for k, v in recuperou.items()},
         "contingencia": {k: {f"{d}|{h}": n for (d, h), n in v.items()}
                          for k, v in contingencia.items()},
         "amostra": {f"{t}/{var}": p for (t, var), p in sorted(amostra.items())},
@@ -315,7 +345,29 @@ def imprimir(a):
         resumo = "  ".join(f"{v}={n}" for v, n in sorted(a["colapso"].items()))
         print(f"  colapsos (latência >=2.5s, dado válido): {resumo}")
 
-    print("\n[4] AMOSTRA ESTRATIFICADA (1 run por tipo x variante) -> inspect_run")
+    print("\n[4] REAÇÃO E CONTENÇÃO  (análogo ao tempo de reação do RIGOUROUS)")
+    for var in sorted(a["reacao"]):
+        passos = a["reacao"][var]
+        contidos = [p for p in passos if p is not None]
+        linha = f"  {var}: contido em {len(contidos)}/{len(passos)} runs"
+        if contidos:
+            linha += f" | mediana {statistics.median(contidos):.1f} passo(s) após início do ataque"
+        print(linha)
+    if a["dur_violacao"]:
+        print("  duração da violação sob ataque (passos consecutivos):")
+        for var in sorted(a["dur_violacao"]):
+            d = a["dur_violacao"][var]
+            if d:
+                print(f"    {var}: mediana {statistics.median(d):.1f}  (max {max(d)})")
+    if a["recuperacao"]:
+        print("  recuperação após o ataque (SLA limpa na fase depois):")
+        for var in sorted(a["recuperacao"]):
+            r = a["recuperacao"][var]
+            tot = r["sim"] + r["nao"]
+            if tot:
+                print(f"    {var}: {r['sim']}/{tot}")
+
+    print("\n[5] AMOSTRA ESTRATIFICADA (1 run por tipo x variante) -> inspect_run")
     for chave, caminho in a["amostra"].items():
         print(f"  {chave:16} {caminho}")
 
