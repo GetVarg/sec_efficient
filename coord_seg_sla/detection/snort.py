@@ -17,6 +17,8 @@ def run_snort_on_pcap(pcap_path, cfg, raw_path=None):
     args = [
         "snort",
         "-q",
+        "-k",
+        "none",  # ignora checksum: captura local no veth tem offload (checksum vazio)
         "-c",
         str(cfg),
         "-r",
