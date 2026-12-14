@@ -22,7 +22,7 @@ sudo DEBIAN_FRONTEND=noninteractive apt-get install -y \
   git build-essential cmake pkg-config \
   python3-venv python3-pip \
   mininet openvswitch-switch openvswitch-common \
-  tshark hping3 apache2-utils \
+  tshark hping3 apache2-utils tmux \
   libpcap-dev libpcre2-dev libdnet-dev zlib1g-dev liblzma-dev \
   libssl-dev libhwloc-dev libluajit-5.1-dev bison flex
 
