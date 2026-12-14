@@ -33,10 +33,19 @@ def capture(path, interfaces):
     finally:
         if proc.poll() is None:
             proc.send_signal(signal.SIGINT)
-            proc.wait(timeout=10)
-        if proc.returncode:
+            try:
+                # o fechamento do dumpcap escala com o nº de interfaces; damos folga.
+                # (um salto do relógio pós-suspensão também cairia aqui)
+                proc.wait(timeout=max(15, len(interfaces)))
+            except subprocess.TimeoutExpired:
+                # nunca derruba a simulação: mata à força e segue com o que capturou
+                proc.kill()
+                proc.wait()
+        if os.path.exists(tmp) and os.path.getsize(tmp) > 0:
+            shutil.move(tmp, str(path))
+        else:
             if os.path.exists(tmp):
                 os.unlink(tmp)
-            raise RuntimeError(proc.stderr.read().decode())
-        if os.path.exists(tmp):
-            shutil.move(tmp, str(path))
+            raise RuntimeError(
+                (proc.stderr.read().decode() or "dumpcap nao gerou captura").strip()
+            )

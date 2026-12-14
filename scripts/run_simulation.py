@@ -46,15 +46,22 @@ def main():
     parser.add_argument("--cfg", required=True, help="caminho do snort.lua")
     parser.add_argument("--output", type=Path, default=ROOT / "runs")
     parser.add_argument("--repetitions", type=int, default=1)
+    parser.add_argument(
+        "--limit", type=int, help="processa só os N primeiros cenários (para cronometrar poucos casos)"
+    )
     args = parser.parse_args()
     if not 0 <= args.worker_global_id < args.num_workers_global or args.repetitions < 1:
         parser.error("Partição ou repetições inválidas")
 
     timing = yaml.safe_load(args.timing.read_text())
     instance = Instance(args.instance)
+    processed = 0
     for index, scenario in enumerate(bank(args.scenarios)):
         if index % args.num_workers_global != args.worker_global_id:
             continue
+        if args.limit is not None and processed >= args.limit:
+            break
+        processed += 1
         policy = pick_policy(scenario["seed"])
         for repetition in range(args.repetitions):
             for name, attack in (
