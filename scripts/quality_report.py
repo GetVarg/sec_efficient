@@ -59,10 +59,10 @@ def summarize(roots):
     rewards = []
     runs = set()
 
-    for row, _meta in iter_steps(roots):
+    for row, meta in iter_steps(roots):
         obs = json.loads(row["observation"])
         truth = json.loads(row["ground_truth"])
-        runs.add(row.get("episode"))
+        runs.add(meta.get("run") or f"{row.get('episode')}-{row.get('variant')}")
         violated, worst = group_violation(obs)
         action_classes[row.get("action_class", "?")] += 1
         try:
