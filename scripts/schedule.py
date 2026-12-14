@@ -77,7 +77,11 @@ def main():
     parser.add_argument("--safety", type=int, default=200, help="MB de folga por job")
     parser.add_argument("--max-slots", type=int, default=16, help="teto de instâncias concorrentes")
     parser.add_argument("--poll", type=float, default=3.0, help="intervalo de verificação (s)")
+    parser.add_argument("--of", type=int, default=1, help="nº total de máquinas (shards)")
+    parser.add_argument("--shard", type=int, default=0, help="índice desta máquina (0..of-1)")
     args = parser.parse_args()
+    if not 0 <= args.shard < args.of:
+        parser.error("--shard deve estar em 0..of-1")
 
     total = mem_total_mb()
     budget = int(args.budget_frac * total) - args.os_reserve  # orçamento de RAM para os jobs
@@ -86,6 +90,8 @@ def main():
 
     pending = []
     for index, scenario in enumerate(scenarios):
+        if index % args.of != args.shard:
+            continue  # esta fatia é de outra máquina
         hosts = host_count(scenario)
         reserve = estimate_mb(hosts, args.ram_base, args.ram_per_host, args.safety)
         pending.append({"index": index, "hosts": hosts, "reserve": reserve})

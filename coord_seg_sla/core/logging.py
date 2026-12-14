@@ -1,6 +1,7 @@
 import csv
 import hashlib
 import json
+import os
 import tempfile
 from contextlib import contextmanager
 from dataclasses import asdict
@@ -18,6 +19,11 @@ def atomic_folder(destination):
     ) as stage:
         yield Path(stage)
         Path(stage).rename(destination)
+        # a simulação roda sob sudo, então o diretório sai do root com modo 700;
+        # deixa legível sem sudo para o rsync entre máquinas e o merge
+        os.chmod(destination, 0o755)
+        for child in destination.iterdir():
+            os.chmod(child, 0o644 if child.is_file() else 0o755)
 
 
 def digest(path):

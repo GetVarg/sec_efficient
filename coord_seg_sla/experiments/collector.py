@@ -13,6 +13,9 @@ def collect(root, instance, scenario, timing, cfg, name, repetition=0, model=Non
     idle = name == "nothing"
     variant = ("A" if attack else "0") + ("0" if idle else "D")
     run = f"{scenario['id']}-{variant}-{name}-r{repetition}"
+    existing = list(root.glob(f"w*/{run}/pronto"))
+    if existing:
+        return existing[0]  # já concluído (em qualquer worker): retoma sem refazer
     destination = root / f"w{instance.worker_id}" / run / "pronto"
     with atomic_folder(destination) as stage:
         env = SmartEnv(instance, scenario, timing, cfg, stage, variant)
