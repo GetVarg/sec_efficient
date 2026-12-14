@@ -168,6 +168,7 @@ def auditar(roots):
     mordida = defaultdict(lambda: {"antes": [], "durante": []})  # tipo -> latências
     contingencia = defaultdict(lambda: defaultdict(int))  # tipo -> (det,viol) -> n
     sla_tv = defaultdict(lambda: {"passos": 0, "violou": 0, "excessos": []})  # (tipo,variante)
+    timeline = {}                         # id do cenário -> série de excesso por passo, por variante
     colapso = defaultdict(int)            # variante -> passos com latência >=2.5s
     reacao = defaultdict(list)            # variante -> passos do início do ataque à 1a contenção (None=não contido)
     dur_viol = defaultdict(list)          # variante -> maior sequência de passos violados sob ataque
@@ -190,7 +191,7 @@ def auditar(roots):
         tipo_run = tipo_run or "sem_ataque"
         amostra.setdefault((tipo_run, variante), str(pronto.parent))
 
-        fases_run, viol_run, classes_run = [], [], []  # séries do run para reação/duração
+        fases_run, viol_run, classes_run, exc_run = [], [], [], []  # séries do run
 
         # passos contíguos 0..N-1
         inv["passos_contiguos"]["total"] += 1
@@ -254,6 +255,7 @@ def auditar(roots):
             fase_lat[(variante, fase)].append(lat)
             fases_run.append(fase)
             viol_run.append(hit)
+            exc_run.append(round(worst, 4))
             classes_run.append(row.get("action_class"))
             if is_collapse(obs):
                 colapso[variante] += 1
@@ -286,6 +288,12 @@ def auditar(roots):
         if depois and durante:
             recuperou[variante]["sim" if not any(viol_run[i] for i in depois) else "nao"] += 1
 
+        # linha do tempo: excesso de SLA por passo, agrupando as 4 variantes do cenário
+        sid = rows[0]["episode"] if rows else ""
+        tl = timeline.setdefault(sid, {"tipo": tipo_run, "fases": fases_run, "variantes": {}})
+        tl["fases"] = fases_run
+        tl["variantes"].setdefault(variante, exc_run)
+
     return {
         "n_runs": n_runs, "n_steps": n_steps,
         "invariantes": {k: dict(v) for k, v in inv.items()},
@@ -301,6 +309,7 @@ def auditar(roots):
         "contingencia": {k: {f"{d}|{h}": n for (d, h), n in v.items()}
                          for k, v in contingencia.items()},
         "sla_tipo_variante": _nest_sla(sla_tv),
+        "linha_do_tempo": timeline,
         "amostra": {f"{t}/{var}": p for (t, var), p in sorted(amostra.items())},
     }
 
