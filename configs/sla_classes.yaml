@@ -1,4 +1,4 @@
 # Fatores sobre as medianas do grupo no 00. A perda usa o limite fixo da classe.
-critico:        {factor_min: 0.7, factor_max: 1.5, tolerable_loss: 0.005}
+critico:        {factor_min: 0.9, factor_max: 1.5, tolerable_loss: 0.005}
 padrao:         {factor_min: 1.3, factor_max: 2.5, tolerable_loss: 0.02}
 melhor_esforco: {factor_min: 2.0, factor_max: 4.0, tolerable_loss: 0.05}
