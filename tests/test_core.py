@@ -28,8 +28,11 @@ def test_shapes_and_private_labels(size):
         groups=groups,
         samples=samples,
         flags={h: 0 for h in samples},
-        classes=load_classes(),
-        assignments={g: "padrao" for g in groups},
+        assignments={
+            g: {"sla_class": "padrao", "tolerable_latency_s": 0.006,
+                "tolerable_jitter_s": 0.006, "tolerable_loss": 0.01}
+            for g in groups
+        },
         bandwidth={g: 10 for g in groups},
         paths={g: g for g in groups},
     )
@@ -41,6 +44,21 @@ def test_shapes_and_private_labels(size):
     assert all(len(row) == 28 for row in obs.kpi)
     assert all(len(row) == 4 for row in obs.sla)
     assert "ground_truth" not in asdict(obs)
+
+
+def test_sla_relativa_ao_tamanho_da_rede():
+    import random
+    from coord_seg_sla.experiments.scenarios import thresholds_for
+
+    ranges = {"critico": {"factor_min": 1.0, "factor_max": 1.0, "tolerable_loss": 0.005}}
+    pequena = thresholds_for("critico", {"latency_s": 0.001, "jitter_s": 0.0005},
+                             ranges, random.Random(0))
+    grande = thresholds_for("critico", {"latency_s": 0.010, "jitter_s": 0.0005},
+                            ranges, random.Random(0))
+    # latência/jitter escalam com a base da topologia; a perda é piso absoluto
+    assert grande["tolerable_latency_s"] == pytest.approx(10 * pequena["tolerable_latency_s"])
+    assert pequena["tolerable_loss"] == grande["tolerable_loss"] == 0.005
+    assert pequena["sla_class"] == "critico"
 
 
 def test_violation():

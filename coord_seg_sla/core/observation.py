@@ -17,14 +17,20 @@ def normalize(value, bounds):
     return max(0.0, min(1.0, (value - low) / (high - low)))
 
 
-def observe(groups, samples, flags, classes, assignments, bandwidth, paths):
-    """Grupos e enlaces seguem a ordem das chaves ordenadas dos switches."""
+CLASS_ORDER = ("critico", "padrao", "melhor_esforco")  # índice ordinal por rigidez
+
+
+def observe(groups, samples, flags, assignments, bandwidth, paths):
+    """Grupos e enlaces seguem a ordem das chaves ordenadas dos switches.
+
+    assignments[grupo] é o limiar já calibrado do serviço: um dict com
+    sla_class e tolerable_latency_s/jitter_s/loss (ver scenarios.thresholds_for).
+    """
     rows, limits, alerts = [], [], []
     names = sorted(groups)
     for name in names:
         hosts = groups[name]
-        cls = assignments[name]
-        threshold = classes[cls]
+        threshold = assignments[name]
         row = []
         scaled = []
         for metric in ("latency_s", "jitter_s", "throughput_bps"):
@@ -42,7 +48,7 @@ def observe(groups, samples, flags, classes, assignments, bandwidth, paths):
         rows.append(row + [utilization, float(fraction > 0), fraction] + scaled + [loss])
         limits.append(
             [
-                sorted(classes).index(cls),
+                CLASS_ORDER.index(threshold["sla_class"]),
                 threshold["tolerable_latency_s"] - row[2],
                 threshold["tolerable_jitter_s"] - row[6],
                 threshold["tolerable_loss"] - loss,

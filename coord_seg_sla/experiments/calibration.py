@@ -84,8 +84,7 @@ def measure(cfg, examples, worker, count=3):
                         raise RuntimeError("Falha na sonda de acomodação")
                     series = json.loads(output)["transactions"]
                     limit = (
-                        classes[scenario["classes"][group]]["tolerable_latency_s"]
-                        * 0.25
+                        scenario["classes"][group]["tolerable_latency_s"] * 0.25
                     )
                     settled = seconds
                     # O primeiro instante do sufixo estável precisa de duas diferenças confirmadas.

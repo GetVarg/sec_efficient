@@ -38,12 +38,13 @@ def compare(runs):
             for _, rows in variants.values()
         ):
             raise ValueError("Janelas das variantes incompatíveis")
-        for i, (group, cls) in enumerate(sorted(meta["scenario"]["classes"].items())):
+        for i, (group, thr) in enumerate(sorted(meta["scenario"]["classes"].items())):
+            cls = thr["sla_class"]   # thr é o limiar calibrado do serviço (dict)
 
-            def series(rows):
+            def series(rows, thr=thr):
                 return [
                     max(
-                        excess(r.observation.kpi[i][idx], classes[cls][limit])
+                        excess(r.observation.kpi[i][idx], thr[limit])
                         for idx, limit in [
                             (2, "tolerable_latency_s"),
                             (6, "tolerable_jitter_s"),

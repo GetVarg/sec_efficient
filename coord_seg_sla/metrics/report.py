@@ -25,16 +25,16 @@ def records(path):
 def report(folder, recovery_s):
     meta = json.loads((folder / "manifest.json").read_text())
     rows = list(records(folder / "steps.csv"))
-    classes, groups = load_classes(), {}
+    groups = {}
     durations = [r.duration_s for r in rows]
     by_class = defaultdict(list)
-    for i, (group, cls) in enumerate(sorted(meta["scenario"]["classes"].items())):
-        limits = classes[cls]
+    for i, (group, thr) in enumerate(sorted(meta["scenario"]["classes"].items())):
+        cls = thr["sla_class"]   # thr é o limiar calibrado do serviço (dict)
         values = [
             max(
-                excess(r.observation.kpi[i][2], limits["tolerable_latency_s"]),
-                excess(r.observation.kpi[i][6], limits["tolerable_jitter_s"]),
-                excess(r.observation.kpi[i][27], limits["tolerable_loss"]),
+                excess(r.observation.kpi[i][2], thr["tolerable_latency_s"]),
+                excess(r.observation.kpi[i][6], thr["tolerable_jitter_s"]),
+                excess(r.observation.kpi[i][27], thr["tolerable_loss"]),
             )
             for r in rows
         ]

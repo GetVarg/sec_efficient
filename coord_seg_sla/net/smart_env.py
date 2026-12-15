@@ -99,8 +99,7 @@ class SmartEnv(EntityEnv):
             net.groups,
             samples,
             flags,
-            self.classes,
-            self.scenario["classes"],
+            self.scenario["classes"],   # limiares já calibrados por grupo
             net.bandwidth,
             net.paths,
         )

@@ -9,7 +9,9 @@ from scripts.merge_dataset import merge
 
 def make_run(folder, variant):
     folder.mkdir(parents=True)
-    scenario = dict(id="t1", seed=200000, classes={"s1": "padrao"})
+    scenario = dict(id="t1", seed=200000, classes={"s1": {
+        "sla_class": "padrao", "tolerable_latency_s": 0.006,
+        "tolerable_jitter_s": 0.006, "tolerable_loss": 0.01}})
     meta = dict(
         run="t1-" + variant,
         scenario=scenario,
