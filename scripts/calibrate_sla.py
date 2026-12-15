@@ -12,10 +12,31 @@ Uso:
 
 import argparse
 import json
+import re
 import statistics
 import subprocess
 import tempfile
 from pathlib import Path
+
+
+def _cleanup_mininet():
+    """Remove bridges OVS e as veths 'w<n>_' de gerações anteriores.
+
+    O 'mn -c' sozinho não apaga essas interfaces de nome custom, então
+    enumeramos e removemos à mão. Roda só com a geração PARADA, então é seguro.
+    """
+    subprocess.run(["mn", "-c"], check=False,
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    out = subprocess.run(["ip", "-o", "link", "show"],
+                         capture_output=True, text=True).stdout
+    for line in out.splitlines():
+        parts = line.split(": ")
+        if len(parts) < 2:
+            continue
+        name = parts[1].split("@")[0].strip()
+        if re.match(r"^w\d+_", name):
+            subprocess.run(["ip", "link", "del", name], check=False,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 import yaml
 
@@ -69,10 +90,7 @@ def main():
                     default=ROOT / "configs/topology_baselines.json")
     args = ap.parse_args()
 
-    # limpa estado velho do Mininet (interfaces w*_ de geração anterior); roda só
-    # quando a geração está PARADA, então limpar tudo aqui é seguro.
-    subprocess.run(["mn", "-c"], check=False,
-                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    _cleanup_mininet()   # interfaces w*_ de geração anterior; geração tem que estar parada
 
     config = yaml.safe_load(args.scenarios.read_text())
     out = json.loads(args.output.read_text()) if args.output.exists() else {}
