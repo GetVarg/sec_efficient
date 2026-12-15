@@ -1,0 +1,36 @@
+{
+  "run": "fd632c6f43e56206-AD-rules_b-r0",
+  "scenario": {
+    "seed": 200000,
+    "topology": "hosts-toplogy-6hosts.json",
+    "phases": [
+      5,
+      10,
+      5
+    ],
+    "reserve": 2,
+    "attack": {
+      "profile": "SV",
+      "type": "STRESS"
+    },
+    "classes": {
+      "s101": "padrao",
+      "s102": "melhor_esforco",
+      "s103": "padrao",
+      "s104": "melhor_esforco"
+    },
+    "id": "fd632c6f43e56206"
+  },
+  "policy": "rules_b",
+  "variant": "AD",
+  "machine": "BOOK-H6JGR19NR1",
+  "worker": 0,
+  "repetition": 0,
+  "timing": {
+    "capture_window_s": 2.5,
+    "processing_budget_s": 5,
+    "save_step_pcap": true
+  },
+  "commit": "5775a334b582e41180fc264da68e323eac668676",
+  "sha256": "c66e33d39e445e5e4eb9231eeb287c314ca42425de86523134e6849081c7f454"
+}

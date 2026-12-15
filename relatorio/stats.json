@@ -1,0 +1,84 @@
+{
+  "runs": 40,
+  "por_tipo": {
+    "ICMP": {
+      "passos": 8,
+      "taxa_violacao": 1.0,
+      "excesso_medio": 0.0243,
+      "excesso_max": 0.1183,
+      "detectou": 1.0
+    },
+    "POST": {
+      "passos": 8,
+      "taxa_violacao": 0.5,
+      "excesso_medio": 0.447,
+      "excesso_max": 0.8683,
+      "detectou": 0.375
+    },
+    "STRESS": {
+      "passos": 24,
+      "taxa_violacao": 0.708,
+      "excesso_medio": 0.7797,
+      "excesso_max": 1.994,
+      "detectou": 0.25
+    },
+    "SYN": {
+      "passos": 8,
+      "taxa_violacao": 0.125,
+      "excesso_medio": 0.0138,
+      "excesso_max": 0.0138,
+      "detectou": 1.0
+    },
+    "TCP": {
+      "passos": 16,
+      "taxa_violacao": 1.0,
+      "excesso_medio": 1.991,
+      "excesso_max": 1.994,
+      "detectou": 1.0
+    },
+    "UDP": {
+      "passos": 16,
+      "taxa_violacao": 1.0,
+      "excesso_medio": 0.1841,
+      "excesso_max": 0.4314,
+      "detectou": 1.0
+    }
+  },
+  "por_variante": {
+    "00": {
+      "passos": 60,
+      "taxa_violacao": 0.183,
+      "excesso_medio": 0.0204,
+      "excesso_max": 0.0876
+    },
+    "0D": {
+      "passos": 60,
+      "taxa_violacao": 0.333,
+      "excesso_medio": 0.0208,
+      "excesso_max": 0.147
+    },
+    "A0": {
+      "passos": 60,
+      "taxa_violacao": 0.533,
+      "excesso_medio": 0.9372,
+      "excesso_max": 1.994
+    },
+    "AD": {
+      "passos": 60,
+      "taxa_violacao": 0.617,
+      "excesso_medio": 0.6116,
+      "excesso_max": 1.994
+    }
+  },
+  "classes_de_acao": {
+    "nada": 158,
+    "contencao": 20,
+    "adaptacao": 62
+  },
+  "recompensa": {
+    "n": 240,
+    "media": -0.0971,
+    "min": -1.0,
+    "max": 0.6879
+  }
+}

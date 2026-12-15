@@ -1,0 +1,27 @@
+<!DOCTYPE html><html lang="pt-br"><head><meta charset="utf8">
+<title>Qualidade do dataset</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+<style>body{font-family:system-ui,sans-serif;margin:24px;max-width:1000px}
+h1{font-weight:500}.grid{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+canvas{max-height:300px}</style></head><body>
+<h1>Qualidade do dataset</h1>
+<p id="resumo"></p>
+<div class="grid">
+<div><h3>Taxa de violação por tipo de ataque</h3><canvas id="viol"></canvas></div>
+<div><h3>Taxa de detecção por tipo de ataque</h3><canvas id="det"></canvas></div>
+<div><h3>Excesso médio de SLA por tipo</h3><canvas id="exc"></canvas></div>
+<div><h3>Taxa de violação por variante</h3><canvas id="var"></canvas></div>
+</div>
+<script>const D={"runs": 40, "por_tipo": {"ICMP": {"passos": 8, "taxa_violacao": 1.0, "excesso_medio": 0.0243, "excesso_max": 0.1183, "detectou": 1.0}, "POST": {"passos": 8, "taxa_violacao": 0.5, "excesso_medio": 0.447, "excesso_max": 0.8683, "detectou": 0.375}, "STRESS": {"passos": 24, "taxa_violacao": 0.708, "excesso_medio": 0.7797, "excesso_max": 1.994, "detectou": 0.25}, "SYN": {"passos": 8, "taxa_violacao": 0.125, "excesso_medio": 0.0138, "excesso_max": 0.0138, "detectou": 1.0}, "TCP": {"passos": 16, "taxa_violacao": 1.0, "excesso_medio": 1.991, "excesso_max": 1.994, "detectou": 1.0}, "UDP": {"passos": 16, "taxa_violacao": 1.0, "excesso_medio": 0.1841, "excesso_max": 0.4314, "detectou": 1.0}}, "por_variante": {"00": {"passos": 60, "taxa_violacao": 0.183, "excesso_medio": 0.0204, "excesso_max": 0.0876}, "0D": {"passos": 60, "taxa_violacao": 0.333, "excesso_medio": 0.0208, "excesso_max": 0.147}, "A0": {"passos": 60, "taxa_violacao": 0.533, "excesso_medio": 0.9372, "excesso_max": 1.994}, "AD": {"passos": 60, "taxa_violacao": 0.617, "excesso_medio": 0.6116, "excesso_max": 1.994}}, "classes_de_acao": {"nada": 158, "contencao": 20, "adaptacao": 62}, "recompensa": {"n": 240, "media": -0.0971, "min": -1.0, "max": 0.6879}};
+document.getElementById('resumo').textContent=
+ `${D.runs} trajetórias · recompensa média ${D.recompensa.media} (min ${D.recompensa.min}, max ${D.recompensa.max})`;
+const tipos=Object.keys(D.por_tipo);
+const bar=(id,labels,vals,lbl)=>new Chart(document.getElementById(id),
+ {type:'bar',data:{labels,datasets:[{label:lbl,data:vals}]},
+  options:{scales:{y:{beginAtZero:true}},plugins:{legend:{display:false}}}});
+bar('viol',tipos,tipos.map(t=>D.por_tipo[t].taxa_violacao),'violação');
+bar('det',tipos,tipos.map(t=>D.por_tipo[t].detectou),'detecção');
+bar('exc',tipos,tipos.map(t=>D.por_tipo[t].excesso_medio),'excesso');
+const vs=Object.keys(D.por_variante);
+bar('var',vs,vs.map(v=>D.por_variante[v].taxa_violacao),'violação');
+</script></body></html>
