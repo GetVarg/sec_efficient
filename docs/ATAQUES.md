@@ -61,3 +61,13 @@ sudo .venv/bin/python -m pytest tests/test_ataques.py -s
 Imprime, para cada um dos 7, se **degrada** (excesso de SLA > 0 sob ataque) e se
 **detecta** (Snort marca o grupo). O teste mede e tabela; não afirma resultado por
 tipo de antemão.
+
+## Sustentação dos floods L7 (ab)
+
+Os ataques HTTP/POST/STRESS usam `ab -t 300` **com `-n 1000000`**. O `-n` alto é
+obrigatório: sem ele o `ab` assume o default de 50000 requisições e **encerra sozinho**
+no meio da fase `durante` (com `-c 200` isso acontece em 2-3 janelas). Diagnóstico via
+pcap/steps.csv mostrou `delivered_packets` caindo a 0 após a rajada inicial, derrubando
+a taxa de detecção aparente — não por falha da regra 1000004, mas por falta de tráfego.
+O `-n` não pode ser gigante (o `ab` aloca memória proporcional a `-n`); 1000000 sustenta
+a fase de 10s com folga.

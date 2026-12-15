@@ -343,12 +343,14 @@ class Fabric:
                 body = self.instance.tmp / "post_body.dat"
                 body.parent.mkdir(parents=True, exist_ok=True)
                 body.write_text("x=" + "A" * 512)
-                cmd = ["ab", "-q", "-c", "100", "-t", "300", "-p", str(body),
+                # -n alto: sem ele o ab para em 50000 requisições e o ataque morre
+                # no meio da fase (ver docs/ATAQUES.md). Com -n grande, manda -t 300.
+                cmd = ["ab", "-q", "-n", "1000000", "-c", "100", "-t", "300", "-p", str(body),
                        "-T", "application/x-www-form-urlencoded", f"http://{vip}/"]
             elif kind == "STRESS":
-                cmd = ["ab", "-q", "-c", "200", "-t", "300", f"http://{vip}/"]
+                cmd = ["ab", "-q", "-n", "1000000", "-c", "200", "-t", "300", f"http://{vip}/"]
             else:  # HTTP
-                cmd = ["ab", "-q", "-c", "100", "-t", "300", f"http://{vip}/"]
+                cmd = ["ab", "-q", "-n", "1000000", "-c", "100", "-t", "300", f"http://{vip}/"]
             self._floods[group] = atk.popen(
                 cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
             )
