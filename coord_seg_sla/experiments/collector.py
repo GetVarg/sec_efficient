@@ -1,13 +1,61 @@
 import json
 import socket
 import subprocess
+from random import Random
+from statistics import median
 from coord_seg_sla import ROOT
 from coord_seg_sla.core.logging import atomic_folder, digest, write_steps
 from coord_seg_sla.core.seeding import derive_seed
 from .policies import Policy
+from .scenarios import thresholds_for
 
 
-def collect(root, instance, scenario, timing, cfg, name, repetition=0, model=None, attack=False):
+def _assignments(scenario, baselines):
+    rng = Random(derive_seed(scenario["seed"], "sla"))
+    return {
+        group: thresholds_for(scenario["class_names"][group], base, scenario["factor_ranges"], rng)
+        for group, base in sorted(baselines.items())
+    }
+
+
+def calibrate_clean(scenario, records):
+    """Mede as medianas do 00 e atualiza as margens antes da publicação."""
+    groups = sorted(scenario["class_names"])
+    baselines = {
+        group: {
+            metric: median(r.observation.kpi[i][column] for r in records)
+            for metric, column in (("latency_s", 2), ("jitter_s", 6), ("loss", 27))
+        }
+        for i, group in enumerate(groups)
+    }
+    classes = _assignments(scenario, baselines)
+    for record in records:
+        obs = record.observation
+        for i, group in enumerate(groups):
+            limits = classes[group]
+            obs.sla[i][1:] = [
+                limits["tolerable_latency_s"] - obs.kpi[i][2],
+                limits["tolerable_jitter_s"] - obs.kpi[i][6],
+                limits["tolerable_loss"] - obs.kpi[i][27],
+            ]
+    return dict(scenario, baselines=baselines, classes=classes)
+
+
+def clean_reference(root, instance, scenario, timing, cfg, repetition):
+    """Recupera os mesmos limiares inclusive ao retomar um quarteto incompleto."""
+    import fcntl
+
+    # Duas coletas avulsas em workers distintos podem pedir o mesmo 00.
+    locks = root / ".locks"
+    locks.mkdir(parents=True, exist_ok=True)
+    with (locks / f"{scenario['id']}-r{repetition}").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        folder = collect(root, instance, scenario, timing, cfg, "nothing", repetition)
+        manifest = json.loads((folder / "manifest.json").read_text(encoding="utf8"))
+    return folder, manifest["scenario"]
+
+
+def collect(root, instance, scenario, timing, cfg, name, repetition=0, *, attack=False):
     from coord_seg_sla.net.smart_env import SmartEnv
 
     idle = name == "nothing"
@@ -18,10 +66,14 @@ def collect(root, instance, scenario, timing, cfg, name, repetition=0, model=Non
         return existing[0]  # já concluído (em qualquer worker): retoma sem refazer
     destination = root / f"w{instance.worker_id}" / run / "pronto"
     with atomic_folder(destination) as stage:
+        if variant == "00" and "class_names" in scenario:
+            # A política inativa só precisa do formato da observação antes da medição.
+            zeros = {g: dict(latency_s=0, jitter_s=0) for g in scenario["class_names"]}
+            scenario = dict(scenario, classes=_assignments(scenario, zeros))
         env = SmartEnv(instance, scenario, timing, cfg, stage, variant)
         seed = scenario["seed"]
         policy = Policy(
-            name, env.valid_actions, derive_seed(seed, repetition, "policy"), model
+            name, env.valid_actions, derive_seed(seed, repetition, "policy")
         )
 
         def episode():
@@ -33,7 +85,11 @@ def collect(root, instance, scenario, timing, cfg, name, repetition=0, model=Non
                 yield record
 
         try:
-            write_steps(stage / "steps.csv", episode())
+            records = episode()
+            if variant == "00" and "class_names" in scenario:
+                records = list(records)
+                scenario = calibrate_clean(scenario, records)
+            write_steps(stage / "steps.csv", records)
         finally:
             env.close()
         head = subprocess.run(

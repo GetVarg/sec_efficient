@@ -1,5 +1,11 @@
 from collections import Counter
+import json
+import sys
+from types import SimpleNamespace
 
+import pytest
+
+from coord_seg_sla.experiments.collector import calibrate_clean
 from coord_seg_sla.experiments.scenarios import bank
 from scripts.run_simulation import MIX, pick_policy
 
@@ -15,12 +21,95 @@ def test_mix_soma_um():
     assert abs(sum(MIX.values()) - 1.0) < 1e-9
 
 
+def test_unique_shapes_across_shards():
+    scenarios = list(bank())
+    shapes = {
+        tuple(host["default_path_switch"] for host in scenario["topology"].values())
+        for scenario in scenarios
+    }
+    assert len(shapes) == len(scenarios)
+    assert len({s["id"] for s in scenarios}) == len(scenarios)
+
+
+def test_clean_medians_by_group_and_shared_margins():
+    scenario = dict(seed=1, id="pair", class_names={"b": "padrao", "a": "padrao"},
+                    factor_ranges={"padrao": dict(factor_min=2, factor_max=2, tolerable_loss=0.02)})
+    records = []
+    for value in (9, 1, 3):
+        rows = [[0.] * 28 for _ in range(4)]
+        for row, scale in zip(rows, (1, 2)):
+            row[2], row[6], row[27] = value * scale, value / 10, value / 100
+        obs = SimpleNamespace(kpi=rows, sla=[[1, 0, 0, 0] for _ in range(4)])
+        records.append(SimpleNamespace(observation=obs))
+    calibrated = calibrate_clean(scenario, records)
+    assert calibrated["id"] == scenario["id"]
+    assert "classes" not in scenario
+    assert calibrated["baselines"]["a"] == dict(latency_s=3, jitter_s=0.3, loss=0.03)
+    assert calibrated["classes"]["b"]["tolerable_latency_s"] == 12
+    assert records[0].observation.sla[0] == pytest.approx([1, -3, -0.3, -0.07])
+    assert records[1].observation.sla[1] == pytest.approx([1, 10, 0.5, 0.01])
+    assert records[0].observation.sla[2:] == [[1, 0, 0, 0], [1, 0, 0, 0]]
+
+
 def test_determinismo():
     assert pick_policy(123) == pick_policy(123)
 
 
 def test_politicas_validas():
     assert {pick_policy(s) for s in range(200)} <= set(MIX)
+
+
+def test_runner_publishes_and_resumes_quartet(tmp_path, monkeypatch):
+    pytest.importorskip("fcntl")
+    from coord_seg_sla.core.logging import digest
+    from coord_seg_sla.core.types import Observation, StepRecord
+    from coord_seg_sla.experiments.policies import IDLE
+    from coord_seg_sla.metrics.report import records
+    from scripts import run_simulation
+
+    scenario = next(bank())
+    groups = sorted(scenario["class_names"])
+    order = []
+
+    class ReplayEnv:
+        def __init__(self, instance, spec, timing, cfg, stage, variant):
+            order.append(variant)
+            self.variant = variant
+            self.spec = spec
+
+        def reset(self, seed):
+            size = len(groups)
+            self.obs = Observation([[0.001] * 28 for _ in groups], [[0] * 4 for _ in groups],
+                                   [0] * size, ["HOST_GROUP"] * size, [1] * size, [])
+            return self.obs
+
+        def valid_actions(self):
+            return [IDLE]
+
+        def step(self, action):
+            row = StepRecord(self.spec["id"], 0, self.spec["seed"], self.variant,
+                             self.obs, action, "nada", 0, {}, 1, "teste", 0, 0, {})
+            return self.obs, 0, True, row
+
+        def close(self):
+            pass
+
+    monkeypatch.setitem(sys.modules, "coord_seg_sla.net.smart_env", SimpleNamespace(SmartEnv=ReplayEnv))
+    monkeypatch.setattr(run_simulation, "bank", lambda path: [scenario])
+    monkeypatch.setattr(sys, "argv", ["runner", "--cfg", "teste", "--output", str(tmp_path)])
+    run_simulation.main()
+    assert order == ["00", "0D", "A0", "AD"]
+    manifests = [json.loads(p.read_text()) for p in tmp_path.glob("w*/*/pronto/manifest.json")]
+    assert len(manifests) == 4
+    assert all(m["scenario"] == manifests[0]["scenario"] for m in manifests)
+    clean = next(tmp_path.glob("w*/*-00-*/pronto"))
+    meta = json.loads((clean / "manifest.json").read_text())
+    assert meta["sha256"] == digest(clean / "steps.csv")
+    row = next(records(clean / "steps.csv"))
+    limit = meta["scenario"]["classes"][groups[0]]["tolerable_latency_s"]
+    assert row.observation.sla[0][1] == pytest.approx(limit - 0.001)
+    run_simulation.main()
+    assert order == ["00", "0D", "A0", "AD"]
 
 
 def test_distribuicao_cobre_o_mix():

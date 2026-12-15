@@ -6,17 +6,7 @@ import yaml
 from coord_seg_sla import ROOT
 from coord_seg_sla.core.seeding import RANGES, derive_seed
 from coord_seg_sla.core.sla import load_classes
-
-
-def load_baselines(path=ROOT / "configs/topology_baselines.json"):
-    """Linha de base (latência/jitter/perda limpa) por topologia, medida por calibrate_sla."""
-    if not path.exists():
-        raise FileNotFoundError(
-            f"{path} não existe. Rode primeiro:\n"
-            "  sudo .venv/bin/python -m scripts.calibrate_sla\n"
-            "para medir a linha de base de cada topologia (o limiar de SLA é relativo a ela)."
-        )
-    return json.loads(path.read_text())
+from .topologies import generate
 
 
 def thresholds_for(cls, base, factor_ranges, rng):
@@ -40,20 +30,18 @@ def bank(path=ROOT / "configs/scenarios.yaml"):
     lo, hi = RANGES[config["split"]]
     if not 1 <= config["count"] <= hi - lo + 1:
         raise ValueError("Número de cenários fora da faixa")
-    baselines = load_baselines()
+    seen = set()
     factor_ranges = load_classes()
     for index in range(config["count"]):
         seed = lo + index
         rng = random.Random(derive_seed(seed, "scenario"))
-        topology = rng.choice(config["topologies"])
-        spec = json.loads((ROOT / "configs/smart_topologies" / topology).read_text())
-        groups = sorted({h["default_path_switch"] for h in spec.values()})
-        base = baselines.get(topology)
-        if base is None:
-            raise KeyError(
-                f"topologia {topology} sem linha de base em topology_baselines.json; "
-                "rode scripts.calibrate_sla."
-            )
+        topology = generate(seed)
+        attempt = 0
+        while (shape := tuple(h["default_path_switch"] for h in topology.values())) in seen:
+            attempt += 1
+            topology = generate(derive_seed(seed, "retry", attempt))
+        seen.add(shape)
+        groups = sorted(set(shape))
         if "attack_types" in config:
             attack = {
                 "type": rng.choice(config["attack_types"]),
@@ -67,12 +55,8 @@ def bank(path=ROOT / "configs/scenarios.yaml"):
             phases=config["phase_seconds"],
             reserve=config["reserve_per_service"],
             attack=attack,
-            classes={
-                g: thresholds_for(
-                    rng.choice(config["sla_classes"]), base, factor_ranges, rng
-                )
-                for g in groups
-            },
+            class_names={g: rng.choice(config["sla_classes"]) for g in groups},
+            factor_ranges={cls: factor_ranges[cls] for cls in config["sla_classes"]},
         )
         scenario["id"] = hashlib.sha256(
             json.dumps(scenario, sort_keys=True).encode()

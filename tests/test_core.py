@@ -62,6 +62,8 @@ def test_sla_relativa_ao_tamanho_da_rede():
 
 
 def test_violation():
+    assert excess(0, 0) == 0
+    assert excess(1e-8, 0) == 1
     assert excess(0.0003, 0.0002) == pytest.approx(0.5)
     result = violations([0, 1, 2, 0, 1, 0, 0], [2] * 7, 4)
     assert result == dict(P=2, A=8, D=6, N=2, L=4, TTR=[8, 2], compliance=1 - 6 / 14)

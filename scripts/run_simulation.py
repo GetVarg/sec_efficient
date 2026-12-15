@@ -22,7 +22,7 @@ import yaml
 
 from coord_seg_sla import ROOT
 from coord_seg_sla.core.seeding import derive_seed
-from coord_seg_sla.experiments.collector import collect
+from coord_seg_sla.experiments.collector import clean_reference, collect
 from coord_seg_sla.experiments.scenarios import bank
 from coord_seg_sla.net.instance import Instance
 
@@ -64,22 +64,24 @@ def main():
         processed += 1
         policy = pick_policy(scenario["seed"])
         for repetition in range(args.repetitions):
+            clean, calibrated = clean_reference(
+                args.output, instance, scenario, timing, args.cfg, repetition
+            )
+            print(clean)
             for name, attack in (
-                ("nothing", False),
-                ("nothing", True),
                 (policy, False),
+                ("nothing", True),
                 (policy, True),
             ):
                 print(
                     collect(
                         args.output,
                         instance,
-                        scenario,
+                        calibrated,
                         timing,
                         args.cfg,
                         name,
                         repetition,
-                        None,
                         attack=attack,
                     )
                 )

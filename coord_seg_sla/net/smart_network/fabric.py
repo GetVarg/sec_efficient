@@ -39,7 +39,7 @@ class Fabric:
 
     def __init__(self, instance, topology, reserve):
         self.instance = instance
-        self.topology = json.loads(Path(topology).read_text())
+        self.topology = topology if isinstance(topology, dict) else json.loads(Path(topology).read_text())
         groups = defaultdict(list)
         for host, spec in self.topology.items():
             groups[spec["default_path_switch"]].append(host)

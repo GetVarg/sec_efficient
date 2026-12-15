@@ -19,7 +19,6 @@ Rode sob sudo (o Mininet precisa de root); os filhos herdam root sem sudo:
 """
 
 import argparse
-import json
 import subprocess
 import sys
 import time
@@ -45,8 +44,7 @@ def mem_available_mb():
 
 
 def host_count(scenario):
-    topo = json.loads((ROOT / "configs/smart_topologies" / scenario["topology"]).read_text())
-    return len(topo)
+    return len(scenario["topology"])
 
 
 def estimate_mb(hosts, base, per_host, safety):

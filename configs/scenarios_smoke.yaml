@@ -1,10 +1,8 @@
-# Configuração mínima para um teste de ponta a ponta (1 caso, topologia pequena).
+# Configuração mínima para um teste de ponta a ponta (1 caso).
 # Serve só para confirmar que a simulação roda antes da cronometragem dos 10 casos.
 split: test
 count: 1
 phase_seconds: [5, 10, 5]
-topologies:
-  - hosts-toplogy-6hosts.json
 sla_classes: [critico, padrao, melhor_esforco]
 reserve_per_service: 2
 attack:

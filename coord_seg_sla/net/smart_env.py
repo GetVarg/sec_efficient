@@ -46,7 +46,9 @@ class SmartEnv(EntityEnv):
         self.schedule = list(
             windows(self.scenario["phases"], self.timing["capture_window_s"])
         )
-        topology = ROOT / "configs/smart_topologies" / self.scenario["topology"]
+        topology = self.scenario["topology"]
+        if isinstance(topology, str):
+            topology = ROOT / "configs/smart_topologies" / topology
         fabric = Fabric(self.instance, topology, self.scenario["reserve"])
         self.fabric = fabric.__enter__()
         try:

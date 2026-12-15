@@ -6,7 +6,6 @@ from coord_seg_sla.core.action_taxonomy import classify
 from coord_seg_sla.core.logging import atomic_folder, digest, write_steps
 from coord_seg_sla.core.observation import observe
 from coord_seg_sla.core.reward import SmartReward
-from coord_seg_sla.core.sla import load_classes
 from coord_seg_sla.core.types import Action, StepRecord
 from coord_seg_sla.detection.snort import run_snort_on_pcap, alerts_to_host_flags
 from coord_seg_sla.net.smart_network.kpis import read_kpis
@@ -21,7 +20,16 @@ def import_episode(description, cfg, destination):
     folder = description.parent
     inverse = {pair[0]: host for host, pair in meta["endpoints"].items()}
     reward = SmartReward()
-    classes = load_classes()
+    # Descrições antigas trazem apenas o nome da classe do SLA absoluto.
+    legacy_limits = {"critico": (0.003, 0.001), "padrao": (0.006, 0.01),
+                     "melhor_esforco": (0.012, 0.05)}
+    for group, assignment in scenario["classes"].items():
+        if isinstance(assignment, str):
+            delay, loss = legacy_limits[assignment]
+            scenario["classes"][group] = dict(
+                sla_class=assignment, tolerable_latency_s=delay,
+                tolerable_jitter_s=delay, tolerable_loss=loss,
+            )
     with atomic_folder(destination / "pronto") as stage:
 
         def rows():
@@ -41,7 +49,6 @@ def import_episode(description, cfg, destination):
                     groups,
                     kpis,
                     flags,
-                    classes,
                     scenario["classes"],
                     resources["bandwidth_mbps"],
                     resources["paths"],

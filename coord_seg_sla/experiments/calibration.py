@@ -10,6 +10,7 @@ from coord_seg_sla.core.sla import load_classes
 from coord_seg_sla.core.types import Action
 from coord_seg_sla.experiments.policies import IDLE
 from coord_seg_sla.experiments.scenarios import bank
+from coord_seg_sla.experiments.collector import clean_reference
 from coord_seg_sla.net.instance import Instance
 from coord_seg_sla.detection.snort import run_snort_on_pcap
 
@@ -32,12 +33,13 @@ def measure(cfg, examples, worker, count=3):
             processing_s=[],
         )
         with tempfile.TemporaryDirectory() as tmp:
-            env = SmartEnv(Instance(worker), scenario, timing, cfg, Path(tmp), "0D")
+            _, calibrated = clean_reference(Path(tmp), Instance(worker), scenario, timing, cfg, 0)
+            env = SmartEnv(Instance(worker), calibrated, timing, cfg, Path(tmp), "0D")
             try:
                 previous = env.reset(scenario["seed"])
                 for _ in range(count):
                     obs, _, _, record = env.step(IDLE)
-                    for i, group in enumerate(sorted(scenario["classes"])):
+                    for i, group in enumerate(sorted(calibrated["classes"])):
                         slack = previous.sla[i][1]
                         delta = abs(obs.kpi[i][2] - previous.kpi[i][2])
                         result["baseline_delta_over_slack"].append(
@@ -84,7 +86,7 @@ def measure(cfg, examples, worker, count=3):
                         raise RuntimeError("Falha na sonda de acomodação")
                     series = json.loads(output)["transactions"]
                     limit = (
-                        scenario["classes"][group]["tolerable_latency_s"] * 0.25
+                        calibrated["classes"][group]["tolerable_latency_s"] * 0.25
                     )
                     settled = seconds
                     # O primeiro instante do sufixo estável precisa de duas diferenças confirmadas.

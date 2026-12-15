@@ -2,6 +2,20 @@
 
 O banco gera topologia, classes de SLA e duração das fases em segundos a partir da semente do cenário. A janela final de cada fase pode ser menor que o passo. O ID do cenário cobre sua configuração. A repetição altera a semente da política aleatória.
 
+Cada repetição começa pelo controle 00. O manifesto registra as medianas de latência, jitter e perda por grupo e os limiares usados pelas quatro variantes. Latência e jitter recebem o mesmo multiplicador por grupo. A perda usa o valor absoluto da classe. O CSV do 00 já contém as margens recalculadas quando a coleta publica a pasta. Um passo acima do limiar pode ocorrer mesmo com fator maior que um, pois a referência é a mediana das janelas. Se o jitter mediano for zero, a margem continua sendo calculada em segundos e o relatório expressa o excesso sobre zero em unidades da resolução do limiar (10 ns).
+
+### Diagnóstico L7 em capturas gravadas
+
+As capturas de borda de `runs_diag` cobrem oito janelas STRESS com origem rotulada e 24 janelas sem ataque, de um único cenário. Nos intervalos de um segundo com GET, por origem, o pico benigno foi 5 e a mediana da origem rotulada foi 821,5 (pico 2570). O replay offline do Snort com cada limiar produziu os resultados abaixo. Uma janela positiva exige alerta L7 na origem rotulada. Uma janela benigna conta como FP se houver qualquer alerta L7.
+
+| Count | Janelas de ataque detectadas | Janelas benignas com alerta |
+| --- | ---: | ---: |
+| 30, 12, 10, 8, 6 ou 5 | 3/8 | 0/24 |
+| 4 | 3/8 | 24/24 |
+| 1 | 4/8 | 24/24 |
+
+Essa amostra sustenta preservar o count de GET em 30. A calibração de POST precisa de capturas com requisições POST. A validação de FP intermediário requer tráfego benigno mais diverso.
+
 O adaptador importa os grupos dos switches padrão dos arquivos SMART. Um switch de acesso conecta cada grupo a caminhos de trânsito controláveis. Cada caminho tem um enlace com a borda OVS. Cada serviço tem seu IP virtual, um servidor inicial e um pool de reserva. Os clientes usam ARP estático. O balanceador seleciona a réplica por fluxo. A troca de porta muda o listener e traduz ida e volta. Há dois níveis de expansão (um ou dois servidores por ação). As capacidades de pods do RE-MTD dependiam de seu próprio simulador.
 
 O D-ITG transporta um fluxo UDP legítimo por grupo. Sondas HTTP de clientes individuais medem respostas dos servidores e identificam as réplicas que responderam. O controle de banda atua nos dois sentidos do enlace. O redirecionamento altera o caminho de ida e de volta. `SmartEnv` aplica a ação e mede a janela seguinte. A recompensa soma os componentes do SMART para os clientes legítimos. O fim depende da duração do cenário.
@@ -19,8 +33,6 @@ A coleta publica `pronto` por renomeação no mesmo sistema de arquivos. O manif
 ## Episódios pré-gravados
 
 O relatório por classe usa o maior excesso entre seus grupos a cada janela. A duração da violação corresponde ao tempo com pelo menos um grupo em violação. Um grupo com duas violações simultâneas conta uma vez na duração.
-
-Para avaliar um checkpoint compatível, salve o modelo Keras em `model.keras` e o catálogo ordenado das saídas em `actions.json` no mesmo diretório. Cada entrada do catálogo tem `entity_index` e `action_type`. Execute a coleta com `--policy dqn_loaded --model CAMINHO`. A inferência escolhe o maior valor Q entre as ações aplicáveis.
 
 O importador aceita uma ação por entidade ou a string original de banda, redirecionamento ou inação do SMART. Para a tradução de banda, `controlled_links` lista os pares de switches na ordem das linhas de enlace. Na ausência da lista, assume-se um enlace de cada switch de grupo até `s0`.
 
