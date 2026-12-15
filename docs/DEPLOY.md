@@ -10,19 +10,24 @@ menos memória simplesmente rodam menos workers.
 dependências (só na primeira vez) e dispara a fatia desta máquina em `tmux`.
 O argumento é o índice da máquina; `of` (padrão 3) é o total.
 
-Numa máquina nova, Linux Mint 21.3 / Ubuntu 22.04, **sem o repo ainda**, um
-comando só:
+Numa máquina nova, Linux Mint 21.3 / Ubuntu 22.04, clone a branch e dispare:
 
 ```
-curl -fsSL https://raw.githubusercontent.com/GetVarg/sec_efficient/ataques-completos/scripts/run_node.sh | bash -s -- <shard>
+git clone -b ataques-completos https://github.com/GetVarg/sec_efficient ~/coord-seg-sla
+bash ~/coord-seg-sla/scripts/run_node.sh <shard>
 ```
 
 - Este PC:    `<shard>` = 0
 - Auxiliar 1: `<shard>` = 1
 - Auxiliar 2: `<shard>` = 2
 
-Se o repo já estiver clonado: `bash ~/coord-seg-sla/scripts/run_node.sh <shard>`.
 Para outro total de máquinas, passe `of`: `... run_node.sh <shard> <of>`.
+
+**Repo privado:** o `git clone` vai pedir usuário do GitHub e um *Personal Access
+Token* (escopo `repo`) no lugar da senha. Os submódulos são públicos, não pedem
+nada. O atalho `curl ... | bash` com a URL `raw.githubusercontent.com` **só
+funciona se o repo for público** — num repo privado o raw responde um HTML de
+404 e o `bash` quebra com "erro de sintaxe perto de `newline`".
 
 A primeira execução builda o Snort 3 do fonte — a etapa frágil. Se falhar,
 conserte e rode o **mesmo comando** de novo (ele pula o que já está pronto).
