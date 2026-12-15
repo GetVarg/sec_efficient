@@ -5,7 +5,7 @@ import statistics
 import sys
 import time
 from http.server import BaseHTTPRequestHandler
-from socketserver import TCPServer
+from socketserver import ThreadingTCPServer
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -67,8 +67,9 @@ def measure(ip, seconds):
 if __name__ == "__main__":
     role, addr, value = sys.argv[1:4]
     if role == "server":
-        TCPServer.allow_reuse_address = True
-        server = TCPServer((addr, int(value)), Handler)
+        ThreadingTCPServer.allow_reuse_address = True
+        ThreadingTCPServer.daemon_threads = True
+        server = ThreadingTCPServer((addr, int(value)), Handler)
         server.server_name = sys.argv[4]
         print("pronto", flush=True)
         server.serve_forever()

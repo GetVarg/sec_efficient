@@ -328,8 +328,10 @@ class Fabric:
         if kind not in self.ATTACK_TYPES:
             raise ValueError(f"Tipos suportados: {', '.join(self.ATTACK_TYPES)}")
         for group in victims:
-            if group in self._floods:
+            proc = self._floods.get(group)
+            if proc is not None and proc.poll() is None:
                 continue
+            self._floods.pop(group, None)
             atk, vip = self.attackers[group], self.services[group].vip
             if kind == "ICMP":
                 cmd = ["ping", "-s", "1400", "-i", "0.001", "-q", vip]
@@ -345,12 +347,12 @@ class Fabric:
                 body.write_text("x=" + "A" * 512)
                 # -n alto: sem ele o ab para em 50000 requisições e o ataque morre
                 # no meio da fase (ver docs/ATAQUES.md). Com -n grande, manda -t 300.
-                cmd = ["ab", "-q", "-n", "1000000", "-c", "100", "-t", "300", "-p", str(body),
+                cmd = ["ab", "-q", "-n", "1000000", "-c", "100", "-p", str(body),
                        "-T", "application/x-www-form-urlencoded", f"http://{vip}/"]
             elif kind == "STRESS":
-                cmd = ["ab", "-q", "-n", "1000000", "-c", "200", "-t", "300", f"http://{vip}/"]
+                cmd = ["ab", "-q", "-n", "1000000", "-c", "200", f"http://{vip}/"]
             else:  # HTTP
-                cmd = ["ab", "-q", "-n", "1000000", "-c", "100", "-t", "300", f"http://{vip}/"]
+                cmd = ["ab", "-q", "-n", "1000000", "-c", "100", f"http://{vip}/"]
             self._floods[group] = atk.popen(
                 cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
             )
