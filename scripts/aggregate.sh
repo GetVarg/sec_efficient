@@ -17,7 +17,9 @@ echo "Agregando de: $*  (a cada ${INTERVAL}s; Ctrl-C para parar)"
 while true; do
   for host in "$@"; do
     name="${host#*@}"   # usa o IP/host como nome da subpasta
-    rsync -az --info=stats0 "$host:coord-seg-sla/runs/" "$DEST/$name/" || \
+    # --exclude '.pending-*': pastas de runs em andamento (root, 700) — pulamos;
+    # só o 'pronto' (world-readable) interessa e é puxado quando o run termina.
+    rsync -az --info=stats0 --exclude='.pending-*' "$host:coord-seg-sla/runs/" "$DEST/$name/" || \
       echo "aviso: falha ao puxar de $host (segue tentando)"
   done
   sleep "$INTERVAL"
