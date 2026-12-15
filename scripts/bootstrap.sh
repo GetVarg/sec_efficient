@@ -24,7 +24,7 @@ sudo DEBIAN_FRONTEND=noninteractive apt-get install -y \
   mininet openvswitch-switch openvswitch-common \
   tshark hping3 apache2-utils tmux \
   libpcap-dev libpcre2-dev libdumbnet-dev zlib1g-dev liblzma-dev \
-  libssl-dev libhwloc-dev libluajit-5.1-dev bison flex
+  libssl-dev libhwloc-dev libluajit-5.1-dev bison flex libfl-dev
 
 echo "== 2/5 D-ITG (ITGSend/ITGRecv) =="
 if ! command -v ITGSend >/dev/null; then
