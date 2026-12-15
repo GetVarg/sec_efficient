@@ -21,7 +21,7 @@ def make_run(folder, variant):
         variant=variant,
     )
     obs = Observation(
-        [[0.012] * 28], [[1, -0.006, -0.006, 0.0]], [0], ["HOST_GROUP"], [1], []
+        [[0.012] * 29], [[1, -0.006, -0.006, 0.0]], [0], ["HOST_GROUP"], [1], []
     )
     r = StepRecord(
         "t1",

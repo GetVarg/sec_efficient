@@ -36,7 +36,7 @@ def test_clean_medians_by_group_and_shared_margins():
                     factor_ranges={"padrao": dict(factor_min=2, factor_max=2, tolerable_loss=0.02)})
     records = []
     for value in (9, 1, 3):
-        rows = [[0.] * 28 for _ in range(4)]
+        rows = [[0.] * 29 for _ in range(4)]
         for row, scale in zip(rows, (1, 2)):
             row[2], row[6], row[27] = value * scale, value / 10, value / 100
         obs = SimpleNamespace(kpi=rows, sla=[[1, 0, 0, 0] for _ in range(4)])
@@ -79,7 +79,7 @@ def test_runner_publishes_and_resumes_quartet(tmp_path, monkeypatch):
 
         def reset(self, seed):
             size = len(groups)
-            self.obs = Observation([[0.001] * 28 for _ in groups], [[0] * 4 for _ in groups],
+            self.obs = Observation([[0.001] * 29 for _ in groups], [[0] * 4 for _ in groups],
                                    [0] * size, ["HOST_GROUP"] * size, [1] * size, [])
             return self.obs
 

@@ -41,7 +41,7 @@ def test_shapes_and_private_labels(size):
     recorded["ground_truth"]["attackers"] = ["h1"]
     assert observe(**recorded["state"]) == obs
     assert len(obs.kpi) == len(obs.mask) == 2 * size
-    assert all(len(row) == 28 for row in obs.kpi)
+    assert all(len(row) == 29 for row in obs.kpi)
     assert all(len(row) == 4 for row in obs.sla)
     assert "ground_truth" not in asdict(obs)
 
