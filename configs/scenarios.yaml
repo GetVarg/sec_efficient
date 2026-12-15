@@ -1,5 +1,5 @@
 split: test
-count: 5
+count: 500
 phase_seconds: [2.5, 10, 2.5]
 topologies:
   - gen-0000-g2-h37.json
