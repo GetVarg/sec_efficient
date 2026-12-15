@@ -97,6 +97,11 @@ class SmartEnv(EntityEnv):
         for group, ip in net.attacker_ips.items():
             ip_to_host[ip] = net.groups[group][0]   # alerta do atacante marca o grupo
         flags = alerts_to_host_flags(alerts, ip_to_host)
+        capacity = {
+            g: (len(net.services[g].pool) - net.services[g].active)
+            / len(net.services[g].pool)
+            for g in net.groups
+        }
         obs = observe(
             net.groups,
             samples,
@@ -104,6 +109,7 @@ class SmartEnv(EntityEnv):
             self.scenario["classes"],   # limiares já calibrados por grupo
             net.bandwidth,
             net.paths,
+            capacity,
         )
         self.delivered = count_from(cap, list(net.attacker_ips.values()))
         if not self.timing["save_step_pcap"]:

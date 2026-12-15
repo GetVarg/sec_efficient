@@ -20,12 +20,13 @@ def normalize(value, bounds):
 CLASS_ORDER = ("critico", "padrao", "melhor_esforco")  # índice ordinal por rigidez
 
 
-def observe(groups, samples, flags, assignments, bandwidth, paths):
+def observe(groups, samples, flags, assignments, bandwidth, paths, capacity=None):
     """Grupos e enlaces seguem a ordem das chaves ordenadas dos switches.
 
     assignments[grupo] é o limiar já calibrado do serviço: um dict com
     sla_class e tolerable_latency_s/jitter_s/loss (ver scenarios.thresholds_for).
     """
+    capacity = capacity or {}
     rows, limits, alerts = [], [], []
     names = sorted(groups)
     for name in names:
@@ -45,7 +46,10 @@ def observe(groups, samples, flags, assignments, bandwidth, paths):
         )
         fraction = mean(flags[h] for h in hosts)
         loss = mean(samples[h].get("loss", 0.0) for h in hosts)
-        rows.append(row + [utilization, float(fraction > 0), fraction] + scaled + [loss])
+        headroom = capacity.get(name, 1.0)
+        rows.append(
+            row + [utilization, float(fraction > 0), fraction] + scaled + [loss, headroom]
+        )
         limits.append(
             [
                 CLASS_ORDER.index(threshold["sla_class"]),
@@ -56,7 +60,7 @@ def observe(groups, samples, flags, assignments, bandwidth, paths):
         )
         alerts.append(int(fraction > 0))
     for link in names:
-        rows.append([bandwidth[link] / 10] + [0.0] * 27)
+        rows.append([bandwidth[link] / 10] + [0.0] * 28)
         limits.append([0, 0, 0, 0])
         alerts.append(
             int(any(alerts[i] for i, name in enumerate(names) if paths[name] == link))
