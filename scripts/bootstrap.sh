@@ -23,7 +23,7 @@ sudo DEBIAN_FRONTEND=noninteractive apt-get install -y \
   python3-venv python3-pip \
   mininet openvswitch-switch openvswitch-common \
   tshark hping3 apache2-utils tmux \
-  libpcap-dev libpcre2-dev libdnet-dev zlib1g-dev liblzma-dev \
+  libpcap-dev libpcre2-dev libdumbnet-dev zlib1g-dev liblzma-dev \
   libssl-dev libhwloc-dev libluajit-5.1-dev bison flex
 
 echo "== 2/5 D-ITG (ITGSend/ITGRecv) =="
@@ -33,6 +33,9 @@ if ! command -v ITGSend >/dev/null; then
 fi
 
 echo "== 3/5 Snort 3 + LibDAQ (fonte) =="
+# Snort/LibDAQ querem a libdnet do Dug Song, que no Ubuntu é o pacote libdumbnet
+# (header dumbnet.h). O CMake procura dnet.h, então criamos o link.
+sudo ln -sf /usr/include/dumbnet.h /usr/include/dnet.h
 if ! command -v snort >/dev/null; then
   tmp="$(mktemp -d)"
   git clone https://github.com/snort3/libdaq "$tmp/libdaq"
