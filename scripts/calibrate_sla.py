@@ -13,6 +13,7 @@ Uso:
 import argparse
 import json
 import statistics
+import subprocess
 import tempfile
 from pathlib import Path
 
@@ -67,6 +68,11 @@ def main():
     ap.add_argument("--output", type=Path,
                     default=ROOT / "configs/topology_baselines.json")
     args = ap.parse_args()
+
+    # limpa estado velho do Mininet (interfaces w*_ de geração anterior); roda só
+    # quando a geração está PARADA, então limpar tudo aqui é seguro.
+    subprocess.run(["mn", "-c"], check=False,
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     config = yaml.safe_load(args.scenarios.read_text())
     out = json.loads(args.output.read_text()) if args.output.exists() else {}
