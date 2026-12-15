@@ -38,15 +38,17 @@ else
 fi
 command -v tmux >/dev/null 2>&1 || sudo apt-get install -y tmux
 
-# 3. disparo
+# 3. disparo com 'sudo tmux': o gerador roda como root e o prompt de senha
+# aparece AQUI no terminal. (tmux new -d "sudo ..." morreria: o sudo dentro do
+# tmux desacoplado não tem terminal para pedir a senha.) Attach/kill: sudo tmux.
 if [ -n "${NO_LAUNCH:-}" ]; then
   echo "preparado (NO_LAUNCH). para disparar:  bash scripts/run_node.sh ${SHARD} ${OF}"
   exit 0
 fi
-if tmux has-session -t gen 2>/dev/null; then
-  echo "sessão tmux 'gen' já existe — acompanhe com:  tmux attach -t gen"
+if sudo tmux has-session -t gen 2>/dev/null; then
+  echo "sessão 'gen' já existe — acompanhe:  sudo tmux attach -t gen"
   exit 0
 fi
-tmux new -d -s gen "sudo .venv/bin/python -m scripts.schedule \
+sudo tmux new -d -s gen "cd ${REPO_DIR} && .venv/bin/python -m scripts.schedule \
   --shard ${SHARD} --of ${OF} --cfg ${CFG} --output runs"
-echo "nó shard ${SHARD}/${OF} rodando em tmux 'gen'. acompanhe:  tmux attach -t gen"
+echo "nó shard ${SHARD}/${OF} rodando. acompanhe:  sudo tmux attach -t gen  (Ctrl+b d para sair)"
