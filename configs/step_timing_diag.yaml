@@ -1,0 +1,5 @@
+# Igual ao step_timing.yaml, mas GUARDA o pcap de cada passo (save_step_pcap)
+# para a análise de diagnóstico. Não use na geração do dataset (incha os runs).
+capture_window_s: 2.5
+processing_budget_s: 5
+save_step_pcap: true

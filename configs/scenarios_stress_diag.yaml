@@ -1,0 +1,13 @@
+# Diagnóstico da detecção L7 (regra 1000004). Força UM caso STRESS com captura
+# de pcap ligada (step_timing_diag.yaml) para medir a taxa real de SYN e GET por
+# segundo e descobrir por que STRESS subdetecta — calibração, não chute.
+split: test
+count: 1
+phase_seconds: [5, 10, 5]
+topologies:
+  - hosts-toplogy-6hosts.json
+sla_classes: [critico, padrao, melhor_esforco]
+reserve_per_service: 2
+attack:
+  profile: SV
+  type: STRESS
