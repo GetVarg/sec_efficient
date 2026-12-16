@@ -96,18 +96,16 @@ def containment(records):
 def cost(records):
     """Integra capacidade e réplicas no tempo e conta intervenções por classe."""
     counts = Counter()
-    bandwidth = replicas = ineffective = interruptions = 0
+    bandwidth = replicas = ineffective = 0
     for r in records:
         bandwidth += sum(r.resources["bandwidth_mbps"].values()) * r.duration_s
         replicas += sum(r.resources["replicas"].values()) * r.duration_s
         if r.action_class != "nada":
             counts[r.action_class] += 1
             ineffective += not r.resources["effective"]
-            interruptions += r.variant == "0D" and r.action_class == "contencao"
     return dict(
         mbps_seconds=bandwidth,
         replica_seconds=replicas,
         classes=dict(counts),
         ineffective=ineffective,
-        interruptions=interruptions,
     )

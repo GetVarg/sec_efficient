@@ -59,7 +59,7 @@ def test_politicas_validas():
     assert {pick_policy(s) for s in range(200)} <= set(MIX)
 
 
-def test_runner_publishes_and_resumes_quartet(tmp_path, monkeypatch):
+def test_runner_publishes_and_resumes_triplets(tmp_path, monkeypatch):
     pytest.importorskip("fcntl")
     from coord_seg_sla.core.logging import digest
     from coord_seg_sla.core.types import Observation, StepRecord
@@ -98,9 +98,10 @@ def test_runner_publishes_and_resumes_quartet(tmp_path, monkeypatch):
     monkeypatch.setattr(run_simulation, "bank", lambda path: [scenario])
     monkeypatch.setattr(sys, "argv", ["runner", "--cfg", "teste", "--output", str(tmp_path)])
     run_simulation.main()
-    assert order == ["00", "0D", "A0", "AD"]
+    assert order == ["00", "A0", "AD"]
     manifests = [json.loads(p.read_text()) for p in tmp_path.glob("w*/*/pronto/manifest.json")]
-    assert len(manifests) == 4
+    assert len(manifests) == 3
+    assert {m["variant"] for m in manifests} == {"00", "A0", "AD"}
     assert all(m["scenario"] == manifests[0]["scenario"] for m in manifests)
     clean = next(tmp_path.glob("w*/*-00-*/pronto"))
     meta = json.loads((clean / "manifest.json").read_text())
@@ -109,7 +110,7 @@ def test_runner_publishes_and_resumes_quartet(tmp_path, monkeypatch):
     limit = meta["scenario"]["classes"][groups[0]]["tolerable_latency_s"]
     assert row.observation.sla[0][1] == pytest.approx(limit - 0.001)
     run_simulation.main()
-    assert order == ["00", "0D", "A0", "AD"]
+    assert order == ["00", "A0", "AD"]
 
 
 def test_distribuicao_cobre_o_mix():

@@ -52,7 +52,7 @@ def test_rollback_in_mininet(fabric, tmp_path):
     from coord_seg_sla.core.types import Action
     from coord_seg_sla.net.smart_env import SmartEnv
 
-    env = SmartEnv(Instance(987), {}, {}, None, tmp_path, "0D")
+    env = SmartEnv(Instance(987), {}, {}, None, tmp_path, "AD")
     with fabric(env.instance.worker_id) as net:
         env.fabric = net
         names = list(net.groups)

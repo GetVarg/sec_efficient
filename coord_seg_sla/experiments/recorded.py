@@ -15,7 +15,7 @@ from coord_seg_sla.net.smart_actions import translate
 def import_episode(description, cfg, destination):
     meta = json.loads(description.read_text(encoding="utf8"))
     scenario, groups = meta["scenario"], meta["groups"]
-    if meta["variant"] not in {"AD", "A0", "0D", "00"}:
+    if meta["variant"] not in {"AD", "A0", "00"}:
         raise ValueError("Variante inválida")
     folder = description.parent
     inverse = {pair[0]: host for host, pair in meta["endpoints"].items()}

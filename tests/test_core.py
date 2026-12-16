@@ -81,7 +81,7 @@ def test_detection_cost_containment():
         "h2": 0,
     }
     row = SimpleNamespace(
-        variant="0D",
+        variant="AD",
         action_class="contencao",
         duration_s=2,
         resources=dict(effective=False, bandwidth_mbps={"g": 5}, replicas={"g": 3}),
@@ -93,7 +93,6 @@ def test_detection_cost_containment():
         replica_seconds=6,
         classes={"contencao": 1},
         ineffective=1,
-        interruptions=1,
     )
 
 

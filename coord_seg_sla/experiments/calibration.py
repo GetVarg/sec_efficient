@@ -34,7 +34,7 @@ def measure(cfg, examples, worker, count=3):
         )
         with tempfile.TemporaryDirectory() as tmp:
             _, calibrated = clean_reference(Path(tmp), Instance(worker), scenario, timing, cfg, 0)
-            env = SmartEnv(Instance(worker), calibrated, timing, cfg, Path(tmp), "0D")
+            env = SmartEnv(Instance(worker), calibrated, timing, cfg, Path(tmp), "00")
             try:
                 previous = env.reset(scenario["seed"])
                 for _ in range(count):

@@ -48,7 +48,7 @@ def make_run(folder, variant):
 def test_merge_and_pair(tmp_path):
     runs = tmp_path / "runs"
     pairs = []
-    for variant in ("AD", "A0", "00", "0D"):
+    for variant in ("AD", "A0", "00"):
         folder = runs / variant / "pronto"
         meta = make_run(folder, variant)
         rows = list(records(folder / "steps.csv"))
@@ -60,7 +60,7 @@ def test_merge_and_pair(tmp_path):
     with pytest.raises(ValueError):
         compare(pairs[:-1])
     assert merge([runs], tmp_path / "dataset", ["t1", "t2"]) == ["t2"]
-    assert len((tmp_path / "dataset/dataset.csv").read_text().splitlines()) == 5
+    assert len((tmp_path / "dataset/dataset.csv").read_text().splitlines()) == 4
     (runs / "AD/pronto/steps.csv").write_text("corrompido")
     with pytest.raises(ValueError):
         merge([runs], tmp_path / "inválido", ["t1"])

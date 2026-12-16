@@ -19,7 +19,7 @@ def test_progressive_rollback(tmp_path, monkeypatch):
     net = SimpleNamespace(groups=paths.copy(), services=dict.fromkeys(paths, service),
                           paths=paths, bandwidth=bandwidth, route=paths.__setitem__,
                           shape=Mock(side_effect=bandwidth.__setitem__))
-    env = SmartEnv(None, {}, {}, None, tmp_path, "0D")
+    env = SmartEnv(None, {}, {}, None, tmp_path, "AD")
     env.fabric = net
     rollback = Action(None, "rollback")
     assert rollback not in env.valid_actions()

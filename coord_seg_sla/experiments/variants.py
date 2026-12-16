@@ -24,13 +24,11 @@ def compare(runs):
     results = []
     classes = load_classes()
     for key, variants in pairs.items():
-        if set(variants) != {"AD", "A0", "0D", "00"}:
+        if set(variants) != {"AD", "A0", "00"}:
             raise ValueError("Pareamento incompleto")
         meta, ad = variants["AD"]
         if any(other["scenario"] != meta["scenario"] for other, _ in variants.values()):
             raise ValueError("Configuração do cenário difere entre variantes")
-        if variants["0D"][0].get("policy") != meta.get("policy"):
-            raise ValueError("AD e 0D precisam da mesma política")
         a0 = variants["A0"][1]
         grid = [(r.step, r.duration_s) for r in ad]
         if any(

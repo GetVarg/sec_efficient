@@ -69,7 +69,6 @@ def main():
             )
             print(clean)
             for name, attack in (
-                (policy, False),
                 ("nothing", True),
                 (policy, True),
             ):

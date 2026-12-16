@@ -228,7 +228,7 @@ def auditar(roots):
                                "check": "limite_fisico", "valor": ruim})
 
             # higiene de rótulo: variante sem ataque não pode ter atacante
-            sem_ataque = variante in ("00", "0D")
+            sem_ataque = variante in ("00")
             inv["higiene_rotulo"]["total"] += 1
             inv["higiene_rotulo"]["ok"] += int(not (sem_ataque and active(truth)))
             if sem_ataque and active(truth):
