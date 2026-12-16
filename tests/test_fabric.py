@@ -46,3 +46,26 @@ def test_service_actions(fabric):
         assert len(replicas) >= 2
         svc.apply("replica_shrink")
         assert all(len(net.sample(0.5)[h]["replies"]) == 1 for h in net.groups[group])
+
+
+def test_rollback_in_mininet(fabric, tmp_path):
+    from coord_seg_sla.core.types import Action
+    from coord_seg_sla.net.smart_env import SmartEnv
+
+    env = SmartEnv(Instance(987), {}, {}, None, tmp_path, "0D")
+    with fabric(env.instance.worker_id) as net:
+        env.fabric = net
+        names = list(net.groups)
+        group = names[0]
+        service = net.services[group]
+        initial = (net.bandwidth[group], net.paths[group], service.port, service.active)
+        for action in (Action(0, "replica_expand"), Action(0, "port_hopping"),
+                       Action(0, "redirect:" + names[1]), Action(len(names), "bw_decrease")):
+            env.apply(action)
+        rollback = Action(None, "rollback")
+        for _ in range(4):
+            env.apply(rollback)
+        assert (net.bandwidth[group], net.paths[group], service.port, service.active) == initial
+        assert rollback not in env.valid_actions()
+        samples = net.sample(2)
+        assert all(samples[host]["replies"] for host in net.groups[group])

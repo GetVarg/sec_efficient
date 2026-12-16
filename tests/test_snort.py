@@ -3,7 +3,14 @@ from pathlib import Path
 import shutil
 import pytest
 from coord_seg_sla import ROOT
-from coord_seg_sla.detection.snort import run_snort_on_pcap
+from coord_seg_sla.detection.snort import Alert, alerts_to_host_flags, run_snort_on_pcap
+
+
+@pytest.mark.parametrize("source", ["192.0.2.1", "192.0.2.2"])
+def test_host_with_multiple_ips(source):
+    mapping = {"192.0.2.1": "h1", "192.0.2.2": "h1", "192.0.2.3": "h2"}
+    alerts = [Alert(source, "192.0.2.3", "teste", "0")]
+    assert alerts_to_host_flags(alerts, mapping) == {"h1": 1, "h2": 0}
 
 
 def test_json_alerts(tmp_path):

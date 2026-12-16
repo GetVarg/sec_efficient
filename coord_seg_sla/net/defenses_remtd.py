@@ -66,16 +66,31 @@ class Service:
         self.processes = self.listen(self.port)
         self.configure(initial=True)
 
+    def set_port(self, port):
+        new = self.listen(port)
+        old_port = self.port
+        try:
+            self.port = port
+            self.configure()
+        except BaseException:
+            self.port = old_port
+            self.stop(new)
+            raise
+        old, self.processes = self.processes, new
+        self.stop(old)
+
+    def set_replicas(self, count):
+        old = self.active
+        self.active = min(len(self.pool), max(1, count))
+        try:
+            self.configure()
+        except BaseException:
+            self.active = old
+            raise
+
     def apply(self, name):
         if name == "port_hopping":
-            port = 8081 if self.port == 8080 else 8080
-            new = self.listen(port)
-            old, self.processes = self.processes, new
-            try:
-                self.port = port
-                self.configure()
-            finally:
-                self.stop(old)
+            self.set_port(8081 if self.port == 8080 else 8080)
         else:
             change = {
                 "replica_increase": 1,
@@ -83,5 +98,4 @@ class Service:
                 "replica_decrease": -1,
                 "replica_shrink": -2,
             }[name]
-            self.active = min(len(self.pool), max(1, self.active + change))
-            self.configure()
+            self.set_replicas(self.active + change)

@@ -37,5 +37,9 @@ def run_snort_on_pcap(pcap_path, cfg, raw_path=None):
 
 
 def alerts_to_host_flags(alerts, ip_to_host):
-    sources = {alert.src_addr for alert in alerts}
-    return {host: int(ip in sources) for ip, host in ip_to_host.items()}
+    """Marca o host quando qualquer IP associado a ele aparece como origem."""
+    flags = dict.fromkeys(ip_to_host.values(), 0)
+    for alert in alerts:
+        if alert.src_addr in ip_to_host:
+            flags[ip_to_host[alert.src_addr]] = 1
+    return flags

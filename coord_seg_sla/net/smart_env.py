@@ -1,5 +1,6 @@
 import socket
 import time
+from functools import partial
 from pathlib import Path
 from coord_seg_sla import ROOT
 from coord_seg_sla.core.types import Action, StepRecord
@@ -11,7 +12,6 @@ from coord_seg_sla.core.action_taxonomy import classify
 from coord_seg_sla.detection.snort import run_snort_on_pcap, alerts_to_host_flags
 from coord_seg_sla.experiments.scenarios import windows
 from coord_seg_sla.experiments.policies import IDLE
-from .smart_network.fabric import Fabric
 from .smart_network.capture import capture
 from .smart_network.kpis import read_kpis
 from .smart_network.kpis import read_kpis, count_from
@@ -26,13 +26,17 @@ class SmartEnv(EntityEnv):
         self.cfg, self.folder, self.variant = cfg, Path(folder), variant
         self.classes = load_classes()
         self.fabric = None
+        self.undo_history = []
 
     def close(self):
+        self.undo_history.clear()
         if self.fabric:
             self.fabric.__exit__(None, None, None)
             self.fabric = None
 
     def reset(self, seed):
+        from .smart_network.fabric import Fabric
+
         self.close()
         self.seed, self.index = seed, 0
         self.reward = SmartReward()
@@ -121,6 +125,8 @@ class SmartEnv(EntityEnv):
         net = self.fabric
         names = list(net.groups)
         actions = [IDLE]
+        if self.undo_history:
+            actions.append(Action(None, "rollback"))
         for i, name in enumerate(names):
             svc = net.services[name]
             kinds = ["port_hopping"]
@@ -143,23 +149,35 @@ class SmartEnv(EntityEnv):
             raise ValueError("Ação inválida")
         net = self.fabric
         names = list(net.groups)
-        added = 0.0
         kind = action.action_type
-        if action.entity_index is not None:
-            name = names[action.entity_index % len(names)]
-            if kind.startswith("bw_"):
-                old = net.bandwidth[name]
-                new = max(
-                    1.0,
-                    min(10.0, round(old + (0.3 if kind == "bw_increase" else -0.3), 1)),
-                )
-                net.shape(name, new)
-                added = max(0.0, new - old)
-            elif kind.startswith("redirect:"):
-                net.route(name, kind.split(":")[1])
-            else:
-                net.services[name].apply(kind)
-        return added
+        if action == IDLE:
+            return 0.0
+        if kind == "rollback":
+            restore, bandwidth_cost = self.undo_history[-1]
+            restore()
+            self.undo_history.pop()
+            return bandwidth_cost
+
+        name = names[action.entity_index % len(names)]
+        service = net.services[name]
+        delta = 0.0
+        if kind.startswith("bw_"):
+            old = net.bandwidth[name]
+            new = max(1.0, min(10.0, round(old + (0.3 if kind == "bw_increase" else -0.3), 1)))
+            net.shape(name, new)
+            restore = partial(net.shape, name, old)
+            delta = new - old
+        elif kind.startswith("redirect:"):
+            restore = partial(net.route, name, net.paths[name])
+            net.route(name, kind.split(":")[1])
+        elif kind == "port_hopping":
+            restore = partial(service.set_port, service.port)
+            service.apply(kind)
+        else:
+            restore = partial(service.set_replicas, service.active)
+            service.apply(kind)
+        self.undo_history.append((restore, max(0.0, -delta)))
+        return max(0.0, delta)
 
     def step(self, action):
         if self.index >= len(self.schedule):
