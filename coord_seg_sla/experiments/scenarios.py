@@ -25,6 +25,34 @@ def thresholds_for(cls, base, factor_ranges, rng):
     }
 
 
+def sample_phases(plan, rng):
+    window = plan["window_seconds"]
+    total = plan["total_windows"]
+    minimum = plan["min_windows"]
+
+    if (
+        not math.isfinite(window)
+        or window <= 0
+        or len(minimum) != 3
+        or not isinstance(total, int)
+        or any(not isinstance(n, int) or n < 1 for n in minimum)
+        or sum(minimum) > total
+    ):
+        raise ValueError("Plano temporal inválido")
+
+    candidates = []
+
+    for first in range(minimum[0], total + 1):
+        for second in range(minimum[1], total + 1):
+            third = total - first - second
+
+            if third >= minimum[2]:
+                candidates.append((first, second, third))
+
+    selected = rng.choice(candidates)
+
+    return [n * window for n in selected]
+
 def bank(path=ROOT / "configs/scenarios.yaml"):
     config = yaml.safe_load(path.read_text())
     lo, hi = RANGES[config["split"]]
@@ -49,10 +77,15 @@ def bank(path=ROOT / "configs/scenarios.yaml"):
             }
         else:
             attack = config.get("attack")
+        if "phase_plan" in config:
+            phase_rng = random.Random(derive_seed(seed, "phases"))
+            phases = sample_phases(config["phase_plan"], phase_rng)
+        else:
+            phases = config["phase_seconds"]
         scenario = dict(
             seed=seed,
             topology=topology,
-            phases=config["phase_seconds"],
+            phases=phases,
             reserve=config["reserve_per_service"],
             attack=attack,
             class_names={g: rng.choice(config["sla_classes"]) for g in groups},

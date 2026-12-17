@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 from typing import Optional
 
@@ -16,6 +16,7 @@ class Observation:
     entity_type: list
     mask: list
     global_features: list
+    sla_percentiles: dict = field(default_factory=dict)
 
 
 @dataclass(frozen=True)

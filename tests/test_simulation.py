@@ -9,6 +9,56 @@ from coord_seg_sla.experiments.collector import calibrate_clean
 from coord_seg_sla.experiments.scenarios import bank
 from scripts.run_simulation import MIX, pick_policy
 
+def test_bank_phase_variability():
+    scenarios = list(bank())
+    phases = [s["phases"] for s in scenarios]
+
+    assert all(sum(p) == 15 for p in phases)
+    assert all(p[2] >= 5 for p in phases)
+    assert all(t % 2.5 == 0 for p in phases for t in p)
+
+    assert len({p[0] for p in phases}) > 1
+    assert len({p[1] for p in phases}) > 1
+
+    assert scenarios == list(bank())
+
+def test_phase_sampling():
+    from random import Random
+    from coord_seg_sla.experiments.scenarios import sample_phases
+
+    plan = {
+        "window_seconds": 2.5,
+        "total_windows": 6,
+        "min_windows": [1, 1, 2],
+    }
+
+    samples = [
+        sample_phases(plan, Random(seed))
+        for seed in range(100)
+    ]
+
+    # Horizonte constante
+    assert all(sum(p) == 15 for p in samples)
+
+    # Alinhamento com as janelas
+    assert all(
+        t % 2.5 == 0
+        for p in samples
+        for t in p
+    )
+
+    # Variabilidade temporal
+    assert len({p[0] for p in samples}) > 1
+    assert len({p[1] for p in samples}) > 1
+
+    # Período mínimo de recuperação
+    assert all(p[2] >= 5 for p in samples)
+
+    # Reprodutibilidade
+    assert (
+        sample_phases(plan, Random(42))
+        == sample_phases(plan, Random(42))
+    )
 
 def test_ataque_varia_por_cenario():
     tipos = {s["attack"]["type"] for s in bank()}

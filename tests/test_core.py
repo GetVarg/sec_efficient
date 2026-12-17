@@ -21,7 +21,8 @@ from scripts.run_calibration_step import evaluate
 def test_shapes_and_private_labels(size):
     groups = {f"s{i}": [f"h{i}"] for i in range(size)}
     samples = {
-        h[0]: dict(latency_s=0.002, jitter_s=0.001, throughput_bps=3000)
+        h[0]: dict(latency_s=0.002, jitter_s=0.001, throughput_bps=3000,
+                   probe={"transactions": [[0, 0.001], [1, 0.003]]})
         for h in groups.values()
     }
     state = dict(

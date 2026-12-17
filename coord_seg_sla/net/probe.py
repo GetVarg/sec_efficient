@@ -69,6 +69,8 @@ if __name__ == "__main__":
     if role == "server":
         ThreadingTCPServer.allow_reuse_address = True
         ThreadingTCPServer.daemon_threads = True
+        ThreadingTCPServer.request_queue_size = 32
+
         server = ThreadingTCPServer((addr, int(value)), Handler)
         server.server_name = sys.argv[4]
         print("pronto", flush=True)

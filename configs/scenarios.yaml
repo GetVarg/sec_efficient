@@ -1,6 +1,9 @@
 split: test
 count: 500
-phase_seconds: [2.5, 10, 2.5]
+phase_plan: 
+  window_seconds: 2.5
+  total_windows: 6
+  min_windows: [1, 1, 2]
 sla_classes: [critico, padrao, melhor_esforco]
 reserve_per_service: 2
 # tipo e perfil sorteados por cenário (seed) a partir destas listas

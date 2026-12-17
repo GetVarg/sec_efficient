@@ -1,0 +1,8 @@
+split: test
+count: 10
+phase_seconds: [2.5, 10, 2.5]
+sla_classes: [critico, padrao, melhor_esforco]
+reserve_per_service: 2
+# tipo e perfil sorteados por cenário (seed) a partir destas listas
+attack_types: [ICMP, SYN, TCP, UDP, HTTP, POST, STRESS]
+attack_profiles: [SC, SV, MC, MV]

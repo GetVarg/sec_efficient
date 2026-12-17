@@ -5,6 +5,7 @@ import json
 from collections import defaultdict
 from coord_seg_sla.core.types import Action, Observation, StepRecord
 from coord_seg_sla.core.sla import load_classes, excess
+from coord_seg_sla.core.percentiles import sla_value
 from .metrics import cost, containment, detection, violations
 
 
@@ -22,18 +23,28 @@ def records(path):
             yield StepRecord(**row)
 
 
-def report(folder, recovery_s):
+def report(folder, recovery_s, percentile=None):
     meta = json.loads((folder / "manifest.json").read_text())
     rows = list(records(folder / "steps.csv"))
     groups = {}
+    operational = meta["scenario"].get("sla_percentile")
+    if percentile is None:
+        percentile = operational
+    if percentile is not None and operational != 95:
+        raise ValueError("Relatório por percentis exige limiares calibrados no P95")
+
+    def value(r, i, group, metric, column):
+        if percentile is None:
+            return r.observation.kpi[i][column]
+        return sla_value(r.observation.sla_percentiles[group], metric, percentile)
     durations = [r.duration_s for r in rows]
     by_class = defaultdict(list)
     for i, (group, thr) in enumerate(sorted(meta["scenario"]["classes"].items())):
         cls = thr["sla_class"]   # thr é o limiar calibrado do serviço (dict)
         values = [
             max(
-                excess(r.observation.kpi[i][2], thr["tolerable_latency_s"]),
-                excess(r.observation.kpi[i][6], thr["tolerable_jitter_s"]),
+                excess(value(r, i, group, "latency_s", 2), thr["tolerable_latency_s"]),
+                excess(value(r, i, group, "jitter_s", 6), thr["tolerable_jitter_s"]),
                 excess(r.observation.kpi[i][27], thr["tolerable_loss"]),
             )
             for r in rows
@@ -66,5 +77,6 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("folder", type=Path)
     p.add_argument("--recovery-s", type=float, required=True)
+    p.add_argument("--percentile", type=int, choices=(95, 99))
     args = p.parse_args()
-    print(json.dumps(report(args.folder, args.recovery_s), indent=2))
+    print(json.dumps(report(args.folder, args.recovery_s, args.percentile), indent=2))

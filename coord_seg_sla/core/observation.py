@@ -3,6 +3,7 @@ from functools import lru_cache
 import yaml
 from coord_seg_sla import ROOT
 from .types import EntityType, Observation
+from .percentiles import group_percentiles, sla_value
 
 
 @lru_cache()
@@ -28,10 +29,12 @@ def observe(groups, samples, flags, assignments, bandwidth, paths, capacity=None
     """
     capacity = capacity or {}
     rows, limits, alerts = [], [], []
+    percentiles = {}
     names = sorted(groups)
     for name in names:
         hosts = groups[name]
         threshold = assignments[name]
+        stats = percentiles[name] = group_percentiles(hosts, samples)
         row = []
         scaled = []
         for metric in ("latency_s", "jitter_s", "throughput_bps"):
@@ -53,8 +56,8 @@ def observe(groups, samples, flags, assignments, bandwidth, paths, capacity=None
         limits.append(
             [
                 CLASS_ORDER.index(threshold["sla_class"]),
-                threshold["tolerable_latency_s"] - row[2],
-                threshold["tolerable_jitter_s"] - row[6],
+                threshold["tolerable_latency_s"] - sla_value(stats, "latency_s"),
+                threshold["tolerable_jitter_s"] - sla_value(stats, "jitter_s"),
                 threshold["tolerable_loss"] - loss,
             ]
         )
@@ -73,4 +76,5 @@ def observe(groups, samples, flags, assignments, bandwidth, paths, capacity=None
         [EntityType.HOST_GROUP] * count + [EntityType.LINK] * count,
         [1] * (2 * count),
         [],
+        sla_percentiles=percentiles,
     )

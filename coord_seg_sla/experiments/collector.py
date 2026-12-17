@@ -6,6 +6,7 @@ from statistics import median
 from coord_seg_sla import ROOT
 from coord_seg_sla.core.logging import atomic_folder, digest, write_steps
 from coord_seg_sla.core.seeding import derive_seed
+from coord_seg_sla.core.percentiles import sla_value
 from .policies import Policy
 from .scenarios import thresholds_for
 
@@ -23,7 +24,11 @@ def calibrate_clean(scenario, records):
     groups = sorted(scenario["class_names"])
     baselines = {
         group: {
-            metric: median(r.observation.kpi[i][column] for r in records)
+            metric: median(
+                r.observation.kpi[i][column] if metric == "loss" else
+                sla_value(r.observation.sla_percentiles[group], metric)
+                for r in records
+            )
             for metric, column in (("latency_s", 2), ("jitter_s", 6), ("loss", 27))
         }
         for i, group in enumerate(groups)
@@ -34,11 +39,11 @@ def calibrate_clean(scenario, records):
         for i, group in enumerate(groups):
             limits = classes[group]
             obs.sla[i][1:] = [
-                limits["tolerable_latency_s"] - obs.kpi[i][2],
-                limits["tolerable_jitter_s"] - obs.kpi[i][6],
+                limits["tolerable_latency_s"] - sla_value(obs.sla_percentiles[group], "latency_s"),
+                limits["tolerable_jitter_s"] - sla_value(obs.sla_percentiles[group], "jitter_s"),
                 limits["tolerable_loss"] - obs.kpi[i][27],
             ]
-    return dict(scenario, baselines=baselines, classes=classes)
+    return dict(scenario, baselines=baselines, classes=classes, sla_percentile=95)
 
 
 def clean_reference(root, instance, scenario, timing, cfg, repetition):
