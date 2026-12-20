@@ -77,6 +77,12 @@ def main():
     parser.add_argument("--poll", type=float, default=3.0, help="intervalo de verificação (s)")
     parser.add_argument("--of", type=int, default=1, help="nº total de máquinas (shards)")
     parser.add_argument("--shard", type=int, default=0, help="índice desta máquina (0..of-1)")
+    parser.add_argument(
+       "--scenario-list",
+       type=Path,
+       default=None,
+       help="Arquivo com os índices globais dos cenários, um por linha"
+    )
     args = parser.parse_args()
     if not 0 <= args.shard < args.of:
         parser.error("--shard deve estar em 0..of-1")
@@ -86,10 +92,25 @@ def main():
     scenarios = list(bank(args.scenarios))
     num = len(scenarios)
 
+    selected = None
+
+    if args.scenario_list is not None:
+        selected = {
+           int(line.strip())
+           for line in args.scenario_list.read_text().splitlines()
+           if line.strip()
+        }
+
+        if any(i < 0 or i >= num for i in selected):
+            parser.error("Índice de cenário inválido")
+
     pending = []
     for index, scenario in enumerate(scenarios):
-        if index % args.of != args.shard:
-            continue  # esta fatia é de outra máquina
+        if selected is not None:
+           if index not in selected:
+              continue
+        elif index % args.of != args.shard:
+           continue
         hosts = host_count(scenario)
         reserve = estimate_mb(hosts, args.ram_base, args.ram_per_host, args.safety)
         pending.append({"index": index, "hosts": hosts, "reserve": reserve})
