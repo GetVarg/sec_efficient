@@ -1,0 +1,33 @@
+import pytest
+
+torch = pytest.importorskip("torch")
+from coord_seg_sla.learning.features import Frame, FeatureScale, GROUP_FIELDS, LINK_FIELDS
+from coord_seg_sla.learning.model import ManagementTransformer
+
+
+def test_scaling_and_missingness():
+    scale = FeatureScale(["hosts", "alert"])
+    scale.fit(torch.tensor([[2., 0.], [4., 1.]]))
+    result = scale(torch.tensor([[float("nan"), 1.], [0., 0.]]))
+    torch.testing.assert_close(result, torch.tensor([[0., 1., 1., 0.], [-3., 0., 0., 0.]]))
+
+
+@pytest.mark.parametrize("conditioned", [False, True])
+def test_causal_equivariant_policy(conditioned):
+    torch.manual_seed(7)
+    model = ManagementTransformer(width=8, heads=2).eval()
+    frames = [Frame(torch.randn(2, len(GROUP_FIELDS)), torch.randn(1, len(LINK_FIELDS)),
+                    torch.ones(2, 1, dtype=torch.bool)) for _ in range(3)]
+    idle, intervention = (0, None, None), (9, 0, None)
+    previous = [idle, intervention, idle]
+    returns = torch.tensor([1., 2., 3.]) if conditioned else None
+    encoded = model(frames, previous, returns)
+    prefix = model(frames[:2], previous[:2], returns[:2] if conditioned else None)
+    torch.testing.assert_close(encoded[:2], prefix)
+    reordered = [Frame(f.groups.flip(0), f.links, f.active_edges.flip(0)) for f in frames]
+    other = model(reordered, [idle, (9, 1, None), idle], returns)
+    torch.testing.assert_close(encoded[:, [1, 0, 2]], other)
+    loss = model.imitation_loss(encoded, [[idle, intervention]] * 3, [intervention, idle, idle])
+    loss.backward()
+    assert torch.isfinite(loss)
+    assert model.group_input.weight.grad.abs().sum() > 0
