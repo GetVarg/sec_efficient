@@ -45,9 +45,12 @@ def import_episode(description, cfg, destination):
                 alerts = run_snort_on_pcap(edge, cfg, stage / f"{index}.alerts.jsonl")
                 flags = alerts_to_host_flags(alerts, inverse)
                 resources = step["resources"]
+                # O PCAP fornece KPIs agregados, sem amostras por transação.
+                samples = {host: {"probe": {"transactions": []}, **values}
+                           for host, values in kpis.items()}
                 obs = observe(
                     groups,
-                    kpis,
+                    samples,
                     flags,
                     scenario["classes"],
                     resources["bandwidth_mbps"],

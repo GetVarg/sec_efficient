@@ -60,4 +60,9 @@ def test_recorded_identity_is_private(tmp_path):
     a, b = measurements
     assert a.observation == b.observation
     assert a.observation.attack_detected == [1, 0, 1, 0]
+    for group in groups:
+        for metric in ("latency_s", "jitter_s"):
+            stats = a.observation.sla_percentiles[group][metric]
+            assert stats["n"] == 0
+            assert stats["p95"] is None
     assert a.ground_truth["source_groups"] != b.ground_truth["source_groups"]
