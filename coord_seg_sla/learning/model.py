@@ -47,7 +47,10 @@ def load_episode(folder):
 
 
 class GraphLayer(nn.Module):
-    """Agrega vizinhos pelos dois sentidos de uses, distinguindo rota ativa e alternativa."""
+    """Grafo bipartido completo entre grupos e enlaces, com matrizes distintas
+    para rotas ativas e alternativas. Em cada classe de rota, agrega por média.
+    Os sentidos enlace→grupo e grupo→enlace compartilham as duas matrizes e a LayerNorm.
+    """
 
     def __init__(self, width):
         super().__init__()
