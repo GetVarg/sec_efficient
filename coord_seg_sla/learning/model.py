@@ -71,7 +71,7 @@ class GraphLayer(nn.Module):
 class ManagementTransformer(nn.Module):
     """Uma trajetória por chamada mantém apenas entidades reais na atenção e na perda."""
 
-    def __init__(self, width=64, heads=4, max_steps=128):
+    def __init__(self, width=48, heads=4, max_steps=128):
         super().__init__()
         self.group_scale = FeatureScale(GROUP_FIELDS)
         self.link_scale = FeatureScale(LINK_FIELDS)

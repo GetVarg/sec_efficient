@@ -51,3 +51,10 @@ def test_shared_spatial_passes():
     assert len(outputs) == 4
     assert not torch.equal(outputs[0], outputs[2])
     assert not torch.equal(outputs[1], outputs[3])
+
+
+def test_default_width_and_heads():
+    model = ManagementTransformer()
+    attention = model.temporal.layers[0].self_attn
+    assert (attention.embed_dim, attention.num_heads) == (48, 4)
+    assert attention.embed_dim % attention.num_heads == 0
