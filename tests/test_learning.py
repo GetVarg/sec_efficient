@@ -19,6 +19,8 @@ def test_causal_equivariant_policy(conditioned):
     frames = [Frame(torch.randn(2, len(GROUP_FIELDS)), torch.randn(1, len(LINK_FIELDS)),
                     torch.ones(2, 1, dtype=torch.bool)) for _ in range(3)]
     idle, intervention = (0, None, None), (9, 0, None)
+    model.group_scale.fit(torch.cat([frame.groups for frame in frames]))
+    model.link_scale.fit(torch.cat([frame.links for frame in frames]))
     previous = [idle, intervention, idle]
     returns = torch.tensor([1., 2., 3.]) if conditioned else None
     encoded = model(frames, previous, returns)
@@ -46,6 +48,8 @@ def test_shared_spatial_passes():
     assert not hasattr(model, "refine")
     frames = [Frame(torch.randn(2, len(GROUP_FIELDS)), torch.randn(1, len(LINK_FIELDS)),
                     torch.ones(2, 1, dtype=torch.bool))]
+    model.group_scale.fit(torch.cat([frame.groups for frame in frames]))
+    model.link_scale.fit(torch.cat([frame.links for frame in frames]))
     previous = [(0, None, None)]
     outputs = []
     layer = model.spatial[0]
@@ -81,3 +85,14 @@ def test_tail_compression_and_row_order():
     assert scale.log_scale[1] == 1
     scale.fit(rows[torch.randperm(len(rows))])
     assert torch.equal(output, scale(rows))
+
+
+def test_fitted_state_survives_checkpoint():
+    scale = FeatureScale(["hosts"])
+    rows = torch.ones(2, 1)
+    with pytest.raises(RuntimeError, match="linhas de treino"):
+        scale(rows)
+    scale.fit(rows)
+    restored = FeatureScale(["hosts"])
+    restored.load_state_dict(scale.state_dict())
+    assert restored.fitted and torch.equal(restored(rows), scale(rows))

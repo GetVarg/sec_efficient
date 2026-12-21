@@ -81,6 +81,7 @@ class FeatureScale(torch.nn.Module):
     def __init__(self, fields):
         super().__init__()
         self.fields = tuple(fields)
+        self.register_buffer("fitted", torch.tensor(False))
         self.register_buffer("center", torch.zeros(len(fields)))
         self.register_buffer("scale", torch.ones(len(fields)))
 
@@ -114,7 +115,11 @@ class FeatureScale(torch.nn.Module):
         self.center.copy_(torch.where(continuous, mean, 0.))
         self.scale.copy_(torch.where(continuous & (std > 0), std, 1.))
 
+        self.fitted.fill_(True)
+
     def forward(self, values):
+        if not self.fitted:
+            raise RuntimeError("É preciso ajustar a escala apenas com linhas de treino")
         missing = values.isnan()
         normalized = ((self._compress(values) - self.center) / self.scale).masked_fill(missing, 0.)
         return torch.cat((normalized, missing.to(values.dtype)), dim=-1)
