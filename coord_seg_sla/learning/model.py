@@ -10,21 +10,10 @@ from torch import nn
 from .features import FeatureScale, GROUP_FIELDS, LINK_FIELDS, frame_from_record
 
 
-KINDS = ("NOTHING", "rollback", "bw_increase", "bw_decrease", "redirect",
-         "replica_increase", "replica_decrease", "replica_expand", "replica_shrink", "port_hopping")
+from .actions import KINDS, action_indices, feasible_actions, undo_depths
 
 
-def action_indices(action, names):
-    """Retorna tipo, entidade e destino com índices locais ao episódio."""
-    kind, _, destination = action["action_type"].partition(":")
-    source = action["entity_index"]
-    if source is not None and not 0 <= source < 2 * len(names):
-        raise ValueError("Entidade de ação fora do episódio")
-    target = len(names) + names.index(destination) if kind == "redirect" else None
-    return KINDS.index(kind), source, target
-
-
-def load_episode(folder):
+def load_episode(folder, *, with_catalog=False):
     """Alinha observação pós-ação da linha i com a decisão da linha i+1."""
     folder = Path(folder)
     meta = json.loads((folder / "manifest.json").read_text(encoding="utf8"))
@@ -32,18 +21,26 @@ def load_episode(folder):
     if meta["variant"] == "00" and "baselines" in scenario:
         raise ValueError("O SLA do controle 00 foi reanotado com janelas futuras do episódio")
     names = sorted(scenario["classes"])
-    frames, actions = [], []
+    frames, actions, resources = [], [], []
     with (folder / "steps.csv").open(encoding="utf8", newline="") as stream:
         for i, row in enumerate(csv.DictReader(stream)):
             if int(row["step"]) != i or row["episode"] != scenario["id"]:
                 raise ValueError("Trajetória descontínua ou cenário incompatível")
             actions.append(action_indices(json.loads(row["action"]), names))
+            state = json.loads(row["resources"])
+            resources.append(state)
             frames.append(frame_from_record(scenario, {
-                key: json.loads(row[key]) for key in ("resources", "observation")
+                "resources": state, "observation": json.loads(row["observation"])
             }))
     if len(frames) < 2:
         raise ValueError("São necessárias duas janelas para alinhar estado e alvo")
-    return frames[:-1], actions[:-1], actions[1:]
+    episode = frames[:-1], actions[:-1], actions[1:]
+    if with_catalog:
+        depths = undo_depths(actions)
+        catalogs = [feasible_actions(state, scenario["reserve"], depth, names)
+                    for state, depth in zip(resources[:-1], depths[1:])]
+        return (*episode, catalogs)
+    return episode
 
 
 class GraphLayer(nn.Module):
