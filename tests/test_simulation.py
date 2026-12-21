@@ -87,9 +87,15 @@ def test_clean_medians_by_group_and_shared_margins():
     records = []
     for value in (9, 1, 3):
         rows = [[0.] * 29 for _ in range(4)]
-        for row, scale in zip(rows, (1, 2)):
-            row[2], row[6], row[27] = value * scale, value / 10, value / 100
-        obs = SimpleNamespace(kpi=rows, sla=[[1, 0, 0, 0] for _ in range(4)])
+        percentiles = {}
+        for i, group in enumerate(sorted(scenario["class_names"])):
+            rows[i][27] = value / 100
+            percentiles[group] = {
+                "latency_s": {"p95": value * (i + 1)},
+                "jitter_s": {"p95": value / 10},
+            }
+        obs = SimpleNamespace(kpi=rows, sla=[[1, 0, 0, 0] for _ in range(4)],
+                              sla_percentiles=percentiles)
         records.append(SimpleNamespace(observation=obs))
     calibrated = calibrate_clean(scenario, records)
     assert calibrated["id"] == scenario["id"]
@@ -130,7 +136,11 @@ def test_runner_publishes_and_resumes_triplets(tmp_path, monkeypatch):
         def reset(self, seed):
             size = len(groups)
             self.obs = Observation([[0.001] * 29 for _ in groups], [[0] * 4 for _ in groups],
-                                   [0] * size, ["HOST_GROUP"] * size, [1] * size, [])
+                                   [0] * size, ["HOST_GROUP"] * size, [1] * size, [],
+                                   sla_percentiles={
+                                       g: {"latency_s": {"p95": 0.001}, "jitter_s": {"p95": 0.001}}
+                                       for g in groups
+                                   })
             return self.obs
 
         def valid_actions(self):
