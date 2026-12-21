@@ -76,7 +76,6 @@ class ManagementTransformer(nn.Module):
         self.link_input = nn.Linear(2 * len(LINK_FIELDS), width)
         self.entity_type = nn.Embedding(2, width)
         self.spatial = nn.ModuleList(GraphLayer(width) for _ in range(2))
-        self.refine = nn.ModuleList(GraphLayer(width) for _ in range(2))
         self.action = nn.Embedding(len(KINDS), width)
         self.role = nn.Embedding(3, width)
         self.rtg = nn.Linear(1, width)
@@ -118,7 +117,7 @@ class ManagementTransformer(nn.Module):
         mask = torch.ones(sequence.shape[1], sequence.shape[1], dtype=torch.bool, device=device).triu(1)
         encoded = self.temporal(sequence, mask=mask)[:, len(tokens)-1::len(tokens)].transpose(0, 1)
         groups, links = encoded.split((groups.shape[1], links.shape[1]), dim=1)
-        for layer in self.refine:
+        for layer in self.spatial:
             groups, links = layer(groups, links, active)
         return torch.cat((groups, links), dim=1)
 

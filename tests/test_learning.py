@@ -31,3 +31,23 @@ def test_causal_equivariant_policy(conditioned):
     loss.backward()
     assert torch.isfinite(loss)
     assert model.group_input.weight.grad.abs().sum() > 0
+
+
+def test_shared_spatial_passes():
+    model = ManagementTransformer(width=64).eval()
+    assert sum(p.numel() for p in model.spatial.parameters()) == 16896
+    assert not hasattr(model, "refine")
+    frames = [Frame(torch.randn(2, len(GROUP_FIELDS)), torch.randn(1, len(LINK_FIELDS)),
+                    torch.ones(2, 1, dtype=torch.bool))]
+    previous = [(0, None, None)]
+    outputs = []
+    layer = model.spatial[0]
+    hook = layer.register_forward_hook(lambda module, inputs, out: outputs.append(out[0].detach().clone()))
+    with torch.no_grad():
+        model(frames, previous)
+        layer.norm.bias[0].add_(2.)
+        model(frames, previous)
+    hook.remove()
+    assert len(outputs) == 4
+    assert not torch.equal(outputs[0], outputs[2])
+    assert not torch.equal(outputs[1], outputs[3])
