@@ -81,6 +81,7 @@ class ManagementTransformer(nn.Module):
         self.spatial = nn.ModuleList(GraphLayer(width) for _ in range(2))
         self.action = nn.Embedding(len(KINDS), width)
         self.role = nn.Embedding(3, width)
+        self.token_type = nn.Embedding(3, width)
         self.rtg = nn.Linear(1, width)
         self.position = nn.Embedding(max_steps, width)
         layer = nn.TransformerEncoderLayer(width, heads, 2 * width, batch_first=True)
@@ -108,12 +109,12 @@ class ManagementTransformer(nn.Module):
             if dst is not None:
                 roles[i, dst] = 2
         kinds = torch.tensor([a[0] for a in previous_actions], device=device)
-        tokens = [self.action(kinds)[:, None] + self.role(roles)]
+        tokens = [self.action(kinds)[:, None] + self.role(roles) + self.token_type.weight[0]]
         if returns is not None:
             if returns.shape != (steps,):
                 raise ValueError("Esperado um retorno por decisão")
-            tokens.append(self.rtg(returns.to(state)[:, None])[:, None].expand_as(state))
-        tokens.append(state)
+            tokens.append(self.rtg(returns.to(state)[:, None])[:, None].expand_as(state) + self.token_type.weight[1])
+        tokens.append(state + self.token_type.weight[2])
         position = self.position(torch.arange(steps, device=device))
         sequence = torch.stack(tokens, dim=1) + position[:, None, None]
         sequence = sequence.flatten(0, 1).transpose(0, 1)

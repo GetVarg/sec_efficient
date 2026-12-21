@@ -24,6 +24,13 @@ def test_causal_equivariant_policy(conditioned):
     encoded = model(frames, previous, returns)
     prefix = model(frames[:2], previous[:2], returns[:2] if conditioned else None)
     torch.testing.assert_close(encoded[:2], prefix)
+    changed = frames[:-1] + [Frame(frames[-1].groups + 5, frames[-1].links - 2, frames[-1].active_edges)]
+    changed_returns = returns.clone() if conditioned else None
+    if conditioned:
+        changed_returns[-1] += 9
+    alternative = model(changed, previous[:-1] + [intervention], changed_returns)
+    assert torch.equal(encoded[:-1], alternative[:-1])
+    assert encoded.shape == (3, 3, 8)
     reordered = [Frame(f.groups.flip(0), f.links, f.active_edges.flip(0)) for f in frames]
     other = model(reordered, [idle, (9, 1, None), idle], returns)
     torch.testing.assert_close(encoded[:, [1, 0, 2]], other)
