@@ -79,11 +79,20 @@ class ManagementTransformer(nn.Module):
         self.action = nn.Embedding(len(KINDS), width)
         self.role = nn.Embedding(3, width)
         self.token_type = nn.Embedding(3, width)
+        self.register_buffer("return_scale", torch.tensor(1.0))
         self.rtg = nn.Linear(1, width)
         self.position = nn.Embedding(max_steps, width)
         layer = nn.TransformerEncoderLayer(width, heads, 2 * width, batch_first=True)
         self.temporal = nn.TransformerEncoder(layer, 2)
         self.policy = nn.Sequential(nn.Linear(4 * width, width), nn.GELU(), nn.Linear(width, 1))
+
+    @torch.no_grad()
+    def fit_returns(self, values):
+        """Ajusta a escala dos retornos com o desvio populacional do treino."""
+        values = torch.as_tensor(values).to(self.return_scale)
+        if not values.numel() or not values.isfinite().all():
+            raise ValueError("Retornos de treino vazios ou não finitos")
+        self.return_scale.copy_(values.std(unbiased=False).clamp_min(1e-8))
 
     def forward(self, frames, previous_actions, returns=None):
         """R_t opcional é fornecido pelo chamador e alinhado à decisão alvo."""
@@ -110,7 +119,10 @@ class ManagementTransformer(nn.Module):
         if returns is not None:
             if returns.shape != (steps,):
                 raise ValueError("Esperado um retorno por decisão")
-            tokens.append(self.rtg(returns.to(state)[:, None])[:, None].expand_as(state) + self.token_type.weight[1])
+            returns = returns.to(state)
+            if not returns.isfinite().all():
+                raise ValueError("Retornos não finitos")
+            tokens.append(self.rtg((returns / self.return_scale)[:, None])[:, None].expand_as(state) + self.token_type.weight[1])
         tokens.append(state + self.token_type.weight[2])
         position = self.position(torch.arange(steps, device=device))
         sequence = torch.stack(tokens, dim=1) + position[:, None, None]

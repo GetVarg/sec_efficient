@@ -96,3 +96,19 @@ def test_fitted_state_survives_checkpoint():
     restored = FeatureScale(["hosts"])
     restored.load_state_dict(scale.state_dict())
     assert restored.fitted and torch.equal(restored(rows), scale(rows))
+
+
+def test_return_scale_and_invalid_values():
+    model = ManagementTransformer(width=8, heads=2)
+    assert model.return_scale.item() == 1
+    model.fit_returns(torch.tensor([0., 4.]))
+    assert model.state_dict()["return_scale"].item() == 2
+    model.fit_returns([7.])
+    assert 0 < model.return_scale.item() < 1e-6
+    frame = Frame(torch.ones(1, len(GROUP_FIELDS)), torch.ones(1, len(LINK_FIELDS)),
+                  torch.ones(1, 1, dtype=torch.bool))
+    model.group_scale.fit(frame.groups)
+    model.link_scale.fit(frame.links)
+    for invalid in (float("nan"), float("inf")):
+        with pytest.raises(ValueError, match="finitos"):
+            model([frame], [(0, None, None)], torch.tensor([invalid]))
