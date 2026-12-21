@@ -14,7 +14,12 @@ from .actions import KINDS, action_indices, feasible_actions, undo_depths
 
 
 def load_episode(folder, *, with_catalog=False):
-    """Alinha observação pós-ação da linha i com a decisão da linha i+1."""
+    """Alinha a observação pós-ação da linha i com a decisão da linha i+1.
+
+    A observação inicial, anterior à ação 0, não é gravada. A decisão 0 nunca
+    é alvo de treino e a ação 0 é a ação anterior do primeiro frame.
+    Com with_catalog=True, o quarto resultado contém as opções de cada alvo.
+    """
     folder = Path(folder)
     meta = json.loads((folder / "manifest.json").read_text(encoding="utf8"))
     scenario = meta["scenario"]

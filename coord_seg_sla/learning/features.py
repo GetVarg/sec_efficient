@@ -37,7 +37,11 @@ def _tensor(rows):
 
 
 def frame_from_record(scenario, row, epsilon=1e-8):
-    """Recebe uma linha decodificada e o cenário do manifesto da mesma run."""
+    """Recebe uma linha decodificada e o cenário do manifesto da mesma run.
+
+    A vazão do enlace estima apenas o tráfego dos clientes e exclui o volume
+    do ataque. Seus efeitos aparecem pelos alertas e pela degradação observada.
+    """
     if epsilon <= 0 or not math.isfinite(epsilon):
         raise ValueError("Referência de margem inválida")
     obs, resources = row["observation"], row["resources"]
