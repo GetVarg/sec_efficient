@@ -84,10 +84,28 @@ class FeatureScale(torch.nn.Module):
         self.register_buffer("center", torch.zeros(len(fields)))
         self.register_buffer("scale", torch.ones(len(fields)))
 
+        self.register_buffer("log_scale", torch.ones(len(fields)))
+        self.register_buffer("heavy", torch.tensor([
+            field.startswith(("margin_", "relative_", "throughput_bps"))
+            or (field.startswith(("latency_s_", "jitter_s_")) and not field.endswith("_n"))
+            for field in fields
+        ], dtype=torch.bool))
+
+    def _compress(self, values):
+        compressed = values.sign() * torch.log1p(values.abs() / self.log_scale)
+        return torch.where(self.heavy, compressed, values)
+
     @torch.no_grad()
     def fit(self, training_rows):
         if training_rows.ndim != 2 or not len(training_rows) or torch.isinf(training_rows).any():
             raise ValueError("Amostras de treino inválidas")
+        if training_rows.shape[1] != len(self.fields):
+            raise ValueError("Número de atributos incompatível")
+        # A ordem canônica torna as reduções por coluna reproduzíveis.
+        training_rows = training_rows.to(self.center).sort(dim=0).values
+        median = torch.nanquantile(training_rows.abs(), 0.5, dim=0)
+        self.log_scale.copy_(torch.where(self.heavy, median.nan_to_num().clamp_min(1e-8), 1.))
+        training_rows = self._compress(training_rows)
         valid = ~training_rows.isnan()
         n = valid.sum(0).clamp(min=1)
         mean = training_rows.nan_to_num().sum(0) / n
@@ -98,5 +116,5 @@ class FeatureScale(torch.nn.Module):
 
     def forward(self, values):
         missing = values.isnan()
-        normalized = ((values - self.center) / self.scale).masked_fill(missing, 0.)
+        normalized = ((self._compress(values) - self.center) / self.scale).masked_fill(missing, 0.)
         return torch.cat((normalized, missing.to(values.dtype)), dim=-1)

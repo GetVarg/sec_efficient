@@ -65,3 +65,19 @@ def test_default_width_and_heads():
     attention = model.temporal.layers[0].self_attn
     assert (attention.embed_dim, attention.num_heads) == (48, 4)
     assert attention.embed_dim % attention.num_heads == 0
+
+
+def test_tail_compression_and_row_order():
+    values = torch.linspace(.15, .35, 96).tolist() + [-30., -100., 0., float("nan")]
+    rows = torch.tensor(values)[:, None].repeat(1, 3)
+    rows[:, 1] = 5
+    rows[:, 2] = float("nan")
+    scale = FeatureScale(["relative_latency_s", "latency_s_transaction_n", "margin_loss"])
+    scale.fit(rows)
+    output = scale(rows)
+    assert output[:96, 0].abs().max() < 3
+    assert output[:, 0].abs().max() < 10
+    assert output.isfinite().all() and output[-1, 3] == 1
+    assert scale.log_scale[1] == 1
+    scale.fit(rows[torch.randperm(len(rows))])
+    assert torch.equal(output, scale(rows))
