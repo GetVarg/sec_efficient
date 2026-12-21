@@ -12,6 +12,8 @@ from .features import FeatureScale, GROUP_FIELDS, LINK_FIELDS, frame_from_record
 
 from .actions import KINDS, action_indices, feasible_actions, undo_depths
 
+csv.field_size_limit(10 ** 9)  # as linhas do steps.csv podem trazer JSON grande
+
 
 def load_episode(folder, *, with_catalog=False):
     """Alinha a observação pós-ação da linha i com a decisão da linha i+1.

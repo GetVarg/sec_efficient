@@ -1,0 +1,70 @@
+"""Treina BC ou Decision Transformer offline, dividindo por cenário.
+
+Uso (da raiz do repo, com o venv):
+  .venv/bin/python -m scripts.train_offline runs/192.168.0.35 runs/192.168.0.70 \
+      --mode dt --epochs 2 --output modelos/dt0
+
+O teste NÃO é usado aqui: só treino e validação. Salva checkpoint, divisão e histórico.
+"""
+
+import argparse
+import json
+from pathlib import Path
+
+import torch
+
+from coord_seg_sla.learning.dataset import build_split, discover, fit_scales, paired, split_by_scenario
+from coord_seg_sla.learning.model import ManagementTransformer
+from coord_seg_sla.learning.reward import RewardConfig
+from coord_seg_sla.learning.train import train
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("roots", nargs="+")
+    parser.add_argument("--mode", choices=("bc", "dt"), default="dt")
+    parser.add_argument("--epochs", type=int, default=2)
+    parser.add_argument("--lr", type=float, default=1e-3)
+    parser.add_argument("--batch-size", type=int, default=8)
+    parser.add_argument("--patience", type=int)
+    parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--lam-op", type=float, default=0.15)
+    parser.add_argument("--rollback-bonus", type=float, default=0.05)
+    parser.add_argument("--absolute", action="store_true", help="retorno absoluto em vez de relativo ao A0")
+    parser.add_argument("--fractions", type=float, nargs=3, default=(0.70, 0.10, 0.20),
+                        metavar=("TREINO", "VAL", "TESTE"))
+    parser.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
+    parser.add_argument("--split", help="reaproveita um split.json de uma iteração anterior")
+    parser.add_argument("--output", required=True)
+    args = parser.parse_args()
+
+    config = RewardConfig(lam_op=args.lam_op, rollback_bonus=args.rollback_bonus)
+    pairs = paired(discover(args.roots))
+    split = (json.loads(Path(args.split).read_text(encoding="utf8")) if args.split
+             else split_by_scenario(list(pairs), args.fractions, args.seed))
+    data = {}
+    for name in ("train", "val"):
+        ids = [i for i in split[name] if i in pairs]
+        data[name], skipped = build_split(pairs, ids, config, relative=not args.absolute)
+        print(f"{name}: {len(ids)} cenários, {len(data[name])} episódios, {len(skipped)} ignorados")
+        for folder, reason in skipped[:5]:
+            print("  ignorado:", folder, reason)
+
+    torch.manual_seed(args.seed)
+    model = ManagementTransformer()
+    fit_scales(model, data["train"])  # as escalas são ajustadas na CPU, antes de mover o modelo
+    model.to(args.device)
+    print("dispositivo:", args.device)
+    history = train(model, data["train"], data["val"], conditioned=args.mode == "dt",
+                    epochs=args.epochs, lr=args.lr, batch_size=args.batch_size,
+                    patience=args.patience, seed=args.seed)
+    out = Path(args.output)
+    out.mkdir(parents=True, exist_ok=True)
+    torch.save({k: v.cpu() for k, v in model.state_dict().items()}, out / "model.pt")
+    (out / "split.json").write_text(json.dumps(split, indent=1), encoding="utf8")
+    (out / "history.json").write_text(json.dumps({"args": vars(args), "history": history}, indent=1), encoding="utf8")
+    print("salvo em", out)
+
+
+if __name__ == "__main__":
+    main()
