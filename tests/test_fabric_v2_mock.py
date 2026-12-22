@@ -74,6 +74,10 @@ class Node:
         CALLS.append(("popen", self.name, list(cmd)))
         return Proc(cmd)
 
+    def cmd(self, *args, **kw):
+        CALLS.append(("cmd", self.name, args))
+        return ""
+
 
 class Link:
     def __init__(self, a, b, n1, n2, kw):
