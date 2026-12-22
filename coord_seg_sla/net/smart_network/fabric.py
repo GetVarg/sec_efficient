@@ -259,6 +259,10 @@ class Fabric:
             for h in hosts
         }
 
+    def flow_args(self, group):
+        """Argumentos do D-ITG do fluxo legítimo do grupo (v1: 2 pacotes/s de 128 B)."""
+        return ["-C", "2", "-c", "128"]
+
     def sample(self, seconds):
         procs = {}
         senders = []
@@ -273,10 +277,7 @@ class Fabric:
                             self.services[group].vip,
                             "-T",
                             "UDP",
-                            "-C",
-                            "2",
-                            "-c",
-                            "128",
+                            *self.flow_args(group),
                             "-t",
                             str(max(1, int(1000 * seconds))),
                         ],

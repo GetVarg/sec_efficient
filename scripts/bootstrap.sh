@@ -9,8 +9,8 @@
 set -euo pipefail
 
 REPO_URL="https://github.com/GetVarg/sec_efficient"
-REPO_DIR="$HOME/coord-seg-sla"
-BRANCH="ataques-completos"
+REPO_DIR="${REPO_DIR:-$HOME/coord-seg-sla}"
+BRANCH="${BRANCH:-ataques-completos}"
 LIBDAQ_TAG="v3.0.29"
 SNORT_TAG="3.13.3.0"
 

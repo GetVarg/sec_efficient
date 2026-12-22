@@ -45,6 +45,11 @@ def frame_from_record(scenario, row, epsilon=1e-8):
     if epsilon <= 0 or not math.isfinite(epsilon):
         raise ValueError("Referência de margem inválida")
     obs, resources = row["observation"], row["resources"]
+    if scenario.get("schema", 1) != 1:
+        raise NotImplementedError(
+            "Cenário do dataset v2 (schema 2): a extração de atributos ainda é a do v1 "
+            "(um enlace por grupo). Generalize features/actions antes de treinar no v2."
+        )
     names = sorted(scenario["classes"])
     expected_types = ["HOST_GROUP"] * len(names) + ["LINK"] * len(names)
     if obs["entity_type"] != expected_types or not all(obs["mask"]):

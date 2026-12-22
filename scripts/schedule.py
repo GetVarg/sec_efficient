@@ -44,7 +44,8 @@ def mem_available_mb():
 
 
 def host_count(scenario):
-    return len(scenario["topology"])
+    """Hosts para a estimativa de RAM. O v2 informa `ram_hosts` (clientes + switches extras)."""
+    return scenario.get("ram_hosts", len(scenario["topology"]))
 
 
 def estimate_mb(hosts, base, per_host, safety):
@@ -74,9 +75,15 @@ def main():
     parser.add_argument("--ram-per-host", type=float, default=21.0, help="MB por host")
     parser.add_argument("--safety", type=int, default=200, help="MB de folga por job")
     parser.add_argument("--max-slots", type=int, default=16, help="teto de instâncias concorrentes")
+    parser.add_argument("--id-base", type=int, default=0,
+                        help="primeiro id de instância (w<id>_); use outra faixa se outra coleta roda na mesma máquina")
     parser.add_argument("--poll", type=float, default=3.0, help="intervalo de verificação (s)")
     parser.add_argument("--of", type=int, default=1, help="nº total de máquinas (shards)")
     parser.add_argument("--shard", type=int, default=0, help="índice desta máquina (0..of-1)")
+    parser.add_argument(
+        "--first", type=int, default=None,
+        help="só os N primeiros cenários do banco (p.ex. o piloto do v2: --first 120)",
+    )
     parser.add_argument(
        "--scenario-list",
        type=Path,
@@ -106,6 +113,8 @@ def main():
 
     pending = []
     for index, scenario in enumerate(scenarios):
+        if args.first is not None and index >= args.first:
+            break
         if selected is not None:
            if index not in selected:
               continue
@@ -117,7 +126,7 @@ def main():
     pending.sort(key=lambda job: job["reserve"], reverse=True)  # first-fit decreasing
 
     print(f"RAM total={total}MB | orçamento p/ jobs={budget}MB | {num} cenários")
-    free_ids = list(range(args.max_slots))
+    free_ids = list(range(args.id_base, args.id_base + args.max_slots))
     running = []
     committed = 0
     failures = 0

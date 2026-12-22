@@ -1,0 +1,5 @@
+# Fatores sobre as medianas do grupo no 00 (v2). Diferente do v1, o fator mínimo da
+# classe crítica é >= 1,1: no v1 (0,9) o próprio 00 violava o SLA em parte das janelas.
+critico:        {factor_min: 1.1, factor_max: 1.6, tolerable_loss: 0.005}
+padrao:         {factor_min: 1.4, factor_max: 2.5, tolerable_loss: 0.02}
+melhor_esforco: {factor_min: 2.0, factor_max: 4.0, tolerable_loss: 0.05}

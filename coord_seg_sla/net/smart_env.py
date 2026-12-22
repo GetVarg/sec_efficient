@@ -26,6 +26,7 @@ class SmartEnv(EntityEnv):
         self.cfg, self.folder, self.variant = cfg, Path(folder), variant
         self.classes = load_classes()
         self.fabric = None
+        self.victims = set()
         self.undo_history = []
 
     def close(self):
@@ -34,9 +35,15 @@ class SmartEnv(EntityEnv):
             self.fabric.__exit__(None, None, None)
             self.fabric = None
 
-    def reset(self, seed):
+    def make_fabric(self):
         from .smart_network.fabric import Fabric
 
+        topology = self.scenario["topology"]
+        if isinstance(topology, str):
+            topology = ROOT / "configs/smart_topologies" / topology
+        return Fabric(self.instance, topology, self.scenario["reserve"])
+
+    def reset(self, seed):
         self.close()
         self.seed, self.index = seed, 0
         self.reward = SmartReward()
@@ -50,10 +57,7 @@ class SmartEnv(EntityEnv):
         self.schedule = list(
             windows(self.scenario["phases"], self.timing["capture_window_s"])
         )
-        topology = self.scenario["topology"]
-        if isinstance(topology, str):
-            topology = ROOT / "configs/smart_topologies" / topology
-        fabric = Fabric(self.instance, topology, self.scenario["reserve"])
+        fabric = self.make_fabric()
         self.fabric = fabric.__enter__()
         try:
             if self.attack_on:
@@ -74,12 +78,7 @@ class SmartEnv(EntityEnv):
         net = self.fabric
         cap = self.folder / f"{label}.pcapng"
         client_cap = self.folder / f"{label}.clients.pcapng"
-        edge_ports = [net.links[net.edge, path].name for path in net.transit.values()]
-        client_ports = [
-            net.links[net.access[g], net.clients[h]].name
-            for g, hosts in net.groups.items()
-            for h in hosts
-        ]
+        edge_ports, client_ports = self.capture_ports(net)
         with capture(cap, edge_ports), capture(client_cap, client_ports):
             probes = net.sample(duration)
         start = time.monotonic()
@@ -97,16 +96,37 @@ class SmartEnv(EntityEnv):
             metrics["loss"] = probe["loss"]
             # throughput continua do pcap: é o fluxo D-ITG real, usado na utilização
         alerts = run_snort_on_pcap(cap, self.cfg, self.folder / f"{label}.alerts.jsonl")
-        ip_to_host = {h.IP(): name for name, h in net.clients.items()}
-        for group, ip in net.attacker_ips.items():
-            ip_to_host[ip] = net.groups[group][0]   # alerta do atacante marca o grupo
-        flags = alerts_to_host_flags(alerts, ip_to_host)
+        flags = self.host_flags(net, alerts)
         capacity = {
             g: (len(net.services[g].pool) - net.services[g].active)
             / len(net.services[g].pool)
             for g in net.groups
         }
-        obs = observe(
+        obs = self.build_observation(net, samples, flags, capacity)
+        self.delivered = count_from(cap, list(net.attacker_ips.values()))
+        if not self.timing["save_step_pcap"]:
+            cap.unlink()
+            client_cap.unlink()
+        return obs, samples, time.monotonic() - start
+
+    # --- pontos de extensão (o SmartEnvV2 sobrescreve estes três) ---
+    def capture_ports(self, net):
+        edge_ports = [net.links[net.edge, path].name for path in net.transit.values()]
+        client_ports = [
+            net.links[net.access[g], net.clients[h]].name
+            for g, hosts in net.groups.items()
+            for h in hosts
+        ]
+        return edge_ports, client_ports
+
+    def host_flags(self, net, alerts):
+        ip_to_host = {h.IP(): name for name, h in net.clients.items()}
+        for group, ip in net.attacker_ips.items():
+            ip_to_host[ip] = net.groups[group][0]   # alerta do atacante marca o grupo
+        return alerts_to_host_flags(alerts, ip_to_host)
+
+    def build_observation(self, net, samples, flags, capacity):
+        return observe(
             net.groups,
             samples,
             flags,
@@ -115,11 +135,6 @@ class SmartEnv(EntityEnv):
             net.paths,
             capacity,
         )
-        self.delivered = count_from(cap, list(net.attacker_ips.values()))
-        if not self.timing["save_step_pcap"]:
-            cap.unlink()
-            client_cap.unlink()
-        return obs, samples, time.monotonic() - start
 
     def valid_actions(self):
         net = self.fabric
@@ -195,6 +210,7 @@ class SmartEnv(EntityEnv):
             net.attack(victims, self.attack_type)
         else:
             net.stop_attack()
+        self.victims = victims
         added = self.apply(action)
         phase, duration = self.schedule[self.index]
         observation, samples, elapsed = self.measure(duration, str(self.index))
@@ -246,3 +262,4 @@ class SmartEnv(EntityEnv):
         )
         self.index += 1
         return observation, score, self.index == len(self.schedule), record
+

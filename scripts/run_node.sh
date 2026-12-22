@@ -15,9 +15,16 @@ set -euo pipefail
 SHARD="${1:?Uso: run_node.sh <shard> [of]   (ex.: run_node.sh 1)}"
 OF="${2:-3}"
 REPO_URL="https://github.com/GetVarg/sec_efficient"
-REPO_DIR="$HOME/coord-seg-sla"
-BRANCH="ataques-completos"
+# Tudo abaixo pode ser trocado por variável de ambiente (os padrões são os do v1).
+# Dataset v2:  REPO_DIR=$HOME/coord-seg-sla-v2 BRANCH=dataset-v2-topologias \
+#              SCENARIOS=configs/scenarios_v2.yaml OUTPUT=runs_v2 SESSION=gen2 bash scripts/run_node.sh <shard> <of>
+REPO_DIR="${REPO_DIR:-$HOME/coord-seg-sla}"
+BRANCH="${BRANCH:-ataques-completos}"
 CFG="${CFG:-/usr/local/etc/snort/snort.lua}"
+SCENARIOS="${SCENARIOS:-configs/scenarios.yaml}"
+OUTPUT="${OUTPUT:-runs}"
+SESSION="${SESSION:-gen}"
+EXTRA="${EXTRA:-}"          # argumentos extras do schedule (ex.: "--first 120 --max-slots 2 --id-base 20")
 
 echo "== nó shard ${SHARD}/${OF} =="
 
@@ -45,10 +52,10 @@ if [ -n "${NO_LAUNCH:-}" ]; then
   echo "preparado (NO_LAUNCH). para disparar:  bash scripts/run_node.sh ${SHARD} ${OF}"
   exit 0
 fi
-if sudo tmux has-session -t gen 2>/dev/null; then
-  echo "sessão 'gen' já existe — acompanhe:  sudo tmux attach -t gen"
+if sudo tmux has-session -t "$SESSION" 2>/dev/null; then
+  echo "sessão '${SESSION}' já existe — acompanhe:  sudo tmux attach -t ${SESSION}"
   exit 0
 fi
-sudo tmux new -d -s gen "cd ${REPO_DIR} && .venv/bin/python -m scripts.schedule \
-  --shard ${SHARD} --of ${OF} --cfg ${CFG} --output runs"
-echo "nó shard ${SHARD}/${OF} rodando. acompanhe:  sudo tmux attach -t gen  (Ctrl+b d para sair)"
+sudo tmux new -d -s "$SESSION" "cd ${REPO_DIR} && .venv/bin/python -m scripts.schedule \
+  --shard ${SHARD} --of ${OF} --cfg ${CFG} --scenarios ${SCENARIOS} --output ${OUTPUT} ${EXTRA}"
+echo "nó shard ${SHARD}/${OF} rodando. acompanhe:  sudo tmux attach -t ${SESSION}  (Ctrl+b d para sair)"

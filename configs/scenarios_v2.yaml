@@ -1,0 +1,28 @@
+# Dataset v2 (schema 2): topologias, carga e ataques diversificados.
+# Os primeiros 120 cenários (10 por célula família×carga) formam o PILOTO.
+schema: 2
+split: train          # seeds 0..99999; o v1 usa a faixa "test" (200000+), sem sobreposição
+seed_offset: 0
+count: 600
+phase_plan:
+  window_seconds: 2.5
+  total_windows: 6
+  min_windows: [1, 1, 2]
+sla_config: configs/sla_classes_v2.yaml
+sla_classes: [critico, padrao, melhor_esforco]
+reserve_per_service: 2
+# hosts por grupo 1..20 (v1: 1..30) para que redes pequenas e grandes sejam comparáveis em número
+shape: {hosts_range: [1, 20], limit: 75}
+families: [star, tree, leaf_core, ring]
+# utilização-alvo do enlace mais carregado com os caminhos padrão (ρ_L)
+load_bands:
+  low: [0.10, 0.30]
+  mid: [0.40, 0.70]
+  high: [0.80, 0.95]
+link_capacities_mbps: [5, 10, 20]
+link_delays_ms: [1, 5, 10]
+# ι: múltiplo da capacidade do gargalo (volumétrico) ou das conexões base (L7)
+intensities: [0.5, 1.0, 2.0, 4.0]
+entry_kinds: [access, core, edge]
+attack_types: [ICMP, SYN, TCP, UDP, HTTP, POST, STRESS]
+attack_profiles: [SC, SV, MC, MV]

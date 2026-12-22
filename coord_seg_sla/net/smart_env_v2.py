@@ -1,0 +1,111 @@
+"""Ambiente do dataset v2 (schema 2). Reaproveita o `step` do v1; muda rede, ações e observação.
+
+Ações (índice de entidade → alvo):
+  * 0..G-1: grupos — port_hopping, replica_*, ``redirect:<j>`` (j = índice do caminho candidato);
+  * G..G+L-1: enlaces (ordenados pelo nome) — bw_increase / bw_decrease.
+O passo de banda é 3% da capacidade base do enlace (no v1: 0,3 Mbit/s em 10 Mbit/s)
+e a banda fica entre 10% e 100% da base.
+"""
+
+from functools import partial
+from coord_seg_sla.core.observation_v2 import observe_v2
+from coord_seg_sla.core.types import Action
+from coord_seg_sla.detection.snort import alerts_to_host_flags
+from coord_seg_sla.experiments.policies import IDLE
+from .smart_env import SmartEnv
+
+BW_STEP = 0.03
+BW_FLOOR = 0.10
+
+
+class SmartEnvV2(SmartEnv):
+    def make_fabric(self):
+        from .smart_network.fabric_v2 import FabricV2
+
+        return FabricV2(self.instance, self.scenario)
+
+    def capture_ports(self, net):
+        return net.capture_ports()
+
+    def host_flags(self, net, alerts):
+        flags = alerts_to_host_flags(alerts, {h.IP(): n for n, h in net.clients.items()})
+        attacker = next(iter(net.attacker_ips.values()))
+        if any(a.src_addr == attacker for a in alerts):
+            for group in self.victims:          # o alerta do atacante marca os grupos sob ataque
+                flags[net.groups[group][0]] = 1
+        return flags
+
+    def build_observation(self, net, samples, flags, capacity):
+        groups = sorted(net.groups)
+        group_links = {g: net.path_links(g) for g in groups}
+        capacity_of = {g: min(net.bandwidth[n] for n in group_links[g]) for g in groups}
+        return observe_v2(
+            net.groups, samples, flags, self.scenario["classes"], capacity_of, group_links,
+            net.link_names, net.bandwidth, net.link_util, capacity,
+        )
+
+    def _bw_limits(self, net, link):
+        base = net.base_bandwidth[link]
+        return BW_FLOOR * base, base, BW_STEP * base
+
+    def valid_actions(self):
+        net = self.fabric
+        names = list(net.groups)
+        actions = [IDLE]
+        if self.undo_history:
+            actions.append(Action(None, "rollback"))
+        for i, name in enumerate(names):
+            svc = net.services[name]
+            kinds = ["port_hopping"]
+            if svc.active < len(svc.pool):
+                kinds += ["replica_increase", "replica_expand"]
+            if svc.active > 1:
+                kinds += ["replica_decrease", "replica_shrink"]
+            kinds += [f"redirect:{j}" for j in range(len(net.candidates[name]))
+                      if j != net.paths[name]]
+            actions.extend(Action(i, k) for k in kinds)
+        for k, link in enumerate(net.link_names):
+            low, high, _ = self._bw_limits(net, link)
+            if net.bandwidth[link] < high - 1e-9:
+                actions.append(Action(len(names) + k, "bw_increase"))
+            if net.bandwidth[link] > low + 1e-9:
+                actions.append(Action(len(names) + k, "bw_decrease"))
+        return actions
+
+    def apply(self, action):
+        if action not in self.valid_actions():
+            raise ValueError("Ação inválida")
+        net = self.fabric
+        names = list(net.groups)
+        kind = action.action_type
+        if action == IDLE:
+            return 0.0
+        if kind == "rollback":
+            restore, bandwidth_cost = self.undo_history[-1]
+            restore()
+            self.undo_history.pop()
+            return bandwidth_cost
+        delta = 0.0
+        if kind.startswith("bw_"):
+            link = net.link_names[action.entity_index - len(names)]
+            low, high, step = self._bw_limits(net, link)
+            old = net.bandwidth[link]
+            new = old + (step if kind == "bw_increase" else -step)
+            new = round(max(low, min(high, new)), 3)
+            net.shape(link, new)
+            restore = partial(net.shape, link, old)
+            delta = new - old
+        else:
+            name = names[action.entity_index]
+            service = net.services[name]
+            if kind.startswith("redirect:"):
+                restore = partial(net.route, name, net.paths[name])
+                net.route(name, int(kind.split(":")[1]))
+            elif kind == "port_hopping":
+                restore = partial(service.set_port, service.port)
+                service.apply(kind)
+            else:
+                restore = partial(service.set_replicas, service.active)
+                service.apply(kind)
+        self.undo_history.append((restore, max(0.0, -delta)))
+        return max(0.0, delta)

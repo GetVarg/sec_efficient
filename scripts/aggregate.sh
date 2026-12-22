@@ -4,7 +4,8 @@
 # Uso:  bash scripts/aggregate.sh pedro@192.168.0.11 pedro@192.168.0.12
 set -euo pipefail
 
-DEST="$HOME/coord-seg-sla/runs"
+DEST="${DEST:-$HOME/coord-seg-sla/runs}"
+REMOTE_RUNS="${REMOTE_RUNS:-coord-seg-sla/runs}"   # relativo ao home da auxiliar
 INTERVAL="${INTERVAL:-120}"   # segundos entre passadas
 mkdir -p "$DEST"
 
@@ -19,7 +20,7 @@ while true; do
     name="${host#*@}"   # usa o IP/host como nome da subpasta
     # --exclude '.pending-*': pastas de runs em andamento (root, 700) — pulamos;
     # só o 'pronto' (world-readable) interessa e é puxado quando o run termina.
-    rsync -az --info=stats0 --exclude='.pending-*' "$host:coord-seg-sla/runs/" "$DEST/$name/" || \
+    rsync -az --info=stats0 --exclude='.pending-*' "$host:${REMOTE_RUNS}/" "$DEST/$name/" || \
       echo "aviso: falha ao puxar de $host (segue tentando)"
   done
   sleep "$INTERVAL"

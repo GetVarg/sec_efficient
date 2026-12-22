@@ -55,6 +55,11 @@ def sample_phases(plan, rng):
 
 def bank(path=ROOT / "configs/scenarios.yaml"):
     config = yaml.safe_load(path.read_text())
+    if config.get("schema") == 2:   # dataset v2: gerador próprio; o v1 abaixo fica intocado
+        from .scenarios_v2 import bank_v2
+
+        yield from bank_v2(config)
+        return
     lo, hi = RANGES[config["split"]]
     if not 1 <= config["count"] <= hi - lo + 1:
         raise ValueError("Número de cenários fora da faixa")
