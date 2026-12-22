@@ -91,6 +91,10 @@ class FabricV2(Fabric):
                 client.setARP(svc.vip, svc.mac)
                 for backend in svc.pool:
                     backend.setARP(client.IP(), client.MAC())
+            for backend in svc.pool:
+                backend.cmd("sysctl -w net.ipv4.tcp_syncookies=0")
+                backend.cmd("sysctl -w net.ipv4.tcp_max_syn_backlog=64")
+                backend.cmd("sysctl -w net.ipv4.tcp_synack_retries=10")
             svc.start()
             self.receivers.append(svc.pool[0].popen(["ITGRecv"], stdout=subprocess.DEVNULL))
             of(edge, "add-flow", f"priority=90,ip,nw_dst={svc.vip},actions=output:{svc.ports[0]}")
