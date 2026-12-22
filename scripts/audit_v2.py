@@ -117,12 +117,14 @@ def metrics(scenario, clean, a0):
             for r in clean]
     out = dict(a0_rate=rate(any_a0), a0_delta=rate(during) - rate(before),
                floor={k: rate(v) for k, v in floor.items()}, load_error=abs(st.mean(util) - rho) / rho,
-               load_bias=(st.mean(util) - rho) / rho, attack_ratio=None)
+               load_bias=(st.mean(util) - rho) / rho, attack_ratio=None, attack_pps=None)
     kind = scenario["attack"]["type"]
     attacker = scenario["network"]["attacker"]
     delivered = [sum(r["ground_truth"].get("delivered_packets", {}).values())
                  for r, p in zip(a0, phases) if p == "durante"]
     seconds = [float(r["duration_s"]) for r, p in zip(a0, phases) if p == "durante"]
+    if delivered:   # pacotes/s do atacante durante a fase de ataque, para QUALQUER tipo (0 = o ataque não saiu)
+        out["attack_pps"] = st.mean(d / s for d, s in zip(delivered, seconds))
     if kind in VOLUMETRIC and delivered:
         victims = len({v for r in a0 for v in r["ground_truth"].get("victim", [])}) or 1
         want = attack_cmds.requested(kind, attacker["intensity"],
@@ -200,19 +202,22 @@ def main(argv=None):
     for path, why in problems[:args.show]:
         print("   -", path[-70:], "|", why[:90])
 
-    print(f"\n{'estrato':20} {'n':>4} {'A0':>6} {'Δdur':>6} {'00':>6} {'00crít':>7} {'carga':>6} {'viés':>6} {'atq':>6}")
+    print(f"\n{'estrato':20} {'n':>4} {'A0':>6} {'Δdur':>6} {'00':>6} {'00crít':>7} {'carga':>6} {'viés':>6} {'atq':>6} {'pps':>7}")
     for key in sorted(groups, key=lambda k: (k != "all", k)):
         ms = groups[key]
         crit = [x["floor"]["critico"] for x in ms if "critico" in x["floor"]]
         ratios = [x["attack_ratio"] for x in ms if x["attack_ratio"] is not None]
+        pps = [x["attack_pps"] for x in ms if x["attack_pps"] is not None]
         print(f"{key:20} {len(ms):>4} {st.mean(x['a0_rate'] for x in ms):>6.2f} "
               f"{st.mean(x['a0_delta'] for x in ms):>6.2f} {st.mean(x['floor']['all'] for x in ms):>6.2f} "
               f"{(st.mean(crit) if crit else float('nan')):>7.2f} "
               f"{st.median(x['load_error'] for x in ms):>6.2f} {st.median(x['load_bias'] for x in ms):>+6.2f} "
-              f"{(st.median(ratios) if ratios else float('nan')):>6.2f}")
+              f"{(st.median(ratios) if ratios else float('nan')):>6.2f} "
+              f"{(st.median(pps) if pps else float('nan')):>7.0f}")
     print("\ncolunas: A0=taxa de violação do A0; Δdur=durante−antes; 00=piso geral; 00crít=piso crítico;"
           "\ncarga=erro mediano da utilização prevista; viés=erro com sinal (+ = mediu mais que o previsto);"
-          "\natq=razão mediana entregue/pedida (ICMP/UDP/SYN; linhas TIPO@iota= abrem por intensidade).")
+          "\natq=razão mediana entregue/pedida (ICMP/UDP/SYN; linhas TIPO@iota= abrem por intensidade);"
+          "\npps=pacotes/s do atacante durante o ataque, de QUALQUER tipo (nan/0: o ataque não saiu).")
     print("critérios: 0,05<A0<0,95 | Δdur≥0,15 | 00<0,10 (crít<0,20) | carga≤0,20 | atq perto de 1")
     if args.json:
         args.json.write_text(json.dumps(dict(problemas=problems, completos=sorted(complete),
