@@ -98,11 +98,12 @@ class RemoteQueue:
         self.drop = ["sudo", "-u", user] if user else []
 
     def call(self, *words):
+        words = [str(word) for word in words]
         if self.target == "local":
             cmd = self.drop + [sys.executable, "-m", "scripts.queue_v2", *words]
             result = subprocess.run(cmd, cwd=self.repo, capture_output=True, text=True)
         else:
-            remote = f"cd {shlex.quote(self.repo)} && .venv/bin/python -m scripts.queue_v2 {shlex.join(map(str, words))}"
+            remote = f"cd {shlex.quote(self.repo)} && .venv/bin/python -m scripts.queue_v2 {shlex.join(words)}"
             ssh = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", "-o", "ControlMaster=auto",
                    "-o", "ControlPath=/tmp/qcm-%C", "-o", "ControlPersist=120", self.target, remote]
             result = subprocess.run(self.drop + ssh, capture_output=True, text=True)
@@ -215,7 +216,7 @@ def main():
        help="Arquivo com os índices globais dos cenários, um por linha"
     )
     args = parser.parse_args()
-    if not 0 <= args.shard < args.of:
+    if not args.queue and not 0 <= args.shard < args.of:
         parser.error("--shard deve estar em 0..of-1")
 
     total = mem_total_mb()
