@@ -25,7 +25,7 @@ def scenarios():
 
 def test_bank_v2_deterministico_e_ids_unicos(scenarios):
     assert scenarios == list(bank(CONFIG))
-    assert len({s["id"] for s in scenarios}) == len(scenarios) == 600
+    assert len({s["id"] for s in scenarios}) == len(scenarios) == 1008
     assert all(s["schema"] == 2 for s in scenarios)
 
 

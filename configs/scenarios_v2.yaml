@@ -3,7 +3,7 @@
 schema: 2
 split: train          # seeds 0..99999; o v1 usa a faixa "test" (200000+), sem sobreposição
 seed_offset: 0
-count: 600
+count: 1008
 phase_plan:
   window_seconds: 2.5
   total_windows: 6

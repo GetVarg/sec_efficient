@@ -16,7 +16,7 @@ O v1 (`runs/`, 500 cenários, schema 1) **não é alterado**: o v2 tem `schema =
 
 Quotas: família × faixa de carga em contagem exata (`i mod 12`); ι, entrada e tipo de ataque
 balanceados por bloco. **Qualquer prefixo do banco é estratificado**: o piloto são os 120
-primeiros (`--first 120`), 10 por célula, e depois vira parte dos 600 sem refazer nada.
+primeiros (`--first 120`), 10 por célula, e depois vira parte dos 1008 sem refazer nada.
 
 ## Compatibilidade
 * `topology` mantém o formato de hosts do v1 → contagem de hosts por grupo, recompensa e `ram_hosts` funcionam.
@@ -37,7 +37,7 @@ primeiros (`--first 120`), 10 por célula, e depois vira parte dos 600 sem refaz
 ## Fluxo
 1. `scripts.smoke_v2` numa máquina (4 cenários, uma por família) → "TUDO OK".
 2. Piloto: 120 cenários (`--first 120`) em `runs_v2/`; `scripts.pilot_v2_report` → critérios de go/no-go.
-3. Se passar: o restante dos 600; se rebalancear/adicionar PC: `scripts.pending_v2`.
+3. Se passar: o restante: `queue_v2 extend --first 1008` (fila viva, sem reiniciar as máquinas); PC novo só entra com `--queue`.
 
 ## Fila compartilhada (várias máquinas, velocidades diferentes)
 A divisão fixa (`--shard/--of`) deixa a máquina rápida parada enquanto a lenta termina. Com `--queue`, cada máquina

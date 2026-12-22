@@ -13,6 +13,7 @@ Regras:
 
 Comandos (rode na central, na raiz do repo):
     python -m scripts.queue_v2 init --scenarios configs/scenarios_v2.yaml [--first 120] [--roots runs_v2]
+    python -m scripts.queue_v2 extend --scenarios configs/scenarios_v2.yaml --first 1008   # só acrescenta, não zera
     python -m scripts.queue_v2 status
     python -m scripts.queue_v2 claim --worker W --budget MB --base 250 --per-host 21 --safety 200
     python -m scripts.queue_v2 done IDX | fail IDX | release --worker W
@@ -103,7 +104,7 @@ def completed_ids(roots):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
-    parser.add_argument("command", choices=("init", "status", "claim", "done", "fail", "release"))
+    parser.add_argument("command", choices=("init", "extend", "status", "claim", "done", "fail", "release"))
     parser.add_argument("index", nargs="?", type=int)
     parser.add_argument("--dir", type=Path, default=Path("queue_v2"))
     parser.add_argument("--scenarios", type=Path)
@@ -126,6 +127,18 @@ def main(argv=None):
             state.clear()
             state.update(init_state(costs, done))
             print(f"fila criada: {len(costs)} cenários, {len(done)} já concluídos")
+        elif args.command == "extend":
+            # acrescenta cenários novos (índices ainda fora da fila) sem tocar nos existentes
+            from coord_seg_sla.experiments.scenarios import bank
+            if not state.get("jobs"):
+                parser.error("fila vazia: rode 'init' antes de 'extend'")
+            scenarios = list(bank(args.scenarios))[: args.first]
+            ready = completed_ids(args.roots)
+            novos = {i: s.get("ram_hosts", len(s["topology"])) for i, s in enumerate(scenarios)
+                     if str(i) not in state["jobs"]}
+            done = {i for i, s in enumerate(scenarios) if i in novos and s["id"] in ready}
+            state["jobs"].update(init_state(novos, done)["jobs"])
+            print(f"fila ampliada: +{len(novos)} cenários (total {len(state['jobs'])}), {len(done)} já concluídos")
         elif args.command == "claim":
             result, index = claim(state, args.worker, args.budget, args.base, args.per_host, args.safety)
             print(f"{result} {index}" if result == "ok" else result)

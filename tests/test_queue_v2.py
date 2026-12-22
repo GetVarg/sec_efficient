@@ -128,3 +128,14 @@ def test_cliente_roda_como_usuario_original_e_monta_o_ssh(monkeypatch):
     monkeypatch.setattr(schedule.os, "geteuid", lambda: 1000)
     schedule.RemoteQueue("local:/r").call("status")
     assert calls[1][0][0] != "sudo" and calls[1][1]["cwd"] == "/r"
+
+
+def test_extend_acrescenta_sem_zerar(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    cfg = Path(__file__).resolve().parents[1] / "configs" / "scenarios_v2.yaml"
+    queue_v2.main(["init", "--scenarios", str(cfg), "--first", "24"])
+    queue_v2.main(["claim", "--worker", "w", "--budget", "100000"])
+    queue_v2.main(["extend", "--scenarios", str(cfg), "--first", "36"])
+    jobs = __import__("json").loads((tmp_path / "queue_v2" / "queue.json").read_text())["jobs"]
+    assert len(jobs) == 36 and sum(j["state"] == "claimed" for j in jobs.values()) == 1
+    assert all(jobs[str(i)]["state"] == "pending" for i in range(24, 36))
