@@ -29,6 +29,8 @@ def requested(kind, iota, capacity_mbps, victims=1):
     victims = max(1, victims)
     if kind in ("ICMP", "UDP"):
         pps = iota * capacity_mbps * 1e6 / (8 * VOLUMETRIC_BYTES)
+        pps = min(pps, 0.8 * capacity_mbps * 1e6 / (8 * VOLUMETRIC_BYTES))  # capa em 80% da capacidade
+        pps = min(pps, 0.8 * capacity_mbps * 1e6 / (8 * VOLUMETRIC_BYTES))  # capa em 80% da capacidade: deixa banda para o trafego legitimo
         return {"pps": max(20.0, min(pps, MAX_PPS) / victims)}
     if kind == "SYN":
         return {"pps": max(20.0, min(iota * SYN_BASE_PPS, MAX_PPS) / victims)}
