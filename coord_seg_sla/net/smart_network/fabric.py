@@ -297,12 +297,12 @@ class Fabric:
                     )
             samples = {}
             for name, proc in procs.items():
-                output, _ = proc.communicate(timeout=seconds + 10)
+                output, _ = proc.communicate(timeout=seconds + 30)
                 if proc.returncode:
                     raise RuntimeError(f"Sonda falhou para {name}")
                 samples[name] = json.loads(output)
             for sender in senders:
-                if sender.wait(timeout=10):
+                if sender.wait(timeout=30):
                     raise RuntimeError("Fluxo legítimo D-ITG interrompido")
             return samples
         finally:
