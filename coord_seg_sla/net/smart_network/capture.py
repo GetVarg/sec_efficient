@@ -22,7 +22,7 @@ def capture(path, interfaces):
         args.extend(["-i", interface])
     proc = subprocess.Popen(args, stderr=subprocess.PIPE)
     try:
-        deadline = time.monotonic() + 8
+        deadline = time.monotonic() + min(90, 8 + 0.5 * len(interfaces))  # dumpcap abre cada interface antes de gravar o cabeçalho
         while not os.path.exists(tmp) or os.path.getsize(tmp) == 0:
             if proc.poll() is not None:
                 raise RuntimeError(proc.stderr.read().decode())
