@@ -137,3 +137,22 @@ def test_training_loop_overfits_small_set(runs, conditioned):
     assert all(torch.isfinite(torch.tensor(h["val_loss"])) for h in history)
     metrics = evaluate(model, val_eps, conditioned)
     assert 0 <= metrics["top1"] <= 1
+
+
+def test_pareamento_exige_mesma_calibracao(runs):
+    """00 regerado: A0 com `classes` diferente (e que ordena primeiro) não pode parear com o AD."""
+    import shutil
+    src = runs / "s1-A0-x-r0"
+    copy = runs / "0copia" / "s1-A0-x-r0"
+    shutil.copytree(src, copy.parent / copy.name)
+    manifest = copy / "pronto" / "manifest.json"
+    meta = json.loads(manifest.read_text())
+    meta["scenario"]["classes"]["a"]["tolerable_latency_s"] = 0.5
+    manifest.write_text(json.dumps(meta))
+    pairs = paired(discover([runs]))
+    ads, a0 = pairs["s1"]
+    assert "0copia" not in str(a0) and json.loads((a0 / "manifest.json").read_text()) == json.loads(
+        (src / "pronto" / "manifest.json").read_text())
+    # se só existir o A0 com calibração diferente, o cenário sai do pareamento
+    shutil.rmtree(src)
+    assert "s1" not in paired(discover([runs]))

@@ -40,10 +40,30 @@ def discover(roots):
     return found
 
 
+def _classes(folder):
+    """Limiares de SLA calibrados do run (vêm do 00 usado naquela execução)."""
+    return json.loads((folder / "manifest.json").read_text(encoding="utf8"))["scenario"].get("classes")
+
+
 def paired(found):
-    """Cenários com ao menos um AD e um A0 completos: {id: (ads, a0)}."""
-    return {sid: (sorted(v["AD"]), sorted(v["A0"])[0])
-            for sid, v in sorted(found.items()) if v.get("AD") and v.get("A0")}
+    """Cenários com AD e A0 completos E calibrados com os mesmos limiares: {id: (ads, a0)}.
+
+    Se o 00 foi regerado (p.ex. reexecução em outra máquina), há várias cópias do A0 com
+    limiares diferentes; o AD só pode ser pareado com o A0 do mesmo `classes`, senão a
+    comparação mistura margens de SLA calibradas de formas distintas. Os ADs sem A0 do
+    mesmo `classes` ficam de fora.
+    """
+    out = {}
+    for sid, v in sorted(found.items()):
+        if not (v.get("AD") and v.get("A0")):
+            continue
+        ads = sorted(v["AD"])
+        for a0 in sorted(v["A0"]):
+            match = [ad for ad in ads if _classes(ad) == _classes(a0)]
+            if match:
+                out[sid] = (match, a0)
+                break
+    return out
 
 
 def split_by_scenario(ids, fractions=(0.70, 0.10, 0.20), seed=0):
