@@ -38,3 +38,12 @@ primeiros (`--first 120`), 10 por célula, e depois vira parte dos 600 sem refaz
 1. `scripts.smoke_v2` numa máquina (4 cenários, uma por família) → "TUDO OK".
 2. Piloto: 120 cenários (`--first 120`) em `runs_v2/`; `scripts.pilot_v2_report` → critérios de go/no-go.
 3. Se passar: o restante dos 600; se rebalancear/adicionar PC: `scripts.pending_v2`.
+
+## Fila compartilhada (várias máquinas, velocidades diferentes)
+A divisão fixa (`--shard/--of`) deixa a máquina rápida parada enquanto a lenta termina. Com `--queue`, cada máquina
+pega o próximo cenário quando tem vaga e RAM (maiores primeiro). A fila é um JSON (`queue_v2/queue.json`) numa
+máquina **central**, acessado por SSH sem senha (chave sem passphrase) com `flock`.
+* Cenário que falha só pode ser retomado pela MESMA máquina (até 2 tentativas): refazer em outra regera o 00 e
+  recalibra o SLA, o que criou cópias A0/AD de calibrações diferentes no v1 (ver `paired`).
+* Ao reiniciar, a máquina devolve as reservas que tinha antes de cair (`release`).
+* Comandos: `python -m scripts.queue_v2 init|status|claim|done|fail|release`; `status` mostra o andamento por máquina.

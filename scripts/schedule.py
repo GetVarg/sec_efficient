@@ -19,6 +19,9 @@ Rode sob sudo (o Mininet precisa de root); os filhos herdam root sem sudo:
 """
 
 import argparse
+import os
+import shlex
+import socket
 import subprocess
 import sys
 import time
@@ -62,6 +65,121 @@ def _cleanup_interfaces(worker_id):
     )
 
 
+def start_job(args, index, num, worker):
+    """Dispara `scripts.run_simulation` para o cenário `index` com a instância `worker`."""
+    cmd = [
+        sys.executable, "-m", "scripts.run_simulation",
+        "--instance", str(worker),
+        "--worker-global-id", str(index),
+        "--num-workers-global", str(num),
+        "--scenarios", str(args.scenarios),
+        "--timing", str(args.timing),
+        "--cfg", args.cfg,
+        "--output", str(args.output),
+        "--repetitions", str(args.repetitions),
+    ]
+    return subprocess.Popen(cmd)
+
+
+class QueueError(RuntimeError):
+    pass
+
+
+class RemoteQueue:
+    """Cliente da fila central (`scripts.queue_v2`): `user@host:/repo` por SSH ou `local:/repo`.
+
+    Sob sudo, os comandos rodam como o usuário original (`SUDO_USER`): é ele quem tem as chaves SSH
+    e é dono do `queue.json`. O SSH precisa ser sem senha (chave sem passphrase).
+    """
+
+    def __init__(self, spec):
+        self.target, _, self.repo = spec.partition(":")
+        user = os.environ.get("SUDO_USER") if os.geteuid() == 0 else None
+        self.drop = ["sudo", "-u", user] if user else []
+
+    def call(self, *words):
+        if self.target == "local":
+            cmd = self.drop + [sys.executable, "-m", "scripts.queue_v2", *words]
+            result = subprocess.run(cmd, cwd=self.repo, capture_output=True, text=True)
+        else:
+            remote = f"cd {shlex.quote(self.repo)} && .venv/bin/python -m scripts.queue_v2 {shlex.join(map(str, words))}"
+            ssh = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", "-o", "ControlMaster=auto",
+                   "-o", "ControlPath=/tmp/qcm-%C", "-o", "ControlPersist=120", self.target, remote]
+            result = subprocess.run(self.drop + ssh, capture_output=True, text=True)
+        if result.returncode:
+            raise QueueError(result.stderr.strip() or f"código {result.returncode}")
+        return result.stdout.strip()
+
+
+def run_queue(args, scenarios, total, budget):
+    """Modo fila: pega o próximo cenário que cabe sempre que há vaga. Devolve nº de falhas."""
+    queue = RemoteQueue(args.queue)
+    name = args.worker_name or socket.gethostname()
+    num = len(scenarios)
+    print(f"RAM total={total}MB | orçamento p/ jobs={budget}MB | fila {args.queue} | máquina {name}")
+    print("liberando reservas antigas desta máquina:", queue.call("release", "--worker", name))
+    cost = ["--base", args.ram_base, "--per-host", args.ram_per_host, "--safety", args.safety]
+    free_ids = list(range(args.id_base, args.id_base + args.max_slots))
+    running, committed, failures, errors, waits, exhausted = [], 0, 0, 0, 0, False
+    while running or not exhausted:
+        for record in running[:]:
+            if record["proc"].poll() is None:
+                continue
+            running.remove(record)
+            committed -= record["reserve"]
+            free_ids.append(record["worker"])
+            free_ids.sort()
+            _cleanup_interfaces(record["worker"])
+            ok = record["proc"].returncode == 0
+            failures += not ok
+            status = "ok" if ok else "falhou(" + str(record["proc"].returncode) + ")"
+            print(f"[fim] cenário {record['index']} (w{record['worker']}) {status} | comprometido={committed}MB")
+            for attempt in range(5):         # o resultado precisa chegar à fila
+                try:
+                    queue.call("done" if ok else "fail", record["index"])
+                    break
+                except QueueError as error:
+                    print("aviso: fila inacessível ao registrar o fim:", error)
+                    time.sleep(args.poll)
+        launched = False
+        while free_ids and not exhausted:
+            live = mem_available_mb() - (total - int(args.budget_frac * total))
+            left = max(0, min(budget - committed, live))
+            try:
+                answer = queue.call("claim", "--worker", name, "--budget", left, *cost).split()
+                errors = 0
+            except QueueError as error:
+                errors += 1
+                print(f"aviso: fila inacessível ({errors}/10):", error)
+                if errors >= 10:
+                    raise
+                break
+            if answer[0] == "ok":
+                waits, index = 0, int(answer[1])
+                hosts = host_count(scenarios[index])
+                reserve = estimate_mb(hosts, args.ram_base, args.ram_per_host, args.safety)
+                worker = free_ids.pop(0)
+                _cleanup_interfaces(worker)
+                running.append({"proc": start_job(args, index, num, worker), "worker": worker,
+                                "reserve": reserve, "index": index})
+                committed += reserve
+                launched = True
+                print(f"[lança] cenário {index} hosts={hosts} reserva={reserve}MB w{worker} "
+                      f"| comprometido={committed}/{budget}MB")
+            elif answer[0] == "none":
+                exhausted = True
+            else:                            # 'wait': há trabalho, mas nada cabe agora
+                waits = waits + 1 if not running else 0
+                if waits >= 20:              # parado e sem nada rodando: o resto não cabe aqui
+                    print("o que sobrou na fila não cabe nesta máquina; encerrando")
+                    exhausted = True
+                break
+        if not launched:
+            time.sleep(args.poll)
+    print(f"concluído nesta máquina: {failures} falha(s)")
+    return failures
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--scenarios", type=Path, default=ROOT / "configs/scenarios.yaml")
@@ -81,6 +199,12 @@ def main():
     parser.add_argument("--of", type=int, default=1, help="nº total de máquinas (shards)")
     parser.add_argument("--shard", type=int, default=0, help="índice desta máquina (0..of-1)")
     parser.add_argument(
+        "--queue", default=None,
+        help="fila compartilhada (scripts.queue_v2): 'user@host:/caminho/do/repo' ou 'local:/caminho/do/repo'; "
+             "ignora --shard/--of/--first/--scenario-list",
+    )
+    parser.add_argument("--worker-name", default=None, help="nome desta máquina na fila (padrão: hostname)")
+    parser.add_argument(
         "--first", type=int, default=None,
         help="só os N primeiros cenários do banco (p.ex. o piloto do v2: --first 120)",
     )
@@ -98,6 +222,10 @@ def main():
     budget = int(args.budget_frac * total) - args.os_reserve  # orçamento de RAM para os jobs
     scenarios = list(bank(args.scenarios))
     num = len(scenarios)
+
+    if args.queue:
+        run_queue(args, scenarios, total, budget)
+        return
 
     selected = None
 
@@ -156,18 +284,7 @@ def main():
             if fits_budget and fits_live:
                 worker = free_ids.pop(0)
                 _cleanup_interfaces(worker)  # remove resíduo de run anterior antes de reusar o id
-                cmd = [
-                    sys.executable, "-m", "scripts.run_simulation",
-                    "--instance", str(worker),
-                    "--worker-global-id", str(job["index"]),
-                    "--num-workers-global", str(num),
-                    "--scenarios", str(args.scenarios),
-                    "--timing", str(args.timing),
-                    "--cfg", args.cfg,
-                    "--output", str(args.output),
-                    "--repetitions", str(args.repetitions),
-                ]
-                proc = subprocess.Popen(cmd)
+                proc = start_job(args, job["index"], num, worker)
                 running.append({"proc": proc, "worker": worker, "reserve": job["reserve"], "index": job["index"]})
                 committed += job["reserve"]
                 pending.remove(job)

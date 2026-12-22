@@ -1,0 +1,130 @@
+"""Fila compartilhada de cenários: regras de reserva, concorrência e o laço do escalonador."""
+
+import argparse
+import contextlib
+import io
+import threading
+from pathlib import Path
+
+import pytest
+
+from scripts import queue_v2, schedule
+
+COSTS = {0: 10, 1: 40, 2: 70, 3: 20, 4: 70}
+PARAMS = dict(base=250, per_host=21.0, safety=200)
+
+
+def test_claim_pega_o_maior_que_cabe_e_distingue_espera_de_fim():
+    state = queue_v2.init_state(COSTS)
+    big = queue_v2.reserve({"hosts": 70}, **PARAMS)
+    assert queue_v2.claim(state, "A", big, **PARAMS) == ("ok", 2)          # empate (70): menor índice
+    assert queue_v2.claim(state, "B", big - 1, **PARAMS) == ("ok", 1)      # 4 (70) não cabe: o 40 cabe
+    small = queue_v2.reserve({"hosts": 10}, **PARAMS)
+    assert queue_v2.claim(state, "B", small, **PARAMS) == ("ok", 0)
+    assert queue_v2.claim(state, "B", small, **PARAMS) == ("wait", None)   # sobra o 20 e o 70, nada cabe
+    assert queue_v2.claim(state, "B", 10 ** 6, **PARAMS) == ("ok", 4)
+    assert queue_v2.claim(state, "B", 10 ** 6, **PARAMS) == ("ok", 3)
+    assert queue_v2.claim(state, "B", 10 ** 6, **PARAMS) == ("none", None)
+
+
+def test_concluidos_na_criacao_e_falha_so_retoma_na_mesma_maquina():
+    state = queue_v2.init_state(COSTS, done={0, 1})
+    assert queue_v2.counts(state) == {"done": 2, "pending": 3}
+    _, index = queue_v2.claim(state, "A", 10 ** 6, **PARAMS)
+    queue_v2.finish(state, index, ok=False)
+    # outra máquina não pode refazer (regeraria o 00 e recalibraria o SLA)
+    seen = {queue_v2.claim(state, "B", 10 ** 6, **PARAMS)[1] for _ in range(4)}
+    assert index not in seen
+    # a mesma máquina retoma, até o limite de tentativas
+    assert queue_v2.claim(state, "A", 10 ** 6, **PARAMS) == ("ok", index)
+    queue_v2.finish(state, index, ok=False)
+    assert queue_v2.claim(state, "A", 10 ** 6, **PARAMS) == ("none", None)
+
+
+def test_release_devolve_reservas_da_propria_maquina():
+    state = queue_v2.init_state(COSTS)
+    _, a = queue_v2.claim(state, "A", 10 ** 6, **PARAMS)
+    _, b = queue_v2.claim(state, "B", 10 ** 6, **PARAMS)
+    assert queue_v2.release(state, "A") == 1
+    assert state["jobs"][str(a)]["state"] == "failed" and state["jobs"][str(b)]["state"] == "claimed"
+    assert queue_v2.claim(state, "A", 10 ** 6, **PARAMS)[1] == a
+
+
+def test_claims_concorrentes_nao_duplicam(tmp_path):
+    with queue_v2.locked(tmp_path / "queue.json") as state:
+        state.update(queue_v2.init_state({i: 10 for i in range(40)}))
+    got, lock = [], threading.Lock()
+
+    def worker(name):
+        while True:
+            with queue_v2.locked(tmp_path / "queue.json") as state:
+                result, index = queue_v2.claim(state, name, 100000, **PARAMS)
+            if result != "ok":
+                return
+            with lock:
+                got.append(index)
+
+    threads = [threading.Thread(target=worker, args=(f"m{i}",)) for i in range(4)]
+    [t.start() for t in threads]
+    [t.join() for t in threads]
+    assert sorted(got) == list(range(40))
+
+
+class Fast:
+    returncode = 0
+
+    def __init__(self, ok=True):
+        self.returncode = 0 if ok else 1
+        self.polls = 0
+
+    def poll(self):
+        self.polls += 1
+        return self.returncode if self.polls > 1 else None
+
+
+def test_laco_do_escalonador_em_modo_fila(tmp_path, monkeypatch):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    (repo / "scripts").mkdir()
+    with queue_v2.locked(repo / "queue_v2" / "queue.json") as state:
+        state.update(queue_v2.init_state({i: 10 for i in range(6)}))
+    scenarios = [{"topology": {f"h{k}": {} for k in range(10)}}] * 6
+    started = []
+    monkeypatch.setattr(schedule, "start_job", lambda a, i, n, w: started.append(i) or Fast(ok=i != 3))
+    monkeypatch.setattr(schedule, "_cleanup_interfaces", lambda w: None)
+    monkeypatch.setattr(schedule, "mem_available_mb", lambda: 10 ** 6)
+    monkeypatch.setattr(schedule.RemoteQueue, "call", lambda self, *w: queue_v2_call(repo, *w))
+    args = argparse.Namespace(queue=f"local:{repo}", worker_name="teste", ram_base=250, ram_per_host=21.0,
+                              safety=200, id_base=0, max_slots=2, poll=0.0, budget_frac=0.8,
+                              scenarios=Path("x"), timing=Path("y"), cfg="c", output=Path("o"), repetitions=1)
+    failures = schedule.run_queue(args, scenarios, total=10 ** 6, budget=10 ** 6)
+    assert sorted(started) == [0, 1, 2, 3, 3, 4, 5] and failures == 2   # o 3 falha e é retomado 1 vez
+    with queue_v2.locked(repo / "queue_v2" / "queue.json") as state:
+        assert queue_v2.counts(state) == {"done": 5, "failed": 1}
+
+
+def queue_v2_call(repo, *words):
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        queue_v2.main([str(w) for w in words] + ["--dir", str(repo / "queue_v2")])
+    return out.getvalue().strip()
+
+
+def test_cliente_roda_como_usuario_original_e_monta_o_ssh(monkeypatch):
+    calls = []
+
+    def fake_run(cmd, **kw):
+        calls.append((cmd, kw))
+        return type("R", (), dict(returncode=0, stdout="ok 7\n", stderr=""))()
+
+    monkeypatch.setattr(schedule.subprocess, "run", fake_run)
+    monkeypatch.setattr(schedule.os, "geteuid", lambda: 0)
+    monkeypatch.setenv("SUDO_USER", "pedro")
+    out = schedule.RemoteQueue("pedro@192.168.0.35:/home/pedro/coord seg v2").call("claim", "--worker", "w 1")
+    cmd = calls[0][0]
+    assert out == "ok 7" and cmd[:3] == ["sudo", "-u", "pedro"] and cmd[3] == "ssh"
+    assert "BatchMode=yes" in cmd and "pedro@192.168.0.35" in cmd
+    assert cmd[-1] == "cd '/home/pedro/coord seg v2' && .venv/bin/python -m scripts.queue_v2 claim --worker 'w 1'"
+    monkeypatch.setattr(schedule.os, "geteuid", lambda: 1000)
+    schedule.RemoteQueue("local:/r").call("status")
+    assert calls[1][0][0] != "sudo" and calls[1][1]["cwd"] == "/r"
