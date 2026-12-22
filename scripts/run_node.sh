@@ -56,6 +56,6 @@ if sudo tmux has-session -t "$SESSION" 2>/dev/null; then
   echo "sessão '${SESSION}' já existe — acompanhe:  sudo tmux attach -t ${SESSION}"
   exit 0
 fi
-sudo tmux new -d -s "$SESSION" "cd ${REPO_DIR} && .venv/bin/python -m scripts.schedule \
+sudo tmux new -d -s "$SESSION" "ulimit -n 4096; cd ${REPO_DIR} && .venv/bin/python -m scripts.schedule \
   --shard ${SHARD} --of ${OF} --cfg ${CFG} --scenarios ${SCENARIOS} --output ${OUTPUT} ${EXTRA}"
 echo "nó shard ${SHARD}/${OF} rodando. acompanhe:  sudo tmux attach -t ${SESSION}  (Ctrl+b d para sair)"
