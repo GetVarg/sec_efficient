@@ -10,6 +10,7 @@ from socketserver import ThreadingTCPServer
 
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
+        time.sleep(0.2)  # simula backend lento; acumula conexões sob ataque
         body = (self.server.server_name + "\n").encode()
         self.send_response(200)
         self.send_header("Content-Length", str(len(body)))
@@ -18,6 +19,22 @@ class Handler(BaseHTTPRequestHandler):
 
     def log_message(self, *args):
         pass
+
+
+class LimitedThreadingTCPServer(ThreadingTCPServer):
+    allow_reuse_address = True
+    daemon_threads = True
+    request_queue_size = 32   # backlog baixo: enche rápido sob SYN flood
+    max_children = 8          # limita threads concorrentes
+
+    def process_request(self, request, client_address):
+        if len(self._threads) >= self.max_children:
+            try:
+                request.close()
+            except Exception:
+                pass
+            return
+        super().process_request(request, client_address)
 
 
 def measure(ip, seconds):
@@ -67,11 +84,7 @@ def measure(ip, seconds):
 if __name__ == "__main__":
     role, addr, value = sys.argv[1:4]
     if role == "server":
-        ThreadingTCPServer.allow_reuse_address = True
-        ThreadingTCPServer.daemon_threads = True
-        ThreadingTCPServer.request_queue_size = 32
-
-        server = ThreadingTCPServer((addr, int(value)), Handler)
+        server = LimitedThreadingTCPServer((addr, int(value)), Handler)
         server.server_name = sys.argv[4]
         print("pronto", flush=True)
         server.serve_forever()

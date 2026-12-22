@@ -1,4 +1,5 @@
 import argparse
+import resource
 from pathlib import Path
 import yaml
 from coord_seg_sla import ROOT
@@ -8,6 +9,7 @@ from coord_seg_sla.net.instance import Instance
 
 
 def main():
+    resource.setrlimit(resource.RLIMIT_NOFILE, (4096, 4096))  # <-- adicionar
     p = argparse.ArgumentParser()
     p.add_argument("--worker-global-id", type=int, default=0)
     p.add_argument("--num-workers-global", type=int, default=1)
