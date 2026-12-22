@@ -161,11 +161,13 @@ def test_flow_ovs_formato():
 
 
 def test_intensidade_escala_e_respeita_tetos():
-    teto = 0.8 * 10 * 1e6 / (8 * attack_cmds.VOLUMETRIC_BYTES)   # cap de 80% da capacidade
+    VB = attack_cmds.VOLUMETRIC_BYTES
+    frac = attack_cmds.VOLUMETRIC_MAX_FRACTION
     low = attack_cmds.requested("UDP", 0.5, 10)["pps"]
-    assert low == pytest.approx(0.5 * 10 * 1e6 / (8 * attack_cmds.VOLUMETRIC_BYTES))  # abaixo do cap escala com iota
-    assert attack_cmds.requested("UDP", 4.0, 10)["pps"] == pytest.approx(teto)        # acima do cap satura no teto
-    assert attack_cmds.requested("UDP", 1.0, 10)["pps"] == attack_cmds.requested("UDP", 4.0, 10)["pps"]  # iota>=0.8 colapsa
+    high = attack_cmds.requested("UDP", 4.0, 10)["pps"]
+    assert high == pytest.approx(8 * low)                           # iota escala linear (0.5 -> 4.0 = 8x)
+    assert high == pytest.approx(frac * 10 * 1e6 / (8 * VB))        # iota maximo = VOLUMETRIC_MAX_FRACTION da capacidade
+    assert high < 10 * 1e6 / (8 * VB)                               # nunca satura 100%
     assert attack_cmds.requested("UDP", 4.0, 20)["pps"] <= attack_cmds.MAX_PPS
     assert attack_cmds.requested("UDP", 2.0, 10, victims=4)["pps"] == pytest.approx(
         attack_cmds.requested("UDP", 2.0, 10)["pps"] / 4)
