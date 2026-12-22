@@ -25,16 +25,7 @@ class LimitedThreadingTCPServer(ThreadingTCPServer):
     allow_reuse_address = True
     daemon_threads = True
     request_queue_size = 32   # backlog baixo: enche rápido sob SYN flood
-    max_children = 8          # limita threads concorrentes
 
-    def process_request(self, request, client_address):
-        if len(self._threads) >= self.max_children:
-            try:
-                request.close()
-            except Exception:
-                pass
-            return
-        super().process_request(request, client_address)
 
 
 def measure(ip, seconds):
