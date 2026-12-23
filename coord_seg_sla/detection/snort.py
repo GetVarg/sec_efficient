@@ -36,10 +36,15 @@ def run_snort_on_pcap(pcap_path, cfg, raw_path=None):
     return [Alert(**json.loads(line)) for line in output.splitlines() if line.strip()]
 
 
-def alerts_to_host_flags(alerts, ip_to_host):
-    """Marca o host quando qualquer IP associado a ele aparece como origem."""
+GRAPH_DETECTOR = "snort_src_client_or_dst_vip_v1"
+
+
+def alerts_to_host_flags(alerts, ip_to_host, vip_to_host=None):
+    """Marca clientes de origem e, quando fornecidos, representantes dos VIPs de destino."""
+    vip_to_host = vip_to_host or {}
     flags = dict.fromkeys(ip_to_host.values(), 0)
     for alert in alerts:
-        if alert.src_addr in ip_to_host:
-            flags[ip_to_host[alert.src_addr]] = 1
+        for host in (ip_to_host.get(alert.src_addr), vip_to_host.get(alert.dst_addr)):
+            if host is not None:
+                flags[host] = 1
     return flags

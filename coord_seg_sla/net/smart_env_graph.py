@@ -28,12 +28,9 @@ class SmartEnvV2(SmartEnv):
         return net.capture_ports()
 
     def host_flags(self, net, alerts):
-        flags = alerts_to_host_flags(alerts, {h.IP(): n for n, h in net.clients.items()})
-        attacker = next(iter(net.attacker_ips.values()))
-        if any(a.src_addr == attacker for a in alerts):
-            for group in self.victims:          # o alerta do atacante marca os grupos sob ataque
-                flags[net.groups[group][0]] = 1
-        return flags
+        ip_to_host = {host.IP(): name for name, host in net.clients.items()}
+        vip_to_host = {net.services[g].vip: hosts[0] for g, hosts in net.groups.items()}
+        return alerts_to_host_flags(alerts, ip_to_host, vip_to_host)
 
     def build_observation(self, net, samples, flags, capacity):
         groups = sorted(net.groups)

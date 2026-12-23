@@ -7,6 +7,7 @@ from coord_seg_sla import ROOT
 from coord_seg_sla.core.logging import STEP_SCHEMA, atomic_folder, digest, write_steps
 from coord_seg_sla.core.seeding import derive_seed
 from coord_seg_sla.core.percentiles import sla_value
+from coord_seg_sla.detection.snort import GRAPH_DETECTOR
 from .policies import Policy
 from .scenarios import thresholds_for
 
@@ -120,6 +121,8 @@ def collect(root, instance, scenario, timing, cfg, name, repetition=0, *, attack
             commit=head.stdout.strip() or None,
             sha256=digest(stage / "steps.csv"),
         )
+        if scenario.get("schema") == 2:
+            metadata["detector"] = GRAPH_DETECTOR
         (stage / "manifest.json").write_text(
             json.dumps(metadata, indent=2), encoding="utf8"
         )
