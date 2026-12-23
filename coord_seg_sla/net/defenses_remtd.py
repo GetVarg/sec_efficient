@@ -33,7 +33,7 @@ class Service:
                 )
                 started.append(proc)
                 if (
-                    not select.select([proc.stdout], [], [], 5)[0]
+                    not select.select([proc.stdout], [], [], 30)[0]
                     or proc.stdout.readline().strip() != b"pronto"
                 ):
                     raise RuntimeError("Servidor indisponível")
