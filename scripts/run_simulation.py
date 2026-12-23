@@ -1,10 +1,12 @@
 """Publica o controle 00 e as variantes pareadas A0 e AD por repetição."""
 
 import argparse
+import os
 from pathlib import Path
 
 import yaml
 
+from scripts.export_results import export_results
 from coord_seg_sla import ROOT
 from coord_seg_sla.experiments.collector import clean_reference, collect
 from coord_seg_sla.experiments.scenarios import bank
@@ -19,6 +21,8 @@ def main():
     parser.add_argument("--timing", type=Path, default=ROOT / "configs/step_timing.yaml")
     parser.add_argument("--cfg", required=True, help="caminho do snort.lua")
     parser.add_argument("--output", type=Path, default=ROOT / "runs")
+    parser.add_argument("--results-destination", default=os.environ.get("RESULTS_DESTINATION"),
+                        help="diretório remoto para receber os registros publicados")
     parser.add_argument("--repetitions", type=int, default=1)
     parser.add_argument(
         "--limit", type=int, help="processa só os N primeiros cenários (para cronometrar poucos casos)"
@@ -36,27 +40,23 @@ def main():
         if args.limit is not None and processed >= args.limit:
             break
         processed += 1
+        published = []
         for repetition in range(args.repetitions):
             clean, calibrated = clean_reference(
                 args.output, instance, scenario, timing, args.cfg, repetition
             )
+            published.append(clean)
             print(clean)
             for name, attack in (
                 ("nothing", True),
                 ("mixture", True),
             ):
-                print(
-                    collect(
-                        args.output,
-                        instance,
-                        calibrated,
-                        timing,
-                        args.cfg,
-                        name,
-                        repetition,
-                        attack=attack,
-                    )
-                )
+                folder = collect(args.output, instance, calibrated, timing, args.cfg,
+                                 name, repetition, attack=attack)
+                published.append(folder)
+                print(folder)
+        if args.results_destination:
+            export_results(published, args.results_destination)
 
 
 if __name__ == "__main__":
