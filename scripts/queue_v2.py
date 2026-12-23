@@ -41,18 +41,26 @@ def init_state(costs, done=()):
                                "by": None, "tries": 0} for i, h in sorted(costs.items())}}
 
 
-def claim(state, worker, budget, base, per_host, safety):
-    """Devolve (resultado, índice): 'ok' | 'wait' (há trabalho, mas nada cabe agora) | 'none'."""
+def claim(state, worker, budget, base, per_host, safety, prefer="large"):
+    """Devolve (resultado, índice): 'ok' | 'wait' (há trabalho, mas nada cabe agora) | 'none'.
+
+    `prefer`: 'large' (padrão) devolve o MAIOR job que cabe — mantém máquinas grandes
+    em cenários grandes; 'small' devolve o MENOR que cabe — para máquinas de pouca RAM
+    chewarem os cenários pequenos sem disputar os médios/grandes. Desempate: menor índice.
+    """
     pool = [(int(i), j) for i, j in state["jobs"].items()
             if j["state"] == "pending"
             or (j["state"] == "failed" and j["by"] == worker and j["tries"] < MAX_TRIES)]
     if not pool:
         return "none", None
-    fits = [(reserve(j, base, per_host, safety), -i, i, j) for i, j in pool
+    fits = [(reserve(j, base, per_host, safety), i, j) for i, j in pool
             if reserve(j, base, per_host, safety) <= budget]
     if not fits:
         return "wait", None
-    _, _, index, job = max(fits, key=lambda f: (f[0], f[1]))
+    if prefer == "small":
+        _, index, job = min(fits, key=lambda f: (f[0], f[1]))   # menor reserva; desempate menor índice
+    else:
+        _, index, job = max(fits, key=lambda f: (f[0], -f[1]))  # maior reserva; desempate menor índice
     job.update(state="claimed", by=worker, tries=job["tries"] + 1)
     return "ok", index
 
@@ -115,6 +123,8 @@ def main(argv=None):
     parser.add_argument("--base", type=int, default=250)
     parser.add_argument("--per-host", type=float, default=21.0)
     parser.add_argument("--safety", type=int, default=200)
+    parser.add_argument("--prefer", choices=("large", "small"), default="large",
+                        help="large: maior job que cabe; small: menor que cabe (máquinas de pouca RAM)")
     args = parser.parse_args(argv)
     path = args.dir / "queue.json"
     with locked(path) as state:
@@ -140,7 +150,8 @@ def main(argv=None):
             state["jobs"].update(init_state(novos, done)["jobs"])
             print(f"fila ampliada: +{len(novos)} cenários (total {len(state['jobs'])}), {len(done)} já concluídos")
         elif args.command == "claim":
-            result, index = claim(state, args.worker, args.budget, args.base, args.per_host, args.safety)
+            result, index = claim(state, args.worker, args.budget, args.base, args.per_host,
+                                   args.safety, args.prefer)
             print(f"{result} {index}" if result == "ok" else result)
         elif args.command in ("done", "fail"):
             finish(state, args.index, args.command == "done")

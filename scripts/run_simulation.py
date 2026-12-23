@@ -23,7 +23,7 @@ def main():
     parser.add_argument("--output", type=Path, default=ROOT / "runs")
     parser.add_argument("--results-destination", default=os.environ.get("RESULTS_DESTINATION"),
                         help="diretório remoto para receber os registros publicados")
-    parser.add_argument("--repetitions", type=int, default=1)
+    parser.add_argument("--repetitions", type=int, default=3)
     parser.add_argument(
         "--limit", type=int, help="processa só os N primeiros cenários (para cronometrar poucos casos)"
     )

@@ -80,12 +80,13 @@ def collect(root, instance, scenario, timing, cfg, name, repetition=0, *, attack
             scenario = dict(scenario, classes=_assignments(scenario, zeros))
         env = SmartEnv(instance, scenario, timing, cfg, stage, variant)
         seed = scenario["seed"]
+        realization = derive_seed(seed, repetition, "realization")
         policy = Policy(
             name, env.valid_actions, derive_seed(seed, repetition, "policy")
         )
 
         def episode():
-            observation = env.reset(seed)
+            observation = env.reset(seed, realization)
             done = False
             while not done:
                 action = policy.choose(observation)

@@ -116,3 +116,19 @@ def windows(phases, seconds):
             length = min(remaining, seconds)
             yield name, length
             remaining -= length
+
+
+def jitter_phases(phases, seconds, rng):
+    """Varia o INÍCIO do ataque entre repetições, sem mudar a duração nem a potência.
+
+    Desloca uma folga δ entre 'antes' e 'depois' (mantém 'durante' e a soma totais
+    constantes), então o ataque começa um pouco antes/depois a cada repetição. δ fica
+    limitado a uma janela de captura e nunca deixa 'antes'/'depois' negativos. É
+    determinístico dado `rng` — a rede e a potência do ataque não mudam.
+    """
+    antes, durante, depois = phases
+    span = min(seconds, antes, depois)
+    if span <= 0:
+        return [antes, durante, depois]
+    delta = rng.uniform(-span, span)
+    return [antes + delta, durante, depois - delta]

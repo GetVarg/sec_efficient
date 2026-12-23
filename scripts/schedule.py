@@ -119,7 +119,8 @@ def run_queue(args, scenarios, total, budget):
     num = len(scenarios)
     print(f"RAM total={total}MB | orçamento p/ jobs={budget}MB | fila {args.queue} | máquina {name}")
     print("liberando reservas antigas desta máquina:", queue.call("release", "--worker", name))
-    cost = ["--base", args.ram_base, "--per-host", args.ram_per_host, "--safety", args.safety]
+    cost = ["--base", args.ram_base, "--per-host", args.ram_per_host, "--safety", args.safety,
+            "--prefer", getattr(args, "claim_order", "large")]
     free_ids = list(range(args.id_base, args.id_base + args.max_slots))
     running, committed, failures, errors, waits, exhausted = [], 0, 0, 0, 0, False
     while running or not exhausted:
@@ -187,12 +188,15 @@ def main():
     parser.add_argument("--timing", type=Path, default=ROOT / "configs/step_timing.yaml")
     parser.add_argument("--cfg", required=True, help="caminho do snort.lua")
     parser.add_argument("--output", type=Path, default=ROOT / "runs")
-    parser.add_argument("--repetitions", type=int, default=1)
+    parser.add_argument("--repetitions", type=int, default=3,
+                        help="repetições por cenário: produz 00×R, A0×R, AD×R (padrão 3 = 9 execuções)")
     parser.add_argument("--budget-frac", type=float, default=0.80, help="fração-alvo da RAM total")
     parser.add_argument("--os-reserve", type=int, default=900, help="MB reservados para o SO")
     parser.add_argument("--ram-base", type=int, default=250, help="MB fixos por instância")
     parser.add_argument("--ram-per-host", type=float, default=21.0, help="MB por host")
     parser.add_argument("--safety", type=int, default=200, help="MB de folga por job")
+    parser.add_argument("--claim-order", choices=("large", "small"), default="large",
+                        help="large: pega o maior job que cabe; small: o menor (use nas máquinas de pouca RAM, ex. a de 3.5GB)")
     parser.add_argument("--max-slots", type=int, default=16, help="teto de instâncias concorrentes")
     parser.add_argument("--id-base", type=int, default=0,
                         help="primeiro id de instância (w<id>_); use outra faixa se outra coleta roda na mesma máquina")

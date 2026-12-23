@@ -10,7 +10,7 @@ from coord_seg_sla.core.observation_base import observe
 from coord_seg_sla.core.reward import SmartReward
 from coord_seg_sla.core.action_taxonomy import classify
 from coord_seg_sla.detection.snort import run_snort_on_pcap, alerts_to_host_flags
-from coord_seg_sla.experiments.scenarios import windows
+from coord_seg_sla.experiments.scenarios import windows, jitter_phases
 from coord_seg_sla.experiments.policies import IDLE
 from .smart_network.capture import capture
 from .smart_network.kpis import read_kpis
@@ -43,7 +43,11 @@ class SmartEnv(EntityEnv):
             topology = ROOT / "configs/smart_topologies" / topology
         return Fabric(self.instance, topology, self.scenario["reserve"])
 
-    def reset(self, seed):
+    def reset(self, seed, realization=None):
+        # `seed` define a REDE/cenário (fixa entre repetições); `realization` varia a
+        # realização estocástica (início/timing do ataque, escolha de alvos) por repetição.
+        # Sem realization, cai no seed do cenário (comportamento antigo).
+        realization = seed if realization is None else realization
         self.close()
         self.seed, self.index = seed, 0
         self.reward = SmartReward()
@@ -54,9 +58,11 @@ class SmartEnv(EntityEnv):
         self.selector = None
         self.last_obs = None
         # ------------------------------------------------------
-        self.schedule = list(
-            windows(self.scenario["phases"], self.timing["capture_window_s"])
+        phases = jitter_phases(
+            self.scenario["phases"], self.timing["capture_window_s"],
+            Random(derive_seed(realization, "timing")),
         )
+        self.schedule = list(windows(phases, self.timing["capture_window_s"]))
         fabric = self.make_fabric()
         self.fabric = fabric.__enter__()
         try:
@@ -64,7 +70,7 @@ class SmartEnv(EntityEnv):
                 self.selector = TargetSelector(
                     attack["profile"],
                     list(fabric.groups),
-                    Random(derive_seed(seed, "attack")),
+                    Random(derive_seed(realization, "attack")),
                 )
             obs = self.measure(self.timing["capture_window_s"], "initial")[0]
             self.last_obs = obs

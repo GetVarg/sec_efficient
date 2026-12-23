@@ -153,7 +153,7 @@ def test_runner_publishes_and_resumes_triplets(tmp_path, monkeypatch):
             self.variant = variant
             self.spec = spec
 
-        def reset(self, seed):
+        def reset(self, seed, realization=None):
             size = len(groups)
             self.obs = Observation([[0.001] * 29 for _ in groups], [[0] * 4 for _ in groups],
                                    [0] * size, ["HOST_GROUP"] * size, [1] * size, [],
@@ -176,7 +176,8 @@ def test_runner_publishes_and_resumes_triplets(tmp_path, monkeypatch):
 
     monkeypatch.setitem(sys.modules, "coord_seg_sla.net.smart_env_base", SimpleNamespace(SmartEnv=ReplayEnv))
     monkeypatch.setattr(run_simulation, "bank", lambda path: [scenario])
-    monkeypatch.setattr(sys, "argv", ["runner", "--cfg", "teste", "--output", str(tmp_path)])
+    monkeypatch.setattr(sys, "argv",
+                        ["runner", "--cfg", "teste", "--output", str(tmp_path), "--repetitions", "1"])
     run_simulation.main()
     assert order == ["00", "A0", "AD"]
     manifests = [json.loads(p.read_text()) for p in tmp_path.glob("w*/*/pronto/manifest.json")]

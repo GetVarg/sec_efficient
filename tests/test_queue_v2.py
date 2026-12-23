@@ -139,3 +139,16 @@ def test_extend_acrescenta_sem_zerar(tmp_path, monkeypatch):
     jobs = __import__("json").loads((tmp_path / "queue_v2" / "queue.json").read_text())["jobs"]
     assert len(jobs) == 36 and sum(j["state"] == "claimed" for j in jobs.values()) == 1
     assert all(jobs[str(i)]["state"] == "pending" for i in range(24, 36))
+
+
+
+def test_claim_prefer_small_pega_o_menor_que_cabe():
+    # máquina de pouca RAM: pede os MENORES cenários primeiro (não disputa os grandes)
+    state = queue_v2.init_state(COSTS)
+    assert queue_v2.claim(state, "A", 10 ** 6, prefer="small", **PARAMS) == ("ok", 0)  # 10
+    assert queue_v2.claim(state, "A", 10 ** 6, prefer="small", **PARAMS) == ("ok", 3)  # 20
+    assert queue_v2.claim(state, "A", 10 ** 6, prefer="small", **PARAMS) == ("ok", 1)  # 40
+    assert queue_v2.claim(state, "A", 10 ** 6, prefer="small", **PARAMS) == ("ok", 2)  # 70 (empate: menor índice)
+    assert queue_v2.claim(state, "A", 10 ** 6, prefer="small", **PARAMS) == ("ok", 4)  # 70
+    state = queue_v2.init_state(COSTS)
+    assert queue_v2.claim(state, "B", 10 ** 6, **PARAMS) == ("ok", 2)                  # 'large' (padrão): maior, menor índice
