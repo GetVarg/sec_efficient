@@ -16,8 +16,8 @@ def main():
     p.add_argument("--instance", type=int, default=0)
     p.add_argument(
         "--policy",
-        choices=["nothing", "random", "rules_a", "rules_b"],
-        default="rules_a",
+        choices=["nothing", "mixture", "random", "rules", "rules_a", "rules_b"],
+        default="mixture",
     )
     p.add_argument("--scenarios", type=Path, default=ROOT / "configs/scenarios.yaml")
     p.add_argument("--timing", type=Path, default=ROOT / "configs/step_timing.yaml")

@@ -1,4 +1,3 @@
-from collections import Counter
 import json
 import sys
 from types import SimpleNamespace
@@ -7,7 +6,8 @@ import pytest
 
 from coord_seg_sla.experiments.collector import calibrate_clean
 from coord_seg_sla.experiments.scenarios import bank
-from scripts.run_simulation import MIX, pick_policy
+from coord_seg_sla.experiments.policies import IDLE, MIX, Policy
+from coord_seg_sla.core.types import Action
 
 def test_bank_phase_variability():
     scenarios = list(bank())
@@ -107,12 +107,32 @@ def test_clean_medians_by_group_and_shared_margins():
     assert records[0].observation.sla[2:] == [[1, 0, 0, 0], [1, 0, 0, 0]]
 
 
-def test_determinismo():
-    assert pick_policy(123) == pick_policy(123)
+def test_mixture_changes_actions_within_episode():
+    options = [IDLE, Action(0, "port_hopping"), Action(0, "replica_increase")]
+    obs = SimpleNamespace(sla=[[0, 1, 1, 1]], entity_type=["HOST_GROUP"],
+                          attack_detected=[1], mask=[1])
+    def trajectory():
+        policy = Policy("mixture", lambda: options, 123)
+        return [policy.choose(obs) for _ in range(40)]
+    actions = trajectory()
+    assert actions == trajectory()
+    assert set(actions) == set(options)
 
 
-def test_politicas_validas():
-    assert {pick_policy(s) for s in range(200)} <= set(MIX)
+def test_rollback_after_intervention(monkeypatch):
+    rollback = Action(None, "rollback")
+    redirect = Action(0, "redirect:2")
+    policy = Policy("mixture", lambda: [IDLE, redirect, rollback], 1)
+    modes = iter(["rollback_aware", "capacity", "rollback_aware", "rollback_aware"])
+    monkeypatch.setattr(policy.rng, "choices", lambda *a, **k: [next(modes)])
+    obs = SimpleNamespace(sla=[[0, 1, 2, 3]], entity_type=["HOST_GROUP"],
+                          attack_detected=[1], mask=[1])
+    assert policy.choose(obs) == IDLE
+    assert policy.choose(obs) == redirect
+    obs.sla[0][2] -= 1
+    assert policy.choose(obs) == rollback
+    obs.sla[0][2] -= 1
+    assert policy.choose(obs) == IDLE
 
 
 def test_runner_publishes_and_resumes_triplets(tmp_path, monkeypatch):
@@ -176,8 +196,5 @@ def test_runner_publishes_and_resumes_triplets(tmp_path, monkeypatch):
     assert order == ["00", "A0", "AD"]
 
 
-def test_distribuicao_cobre_o_mix():
-    contagem = Counter(pick_policy(s) for s in range(600))
-    # todas as políticas do mix aparecem e a aleatória é a mais frequente
-    assert set(contagem) == set(MIX)
-    assert contagem["random"] == max(contagem.values())
+def test_mixture_weights():
+    assert MIX == {"random": .30, "rules": .25, "capacity": .25, "rollback_aware": .20}
