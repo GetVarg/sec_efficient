@@ -171,10 +171,11 @@ def test_constroi_roteia_e_ataca(fabric_module, index):
             assert set(fabric.path_links(group)) <= set(fabric.link_names)
     # ataque e captura
     victims = set(list(fabric.groups)[:2])
+    n_atk = len(net["attacker"]["nodes"])          # 1..5 atacantes
     for kind in ("ICMP", "SYN", "TCP", "UDP", "HTTP", "POST", "STRESS"):
         fabric.stop_attack()
         fabric.attack(victims, kind)
-        assert set(fabric._floods) == victims
+        assert set(fabric._floods) == {(g, a) for g in victims for a in range(n_atk)}
     fabric.stop_attack()
     edge_ports, client_ports = fabric.capture_ports()
     assert edge_ports and len(client_ports) == len(scenario["topology"])

@@ -41,7 +41,7 @@ class FabricV2(Fabric):
         self.paths = {g: 0 for g in self.groups}
         self.link_util = {name: 0.0 for name in self.link_names}
         self.transit = {}
-        self.atk = None
+        self.atk_hosts = []
 
     # -- construção ---------------------------------------------------------
     def build(self):
@@ -73,17 +73,21 @@ class FabricV2(Fabric):
                 )
                 self.join(host, access)
                 self.clients[name] = host
-        entry = self.sw[spec["attacker"]["entry"]]
-        self.atk = self.net.addHost(
-            self.instance.name(ATTACKER_NAME), ip=ATTACKER_IP + "/8", mac=ATTACKER_MAC
-        )
-        self.join(self.atk, entry)
+        self.atk_hosts = []
+        for a, node in enumerate(spec["attacker"]["nodes"]):
+            host = self.net.addHost(
+                self.instance.name(f"k{a}"), ip=node["ip"] + "/8", mac=node["mac"]
+            )
+            self.join(host, self.sw[node["entry"]])
+            self.atk_hosts.append(host)
+        self.atk_by_name = {f"k{a}": h for a, h in enumerate(self.atk_hosts)}
         self.net.build()
         self.net.start()
         for name in self.link_names:
             self.shape(name, self.bandwidth[name], verify_first=True)
-        self.attackers = {g: self.atk for g in self.groups}
-        self.attacker_ips = {g: ATTACKER_IP for g in self.groups}
+        self.attackers = {g: self.atk_hosts[0] for g in self.groups}       # representante p/ o step()
+        self.attacker_ips = {g: self.atk_hosts[0].IP() for g in self.groups}
+        self.all_attacker_ips = [h.IP() for h in self.atk_hosts]           # todos, p/ a contagem de pacotes
         for group, hosts in self.groups.items():
             svc, edge = self.services[group], self.services[group].edge
             for name in hosts:
@@ -101,13 +105,15 @@ class FabricV2(Fabric):
             self.route(group, 0)
         # atacante: rota fixa (árvore de caminhos mínimos a partir da entrada), fora da observação
         flows = []
-        for group, path in spec["attacker"]["paths"].items():
-            svc = self.services[group]
-            self.atk.setARP(svc.vip, svc.mac)
-            for backend in svc.pool:
-                backend.setARP(ATTACKER_IP, ATTACKER_MAC)
-            flows += forward_flows(path, ATTACKER_IP, svc.vip)
-            flows += reverse_flows(path, ATTACKER_IP, ATTACKER_NAME)
+        for a, node in enumerate(spec["attacker"]["nodes"]):
+            host = self.atk_hosts[a]
+            for group, path in node["paths"].items():
+                svc = self.services[group]
+                host.setARP(svc.vip, svc.mac)
+                for backend in svc.pool:
+                    backend.setARP(node["ip"], node["mac"])
+                flows += forward_flows(path, node["ip"], svc.vip)
+                flows += reverse_flows(path, node["ip"], f"k{a}")
         self.install(flows)
 
     def _tc(self, name, mbps):
@@ -118,7 +124,7 @@ class FabricV2(Fabric):
         node = self.sw[switch]
         if out.startswith("host:"):
             host = out[5:]
-            target = self.atk if host == ATTACKER_NAME else self.clients[host]
+            target = self.atk_by_name[host] if host in self.atk_by_name else self.clients[host]
         else:
             target = self.sw[out]
         return self.port(node, target)
@@ -206,8 +212,9 @@ class FabricV2(Fabric):
                 if edge in (link["a"], link["b"]):
                     other = link["b"] if link["a"] == edge else link["a"]
                     edge_ports.append(self.links[self.sw[edge], self.sw[other]].name)
-            if spec["attacker"]["entry"] == edge:
-                edge_ports.append(self.links[self.sw[edge], self.atk].name)
+            for a, node in enumerate(spec["attacker"]["nodes"]):
+                if node["entry"] == edge:
+                    edge_ports.append(self.links[self.sw[edge], self.atk_hosts[a]].name)
         client_ports = [
             self.links[self.access[g], self.clients[h]].name
             for g, hosts in self.groups.items()
@@ -228,14 +235,30 @@ class FabricV2(Fabric):
             body.write_text("x=" + "A" * 512)
         attacker = self.spec["attacker"]
         for group in sorted(victims):
-            proc = self._floods.get(group)
-            if proc is not None and proc.poll() is None:
-                continue
-            self._floods.pop(group, None)
-            cmd = attack_command(
-                kind, self.services[group].vip, attacker["intensity"],
-                attacker["capacity_mbps"][group], len(victims), tools, body,
-            )
-            self._floods[group] = self.atk.popen(
-                cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
-            )
+            vip = self.services[group].vip
+            for a, node in enumerate(attacker["nodes"]):   # cada atacante floda cada vítima
+                key = (group, a)
+                proc = self._floods.get(key)
+                if proc is not None and proc.poll() is None:
+                    continue
+                self._floods.pop(key, None)
+                cmd = attack_command(
+                    kind, vip, attacker["intensity"],
+                    node["capacity_mbps"][group], len(victims), tools, body,
+                )
+                self._floods[key] = self.atk_hosts[a].popen(
+                    cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+                )
+
+    def stop_attack(self, victims=None):
+        """Para a inundação; `_floods` é chaveado por (grupo, atacante)."""
+        if victims is None:
+            keys = list(self._floods)
+        else:
+            alvos = set(victims)
+            keys = [k for k in list(self._floods) if k[0] in alvos]
+        for key in keys:
+            proc = self._floods.pop(key, None)
+            if proc and proc.poll() is None:
+                proc.kill()
+                proc.wait()

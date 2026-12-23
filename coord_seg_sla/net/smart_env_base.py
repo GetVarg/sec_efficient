@@ -109,7 +109,7 @@ class SmartEnv(EntityEnv):
             for g in net.groups
         }
         obs = self.build_observation(net, samples, flags, capacity)
-        self.delivered = count_from(cap, list(net.attacker_ips.values()))
+        self.delivered = count_from(cap, getattr(net, "all_attacker_ips", list(net.attacker_ips.values())))
         if not self.timing["save_step_pcap"]:
             cap.unlink()
             client_cap.unlink()

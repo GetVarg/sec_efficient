@@ -228,10 +228,21 @@ def build_network(family, group_names, hosts_per_group, rho, entry_kind, capacit
             continue
         default = {g: candidates[g][0] for g in group_names}
         pps, predicted = legit_load(group_names, hosts_per_group, default, bandwidth, rho, rng)
-        entry, actual = sample_entry(entry_kind, access, core, edges, adj, rng)
-        tree = shortest_tree(adj, latency, roles, entry)
-        attacker_paths = {g: tree[service_edge[g]] for g in group_names if service_edge[g] in tree}
-        if len(attacker_paths) != count:
+        n_attackers = rng.randint(1, 5)
+        nodes = []
+        for a in range(n_attackers):
+            a_entry, a_kind = sample_entry(entry_kind, access, core, edges, adj, rng)
+            a_tree = shortest_tree(adj, latency, roles, a_entry)
+            a_paths = {g: a_tree[service_edge[g]] for g in group_names if service_edge[g] in a_tree}
+            if len(a_paths) != count:
+                break
+            nodes.append(dict(
+                entry=a_entry, entry_kind=a_kind,
+                ip=f"10.253.0.{a + 1}", mac=f"02:ac:00:00:00:{a + 1:02x}",
+                paths=a_paths,
+                capacity_mbps={g: bottleneck(p, bandwidth) for g, p in a_paths.items()},
+            ))
+        if len(nodes) != n_attackers:
             continue
         return dict(
             family=family,
@@ -245,9 +256,12 @@ def build_network(family, group_names, hosts_per_group, rho, entry_kind, capacit
             },
             load=dict(rho_target=rho, predicted_util=predicted),
             attacker=dict(
-                entry=entry, entry_kind=actual, requested_kind=entry_kind,
-                paths=attacker_paths,
-                capacity_mbps={g: bottleneck(p, bandwidth) for g, p in attacker_paths.items()},
+                # campos no topo = atacante 0 (representante), para os consumidores antigos;
+                # `count`/`nodes` trazem os N atacantes (1..5) do modelo de ameaça multi-ingresso.
+                entry=nodes[0]["entry"], entry_kind=nodes[0]["entry_kind"],
+                requested_kind=entry_kind, paths=nodes[0]["paths"],
+                capacity_mbps=nodes[0]["capacity_mbps"],
+                count=n_attackers, nodes=nodes,
             ),
         )
     raise RuntimeError(f"Não foi possível montar a família {family}")
