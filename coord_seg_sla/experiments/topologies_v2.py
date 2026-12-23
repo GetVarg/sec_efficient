@@ -228,7 +228,7 @@ def build_network(family, group_names, hosts_per_group, rho, entry_kind, capacit
             continue
         default = {g: candidates[g][0] for g in group_names}
         pps, predicted = legit_load(group_names, hosts_per_group, default, bandwidth, rho, rng)
-        n_attackers = rng.randint(1, 5)
+        n_attackers = rng.randint(1, 3)
         nodes = []
         for a in range(n_attackers):
             a_entry, a_kind = sample_entry(entry_kind, access, core, edges, adj, rng)

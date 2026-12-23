@@ -125,15 +125,22 @@ def main(argv=None):
     parser.add_argument("--safety", type=int, default=200)
     parser.add_argument("--prefer", choices=("large", "small"), default="large",
                         help="large: maior job que cabe; small: menor que cabe (máquinas de pouca RAM)")
+    parser.add_argument("--simplest", action="store_true",
+                        help="com --first N, pega os N cenários de MENOR topologia (metade mais simples)")
     args = parser.parse_args(argv)
     path = args.dir / "queue.json"
     with locked(path) as state:
         if args.command == "init":
             from coord_seg_sla.experiments.scenarios import bank
-            scenarios = list(bank(args.scenarios))[: args.first]
+            todos = list(bank(args.scenarios))
+            custo = lambda s: s.get("ram_hosts", len(s["topology"]))
+            if args.simplest:   # os N de MENOR topologia, preservando o índice original (sharding)
+                indices = sorted(range(len(todos)), key=lambda i: custo(todos[i]))[: args.first]
+            else:
+                indices = list(range(len(todos)))[: args.first]
             ready = completed_ids(args.roots)
-            costs = {i: s.get("ram_hosts", len(s["topology"])) for i, s in enumerate(scenarios)}
-            done = {i for i, s in enumerate(scenarios) if s["id"] in ready}
+            costs = {i: custo(todos[i]) for i in sorted(indices)}
+            done = {i for i in costs if todos[i]["id"] in ready}
             state.clear()
             state.update(init_state(costs, done))
             print(f"fila criada: {len(costs)} cenários, {len(done)} já concluídos")
