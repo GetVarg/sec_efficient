@@ -61,10 +61,10 @@ def clean_reference(root, instance, scenario, timing, cfg, repetition):
 
 
 def collect(root, instance, scenario, timing, cfg, name, repetition=0, *, attack=False):
-    from coord_seg_sla.net.smart_env import SmartEnv
+    from coord_seg_sla.net.smart_env_base import SmartEnv
 
     if scenario.get("schema", 1) == 2:   # dataset v2: ambiente próprio (o v1 segue intocado)
-        from coord_seg_sla.net.smart_env_v2 import SmartEnvV2 as SmartEnv
+        from coord_seg_sla.net.smart_env_graph import SmartEnvV2 as SmartEnv
 
     idle = name == "nothing"
     variant = ("A" if attack else "0") + ("0" if idle else "D")

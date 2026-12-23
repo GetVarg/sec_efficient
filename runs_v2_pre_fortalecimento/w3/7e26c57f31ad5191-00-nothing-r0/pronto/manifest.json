@@ -1,0 +1,233 @@
+{
+  "run": "7e26c57f31ad5191-00-nothing-r0",
+  "scenario": {
+    "schema": 2,
+    "seed": 900,
+    "topology": {
+      "h1": {
+        "ip": "10.0.1.1",
+        "router_switch": "s1",
+        "mac": "00:00:00:00:00:01",
+        "default_path_switch": "s101"
+      },
+      "h2": {
+        "ip": "10.0.1.2",
+        "router_switch": "s2",
+        "mac": "00:00:00:00:00:02",
+        "default_path_switch": "s102"
+      }
+    },
+    "network": {
+      "family": "star",
+      "switches": {
+        "a0": "access",
+        "a1": "access",
+        "c0": "core",
+        "c1": "core",
+        "e0": "edge"
+      },
+      "links": [
+        {
+          "a": "a0",
+          "b": "c0",
+          "name": "a0-c0",
+          "bw": 5.0,
+          "delay_ms": 5
+        },
+        {
+          "a": "a0",
+          "b": "c1",
+          "name": "a0-c1",
+          "bw": 10.0,
+          "delay_ms": 5
+        },
+        {
+          "a": "a1",
+          "b": "c0",
+          "name": "a1-c0",
+          "bw": 20.0,
+          "delay_ms": 10
+        },
+        {
+          "a": "a1",
+          "b": "c1",
+          "name": "a1-c1",
+          "bw": 20.0,
+          "delay_ms": 5
+        },
+        {
+          "a": "c0",
+          "b": "e0",
+          "name": "c0-e0",
+          "bw": 5.0,
+          "delay_ms": 5
+        },
+        {
+          "a": "c1",
+          "b": "e0",
+          "name": "c1-e0",
+          "bw": 10.0,
+          "delay_ms": 5
+        }
+      ],
+      "groups": {
+        "s101": {
+          "access": "a0",
+          "edge": "e0",
+          "paths": [
+            [
+              "a0",
+              "c0",
+              "e0"
+            ],
+            [
+              "a0",
+              "c1",
+              "e0"
+            ]
+          ],
+          "load_pps": 1070,
+          "load_size": 512
+        },
+        "s102": {
+          "access": "a1",
+          "edge": "e0",
+          "paths": [
+            [
+              "a1",
+              "c1",
+              "e0"
+            ],
+            [
+              "a1",
+              "c0",
+              "e0"
+            ]
+          ],
+          "load_pps": 572,
+          "load_size": 512
+        }
+      },
+      "load": {
+        "rho_target": 0.9483033887780943,
+        "predicted_util": {
+          "a0-c0": 0.9484,
+          "a1-c1": 0.1268,
+          "c0-e0": 0.9484,
+          "c1-e0": 0.2535
+        }
+      },
+      "attacker": {
+        "entry": "a1",
+        "entry_kind": "access",
+        "requested_kind": "access",
+        "paths": {
+          "s101": [
+            "a1",
+            "c1",
+            "e0"
+          ],
+          "s102": [
+            "a1",
+            "c1",
+            "e0"
+          ]
+        },
+        "capacity_mbps": {
+          "s101": 10.0,
+          "s102": 10.0
+        },
+        "intensity": 2.0
+      }
+    },
+    "phases": [
+      5.0,
+      5.0,
+      5.0
+    ],
+    "reserve": 2,
+    "attack": {
+      "type": "ICMP",
+      "profile": "SC"
+    },
+    "class_names": {
+      "s101": "melhor_esforco",
+      "s102": "critico"
+    },
+    "factor_ranges": {
+      "critico": {
+        "factor_min": 1.1,
+        "factor_max": 1.6,
+        "tolerable_loss": 0.005
+      },
+      "padrao": {
+        "factor_min": 1.4,
+        "factor_max": 2.5,
+        "tolerable_loss": 0.02
+      },
+      "melhor_esforco": {
+        "factor_min": 2.0,
+        "factor_max": 4.0,
+        "tolerable_loss": 0.05
+      }
+    },
+    "strata": {
+      "family": "star",
+      "n_switches": 5,
+      "n_edges": 1,
+      "n_core": 2,
+      "n_links": 6,
+      "min_paths": 2,
+      "entry_kind": "access",
+      "band": "high",
+      "rho": 0.948,
+      "iota": 2.0,
+      "attack_type": "ICMP",
+      "profile": "SC",
+      "n_groups": 2,
+      "n_hosts": 2,
+      "size": "small"
+    },
+    "ram_hosts": 2,
+    "id": "7e26c57f31ad5191",
+    "classes": {
+      "s101": {
+        "sla_class": "melhor_esforco",
+        "tolerable_latency_s": 0.1823876,
+        "tolerable_jitter_s": 0.02067715,
+        "tolerable_loss": 0.05
+      },
+      "s102": {
+        "sla_class": "critico",
+        "tolerable_latency_s": 0.05513919,
+        "tolerable_jitter_s": 0.00587339,
+        "tolerable_loss": 0.005
+      }
+    },
+    "baselines": {
+      "s101": {
+        "latency_s": 0.04996794101316482,
+        "jitter_s": 0.005664829979650676,
+        "loss": 0.0
+      },
+      "s102": {
+        "latency_s": 0.048630980018060654,
+        "jitter_s": 0.005180141481105238,
+        "loss": 0.0
+      }
+    },
+    "sla_percentile": 95
+  },
+  "policy": "nothing",
+  "variant": "00",
+  "machine": "BOOK-H6JGR19NR1",
+  "worker": 3,
+  "repetition": 0,
+  "timing": {
+    "capture_window_s": 2.5,
+    "processing_budget_s": 5,
+    "save_step_pcap": false
+  },
+  "commit": "95e515fd98180fa91d5c12bc5f3e4349e0799bed",
+  "sha256": "dc6fa4c194dd0b9f998c8e87a7171964f332dc0c34164ba43e45f95216de971a"
+}

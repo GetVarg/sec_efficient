@@ -6,7 +6,7 @@ import pytest
 from coord_seg_sla.core.types import Action
 from coord_seg_sla.experiments.policies import IDLE
 from coord_seg_sla.net.defenses_remtd import Service
-from coord_seg_sla.net.smart_env import SmartEnv
+from coord_seg_sla.net.smart_env_base import SmartEnv
 
 
 def test_progressive_rollback(tmp_path, monkeypatch):

@@ -116,7 +116,7 @@ def fabric_module(monkeypatch, tmp_path):
         "mininet.node": {"OVSSwitch": object}, "mininet.link": {"TCLink": object},
     }.items():
         monkeypatch.setitem(sys.modules, name, types.SimpleNamespace(**attrs))
-    for mod in ("coord_seg_sla.net.smart_network.fabric", "coord_seg_sla.net.smart_network.fabric_v2"):
+    for mod in ("coord_seg_sla.net.smart_network.fabric_base", "coord_seg_sla.net.smart_network.fabric_graph"):
         sys.modules.pop(mod, None)
     real = subprocess.run
 
@@ -134,8 +134,8 @@ def fabric_module(monkeypatch, tmp_path):
     monkeypatch.setattr("coord_seg_sla.net.instance.ROOT", tmp_path)   # tmp/ do repo pode ser do root
     CALLS.clear()
     RATES.clear()
-    from coord_seg_sla.net.smart_network import fabric_v2
-    return fabric_v2
+    from coord_seg_sla.net.smart_network import fabric_graph
+    return fabric_graph
 
 
 def calibrated(index):
@@ -182,7 +182,7 @@ def test_constroi_roteia_e_ataca(fabric_module, index):
 
 
 def test_acoes_do_ambiente_v2(fabric_module, monkeypatch):
-    from coord_seg_sla.net.smart_env_v2 import SmartEnvV2
+    from coord_seg_sla.net.smart_env_graph import SmartEnvV2
     scenario = calibrated(1)
     fabric = fabric_module.FabricV2(Instance(51), scenario)
     fabric.build()

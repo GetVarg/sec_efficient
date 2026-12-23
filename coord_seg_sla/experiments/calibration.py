@@ -16,7 +16,7 @@ from coord_seg_sla.detection.snort import run_snort_on_pcap
 
 
 def measure(cfg, examples, worker, count=3):
-    from coord_seg_sla.net.smart_env import SmartEnv
+    from coord_seg_sla.net.smart_env_base import SmartEnv
 
     classes = load_classes()
     scenario = next(iter(bank())).copy()

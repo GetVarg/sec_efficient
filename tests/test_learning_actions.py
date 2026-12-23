@@ -32,7 +32,7 @@ def test_feasible_limits_and_history(resources):
 @pytest.mark.vm
 @pytest.mark.parametrize("depth", [0, 1])
 def test_catalog_matches_environment(resources, depth):
-    from coord_seg_sla.net.smart_env import SmartEnv
+    from coord_seg_sla.net.smart_env_base import SmartEnv
 
     names = ["a", "b"]
     services = {g: SimpleNamespace(active=resources["replicas"][g], pool=range(3)) for g in names}

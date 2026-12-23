@@ -4,7 +4,7 @@ import json
 import time
 from coord_seg_sla.core.action_taxonomy import classify
 from coord_seg_sla.core.logging import atomic_folder, digest, write_steps
-from coord_seg_sla.core.observation import observe
+from coord_seg_sla.core.observation_base import observe
 from coord_seg_sla.core.reward import SmartReward
 from coord_seg_sla.core.types import Action, StepRecord
 from coord_seg_sla.detection.snort import run_snort_on_pcap, alerts_to_host_flags

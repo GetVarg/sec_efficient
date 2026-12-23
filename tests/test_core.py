@@ -2,7 +2,7 @@ from dataclasses import asdict
 from types import SimpleNamespace
 import pytest
 from coord_seg_sla.core.sla import load_classes, excess
-from coord_seg_sla.core.observation import observe
+from coord_seg_sla.core.observation_base import observe
 from coord_seg_sla.core.logging import atomic_folder
 from coord_seg_sla.core.seeding import derive_seed
 from coord_seg_sla.detection.snort import Alert, alerts_to_host_flags

@@ -44,7 +44,7 @@ def _excesso_maximo(obs, classes_por_grupo, grupos_ordenados, classes):
 
 
 def _rodar(tipo, cfg, pasta):
-    from coord_seg_sla.net.smart_env import SmartEnv
+    from coord_seg_sla.net.smart_env_base import SmartEnv
 
     topo = "hosts-toplogy-6hosts.json"
     spec = json.loads((ROOT / "configs/smart_topologies" / topo).read_text())

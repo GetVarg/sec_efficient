@@ -1,0 +1,265 @@
+import socket
+import time
+from functools import partial
+from pathlib import Path
+from coord_seg_sla import ROOT
+from coord_seg_sla.core.types import Action, StepRecord
+from coord_seg_sla.core.interface import EntityEnv
+from coord_seg_sla.core.sla import load_classes
+from coord_seg_sla.core.observation_base import observe
+from coord_seg_sla.core.reward import SmartReward
+from coord_seg_sla.core.action_taxonomy import classify
+from coord_seg_sla.detection.snort import run_snort_on_pcap, alerts_to_host_flags
+from coord_seg_sla.experiments.scenarios import windows
+from coord_seg_sla.experiments.policies import IDLE
+from .smart_network.capture import capture
+from .smart_network.kpis import read_kpis
+from .smart_network.kpis import read_kpis, count_from
+from .attackers_remtd import TargetSelector
+from random import Random
+from coord_seg_sla.core.seeding import derive_seed
+
+
+class SmartEnv(EntityEnv):
+    def __init__(self, instance, scenario, timing, cfg, folder, variant):
+        self.instance, self.scenario, self.timing = instance, scenario, timing
+        self.cfg, self.folder, self.variant = cfg, Path(folder), variant
+        self.classes = load_classes()
+        self.fabric = None
+        self.victims = set()
+        self.undo_history = []
+
+    def close(self):
+        self.undo_history.clear()
+        if self.fabric:
+            self.fabric.__exit__(None, None, None)
+            self.fabric = None
+
+    def make_fabric(self):
+        from .smart_network.fabric_base import Fabric
+
+        topology = self.scenario["topology"]
+        if isinstance(topology, str):
+            topology = ROOT / "configs/smart_topologies" / topology
+        return Fabric(self.instance, topology, self.scenario["reserve"])
+
+    def reset(self, seed):
+        self.close()
+        self.seed, self.index = seed, 0
+        self.reward = SmartReward()
+        # --- preparação do ataque (antes de a rede existir) ---
+        attack = self.scenario.get("attack")
+        self.attack_on = self.variant in ("AD", "A0") and attack is not None
+        self.attack_type = attack["type"] if attack else None
+        self.selector = None
+        self.last_obs = None
+        # ------------------------------------------------------
+        self.schedule = list(
+            windows(self.scenario["phases"], self.timing["capture_window_s"])
+        )
+        fabric = self.make_fabric()
+        self.fabric = fabric.__enter__()
+        try:
+            if self.attack_on:
+                self.selector = TargetSelector(
+                    attack["profile"],
+                    list(fabric.groups),
+                    Random(derive_seed(seed, "attack")),
+                )
+            obs = self.measure(self.timing["capture_window_s"], "initial")[0]
+            self.last_obs = obs
+            return obs
+        except BaseException:
+            self.close()
+            raise
+        
+
+    def measure(self, duration, label):
+        net = self.fabric
+        cap = self.folder / f"{label}.pcapng"
+        client_cap = self.folder / f"{label}.clients.pcapng"
+        edge_ports, client_ports = self.capture_ports(net)
+        with capture(cap, edge_ports), capture(client_cap, client_ports):
+            probes = net.sample(duration)
+        start = time.monotonic()
+        samples = read_kpis(cap, client_cap, net.endpoints(), duration)
+        for name, metrics in samples.items():
+            probe = probes[name]
+            # guarda o cálculo do pcap (SMART) só para análise
+            metrics["pcap"] = {
+                k: metrics[k] for k in ("latency_s", "jitter_s", "throughput_bps")
+            }
+            metrics["probe"] = probe
+            # latência e jitter do SLA vêm da sonda (ida-e-volta HTTP, sem casar seq/ack)
+            metrics["latency_s"] = probe["latency_s"]
+            metrics["jitter_s"] = probe["jitter_s"]
+            metrics["loss"] = probe["loss"]
+            # throughput continua do pcap: é o fluxo D-ITG real, usado na utilização
+        alerts = run_snort_on_pcap(cap, self.cfg, self.folder / f"{label}.alerts.jsonl")
+        flags = self.host_flags(net, alerts)
+        capacity = {
+            g: (len(net.services[g].pool) - net.services[g].active)
+            / len(net.services[g].pool)
+            for g in net.groups
+        }
+        obs = self.build_observation(net, samples, flags, capacity)
+        self.delivered = count_from(cap, list(net.attacker_ips.values()))
+        if not self.timing["save_step_pcap"]:
+            cap.unlink()
+            client_cap.unlink()
+        return obs, samples, time.monotonic() - start
+
+    # --- pontos de extensão (o SmartEnvV2 sobrescreve estes três) ---
+    def capture_ports(self, net):
+        edge_ports = [net.links[net.edge, path].name for path in net.transit.values()]
+        client_ports = [
+            net.links[net.access[g], net.clients[h]].name
+            for g, hosts in net.groups.items()
+            for h in hosts
+        ]
+        return edge_ports, client_ports
+
+    def host_flags(self, net, alerts):
+        ip_to_host = {h.IP(): name for name, h in net.clients.items()}
+        for group, ip in net.attacker_ips.items():
+            ip_to_host[ip] = net.groups[group][0]   # alerta do atacante marca o grupo
+        return alerts_to_host_flags(alerts, ip_to_host)
+
+    def build_observation(self, net, samples, flags, capacity):
+        return observe(
+            net.groups,
+            samples,
+            flags,
+            self.scenario["classes"],   # limiares já calibrados por grupo
+            net.bandwidth,
+            net.paths,
+            capacity,
+        )
+
+    def valid_actions(self):
+        net = self.fabric
+        names = list(net.groups)
+        actions = [IDLE]
+        if self.undo_history:
+            actions.append(Action(None, "rollback"))
+        for i, name in enumerate(names):
+            svc = net.services[name]
+            kinds = ["port_hopping"]
+            if svc.active < len(svc.pool):
+                kinds += ["replica_increase", "replica_expand"]
+            if svc.active > 1:
+                kinds += ["replica_decrease", "replica_shrink"]
+            kinds += ["redirect:" + g for g in names if net.paths[name] != g]
+            actions.extend(Action(i, k) for k in kinds)
+            for kind, allowed in [
+                ("bw_increase", net.bandwidth[name] < 10),
+                ("bw_decrease", net.bandwidth[name] > 1),
+            ]:
+                if allowed:
+                    actions.append(Action(i + len(names), kind))
+        return actions
+
+    def apply(self, action):
+        if action not in self.valid_actions():
+            raise ValueError("Ação inválida")
+        net = self.fabric
+        names = list(net.groups)
+        kind = action.action_type
+        if action == IDLE:
+            return 0.0
+        if kind == "rollback":
+            restore, bandwidth_cost = self.undo_history[-1]
+            restore()
+            self.undo_history.pop()
+            return bandwidth_cost
+
+        name = names[action.entity_index % len(names)]
+        service = net.services[name]
+        delta = 0.0
+        if kind.startswith("bw_"):
+            old = net.bandwidth[name]
+            new = max(1.0, min(10.0, round(old + (0.3 if kind == "bw_increase" else -0.3), 1)))
+            net.shape(name, new)
+            restore = partial(net.shape, name, old)
+            delta = new - old
+        elif kind.startswith("redirect:"):
+            restore = partial(net.route, name, net.paths[name])
+            net.route(name, kind.split(":")[1])
+        elif kind == "port_hopping":
+            restore = partial(service.set_port, service.port)
+            service.apply(kind)
+        else:
+            restore = partial(service.set_replicas, service.active)
+            service.apply(kind)
+        self.undo_history.append((restore, max(0.0, -delta)))
+        return max(0.0, delta)
+
+    def step(self, action):
+        if self.index >= len(self.schedule):
+            raise ValueError("Episódio encerrado")
+        net = self.fabric
+        phase, duration = self.schedule[self.index]
+        victims = set()
+        if self.attack_on and phase == "durante":
+            util = {
+                g: self.last_obs.kpi[i][12]
+                for i, g in enumerate(sorted(net.groups))
+            }
+            victims = self.selector.choose(util)
+            net.stop_attack(set(net.groups) - victims)
+            net.attack(victims, self.attack_type)
+        else:
+            net.stop_attack()
+        self.victims = victims
+        added = self.apply(action)
+        phase, duration = self.schedule[self.index]
+        observation, samples, elapsed = self.measure(duration, str(self.index))
+        score = self.reward.evaluate(
+            list(samples.values()), action == IDLE, True, added
+        )
+        attacker_ips = {net.attacker_ips[g] for g in victims}
+        truth = dict(
+            attackers=sorted(attacker_ips),
+            attack_type=self.attack_type if victims else None,
+            victim=sorted(victims),
+            source_groups=sorted(victims),
+            legitimate=samples,
+            attacker_metrics={
+                net.attackers[g].name: {
+                    "delivered_packets": self.delivered.get(net.attacker_ips[g], 0)
+                }
+                for g in victims
+            },
+            delivered_packets={
+                net.attackers[g].name: self.delivered.get(net.attacker_ips[g], 0)
+                for g in victims
+            },
+        )
+        resources = dict(
+            phase=phase,
+            bandwidth_mbps=dict(net.bandwidth),
+            paths=dict(net.paths),
+            replicas={g: s.active for g, s in net.services.items()},
+            ports={g: s.port for g, s in net.services.items()},
+            effective=action != IDLE,
+            processing_over_budget=elapsed > self.timing["processing_budget_s"],
+        )
+        record = StepRecord(
+            self.scenario["id"],
+            self.index,
+            self.seed,
+            self.variant,
+            observation,
+            action,
+            classify(action),
+            score,
+            truth,
+            duration,
+            socket.gethostname(),
+            self.instance.worker_id,
+            elapsed,
+            resources,
+        )
+        self.index += 1
+        return observation, score, self.index == len(self.schedule), record
+

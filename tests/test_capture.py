@@ -13,7 +13,7 @@ def test_capture_kpis(tmp_path):
 
     if not shutil.which("dumpcap") or os.geteuid():
         pytest.skip("dumpcap e privilégios necessários")
-    from coord_seg_sla.net.smart_network.fabric import Fabric
+    from coord_seg_sla.net.smart_network.fabric_base import Fabric
     from coord_seg_sla.net.smart_network.capture import capture
     from coord_seg_sla.net.smart_network.kpis import read_kpis
 

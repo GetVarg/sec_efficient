@@ -29,7 +29,7 @@ def test_ataque_ao_vivo(tmp_path):
     if not cfg.is_file() or not shutil.which("snort") or not shutil.which("dumpcap"):
         pytest.skip("Requer Snort 3, dumpcap e Mininet")
     pytest.importorskip("mininet")
-    from coord_seg_sla.net.smart_env import SmartEnv
+    from coord_seg_sla.net.smart_env_base import SmartEnv
 
     topology = "hosts-toplogy-6hosts.json"
     spec = json.loads((ROOT / "configs/smart_topologies" / topology).read_text())

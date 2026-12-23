@@ -154,7 +154,7 @@ def test_runner_publishes_and_resumes_triplets(tmp_path, monkeypatch):
         def close(self):
             pass
 
-    monkeypatch.setitem(sys.modules, "coord_seg_sla.net.smart_env", SimpleNamespace(SmartEnv=ReplayEnv))
+    monkeypatch.setitem(sys.modules, "coord_seg_sla.net.smart_env_base", SimpleNamespace(SmartEnv=ReplayEnv))
     monkeypatch.setattr(run_simulation, "bank", lambda path: [scenario])
     monkeypatch.setattr(sys, "argv", ["runner", "--cfg", "teste", "--output", str(tmp_path)])
     run_simulation.main()

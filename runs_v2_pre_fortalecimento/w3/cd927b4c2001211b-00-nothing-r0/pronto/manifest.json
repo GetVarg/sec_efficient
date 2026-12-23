@@ -1,0 +1,368 @@
+{
+  "run": "cd927b4c2001211b-00-nothing-r0",
+  "scenario": {
+    "schema": 2,
+    "seed": 322,
+    "topology": {
+      "h1": {
+        "ip": "10.0.1.1",
+        "router_switch": "s1",
+        "mac": "00:00:00:00:00:01",
+        "default_path_switch": "s101"
+      },
+      "h2": {
+        "ip": "10.0.1.2",
+        "router_switch": "s2",
+        "mac": "00:00:00:00:00:02",
+        "default_path_switch": "s101"
+      },
+      "h3": {
+        "ip": "10.0.1.3",
+        "router_switch": "s3",
+        "mac": "00:00:00:00:00:03",
+        "default_path_switch": "s101"
+      },
+      "h4": {
+        "ip": "10.0.1.4",
+        "router_switch": "s4",
+        "mac": "00:00:00:00:00:04",
+        "default_path_switch": "s101"
+      },
+      "h5": {
+        "ip": "10.0.1.5",
+        "router_switch": "s5",
+        "mac": "00:00:00:00:00:05",
+        "default_path_switch": "s101"
+      },
+      "h6": {
+        "ip": "10.0.1.6",
+        "router_switch": "s6",
+        "mac": "00:00:00:00:00:06",
+        "default_path_switch": "s101"
+      },
+      "h7": {
+        "ip": "10.0.1.7",
+        "router_switch": "s7",
+        "mac": "00:00:00:00:00:07",
+        "default_path_switch": "s101"
+      },
+      "h8": {
+        "ip": "10.0.1.8",
+        "router_switch": "s8",
+        "mac": "00:00:00:00:00:08",
+        "default_path_switch": "s101"
+      },
+      "h9": {
+        "ip": "10.0.1.9",
+        "router_switch": "s9",
+        "mac": "00:00:00:00:00:09",
+        "default_path_switch": "s102"
+      },
+      "h10": {
+        "ip": "10.0.1.10",
+        "router_switch": "s10",
+        "mac": "00:00:00:00:00:10",
+        "default_path_switch": "s102"
+      },
+      "h11": {
+        "ip": "10.0.1.11",
+        "router_switch": "s11",
+        "mac": "00:00:00:00:00:11",
+        "default_path_switch": "s102"
+      },
+      "h12": {
+        "ip": "10.0.1.12",
+        "router_switch": "s12",
+        "mac": "00:00:00:00:00:12",
+        "default_path_switch": "s102"
+      },
+      "h13": {
+        "ip": "10.0.1.13",
+        "router_switch": "s13",
+        "mac": "00:00:00:00:00:13",
+        "default_path_switch": "s102"
+      },
+      "h14": {
+        "ip": "10.0.1.14",
+        "router_switch": "s14",
+        "mac": "00:00:00:00:00:14",
+        "default_path_switch": "s102"
+      },
+      "h15": {
+        "ip": "10.0.1.15",
+        "router_switch": "s15",
+        "mac": "00:00:00:00:00:15",
+        "default_path_switch": "s102"
+      },
+      "h16": {
+        "ip": "10.0.1.16",
+        "router_switch": "s16",
+        "mac": "00:00:00:00:00:16",
+        "default_path_switch": "s102"
+      },
+      "h17": {
+        "ip": "10.0.1.17",
+        "router_switch": "s17",
+        "mac": "00:00:00:00:00:17",
+        "default_path_switch": "s102"
+      },
+      "h18": {
+        "ip": "10.0.1.18",
+        "router_switch": "s18",
+        "mac": "00:00:00:00:00:18",
+        "default_path_switch": "s102"
+      },
+      "h19": {
+        "ip": "10.0.1.19",
+        "router_switch": "s19",
+        "mac": "00:00:00:00:00:19",
+        "default_path_switch": "s102"
+      },
+      "h20": {
+        "ip": "10.0.1.20",
+        "router_switch": "s20",
+        "mac": "00:00:00:00:00:20",
+        "default_path_switch": "s102"
+      },
+      "h21": {
+        "ip": "10.0.1.21",
+        "router_switch": "s21",
+        "mac": "00:00:00:00:00:21",
+        "default_path_switch": "s102"
+      },
+      "h22": {
+        "ip": "10.0.1.22",
+        "router_switch": "s22",
+        "mac": "00:00:00:00:00:22",
+        "default_path_switch": "s102"
+      }
+    },
+    "network": {
+      "family": "leaf_core",
+      "switches": {
+        "a0": "access",
+        "a1": "access",
+        "c0": "core",
+        "c1": "core",
+        "e0": "edge",
+        "e1": "edge"
+      },
+      "links": [
+        {
+          "a": "a0",
+          "b": "c0",
+          "name": "a0-c0",
+          "bw": 10.0,
+          "delay_ms": 10
+        },
+        {
+          "a": "a0",
+          "b": "c1",
+          "name": "a0-c1",
+          "bw": 20.0,
+          "delay_ms": 5
+        },
+        {
+          "a": "a1",
+          "b": "c0",
+          "name": "a1-c0",
+          "bw": 5.0,
+          "delay_ms": 5
+        },
+        {
+          "a": "a1",
+          "b": "c1",
+          "name": "a1-c1",
+          "bw": 20.0,
+          "delay_ms": 10
+        },
+        {
+          "a": "c0",
+          "b": "e0",
+          "name": "c0-e0",
+          "bw": 20.0,
+          "delay_ms": 10
+        },
+        {
+          "a": "c0",
+          "b": "e1",
+          "name": "c0-e1",
+          "bw": 5.0,
+          "delay_ms": 5
+        },
+        {
+          "a": "c1",
+          "b": "e0",
+          "name": "c1-e0",
+          "bw": 10.0,
+          "delay_ms": 1
+        },
+        {
+          "a": "c1",
+          "b": "e1",
+          "name": "c1-e1",
+          "bw": 5.0,
+          "delay_ms": 1
+        }
+      ],
+      "groups": {
+        "s101": {
+          "access": "a0",
+          "edge": "e1",
+          "paths": [
+            [
+              "a0",
+              "c1",
+              "e1"
+            ],
+            [
+              "a0",
+              "c0",
+              "e1"
+            ]
+          ],
+          "load_pps": 704,
+          "load_size": 512
+        },
+        "s102": {
+          "access": "a1",
+          "edge": "e0",
+          "paths": [
+            [
+              "a1",
+              "c1",
+              "e0"
+            ],
+            [
+              "a1",
+              "c0",
+              "e0"
+            ]
+          ],
+          "load_pps": 603,
+          "load_size": 512
+        }
+      },
+      "load": {
+        "rho_target": 0.6244309129848703,
+        "predicted_util": {
+          "a0-c1": 0.156,
+          "a1-c1": 0.1336,
+          "c1-e0": 0.2672,
+          "c1-e1": 0.624
+        }
+      },
+      "attacker": {
+        "entry": "a1",
+        "entry_kind": "access",
+        "requested_kind": "access",
+        "paths": {
+          "s101": [
+            "a1",
+            "c0",
+            "e1"
+          ],
+          "s102": [
+            "a1",
+            "c1",
+            "e0"
+          ]
+        },
+        "capacity_mbps": {
+          "s101": 5.0,
+          "s102": 10.0
+        },
+        "intensity": 2.0
+      }
+    },
+    "phases": [
+      5.0,
+      5.0,
+      5.0
+    ],
+    "reserve": 2,
+    "attack": {
+      "type": "ICMP",
+      "profile": "SV"
+    },
+    "class_names": {
+      "s101": "melhor_esforco",
+      "s102": "padrao"
+    },
+    "factor_ranges": {
+      "critico": {
+        "factor_min": 1.1,
+        "factor_max": 1.6,
+        "tolerable_loss": 0.005
+      },
+      "padrao": {
+        "factor_min": 1.4,
+        "factor_max": 2.5,
+        "tolerable_loss": 0.02
+      },
+      "melhor_esforco": {
+        "factor_min": 2.0,
+        "factor_max": 4.0,
+        "tolerable_loss": 0.05
+      }
+    },
+    "strata": {
+      "family": "leaf_core",
+      "n_switches": 6,
+      "n_edges": 2,
+      "n_core": 2,
+      "n_links": 8,
+      "min_paths": 2,
+      "entry_kind": "access",
+      "band": "mid",
+      "rho": 0.624,
+      "iota": 2.0,
+      "attack_type": "ICMP",
+      "profile": "SV",
+      "n_groups": 2,
+      "n_hosts": 22,
+      "size": "small"
+    },
+    "ram_hosts": 24,
+    "id": "cd927b4c2001211b",
+    "classes": {
+      "s101": {
+        "sla_class": "melhor_esforco",
+        "tolerable_latency_s": 0.08920813,
+        "tolerable_jitter_s": 0.02408775,
+        "tolerable_loss": 0.05
+      },
+      "s102": {
+        "sla_class": "padrao",
+        "tolerable_latency_s": 0.0953715,
+        "tolerable_jitter_s": 0.01160409,
+        "tolerable_loss": 0.02
+      }
+    },
+    "baselines": {
+      "s101": {
+        "latency_s": 0.03813500050455332,
+        "jitter_s": 0.010297114960849285,
+        "loss": 0.0
+      },
+      "s102": {
+        "latency_s": 0.053565545997116715,
+        "jitter_s": 0.006517457077279687,
+        "loss": 0.0
+      }
+    },
+    "sla_percentile": 95
+  },
+  "policy": "nothing",
+  "variant": "00",
+  "machine": "BOOK-H6JGR19NR1",
+  "worker": 3,
+  "repetition": 0,
+  "timing": {
+    "capture_window_s": 2.5,
+    "processing_budget_s": 5,
+    "save_step_pcap": false
+  },
+  "commit": "95e515fd98180fa91d5c12bc5f3e4349e0799bed",
+  "sha256": "472819526520b7e0dea3e5d4009af9bc31327b26899b3a9c68e0f865ae8dc023"
+}

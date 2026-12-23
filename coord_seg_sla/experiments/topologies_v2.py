@@ -2,7 +2,7 @@
 
 Tudo aqui é Python puro (sem Mininet), determinístico a partir de uma `Random`
 e testável sem privilégios. A descrição produzida (`network`) é o contrato
-entre o gerador de cenários (`scenarios_v2`), o ambiente (`fabric_v2`) e,
+entre o gerador de cenários (`scenarios_v2`), o ambiente (`fabric_graph`) e,
 depois, o módulo de aprendizado.
 
 Modelo:

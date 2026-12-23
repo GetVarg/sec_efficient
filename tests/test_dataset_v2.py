@@ -181,7 +181,7 @@ def test_intensidade_escala_e_respeita_tetos():
 
 
 def test_observacao_v2_forma_e_alertas():
-    from coord_seg_sla.core.observation_v2 import observe_v2
+    from coord_seg_sla.core.observation_graph import observe_v2
     groups = {"s101": ["h1", "h2"], "s102": ["h3"]}
     samples = {h: dict(latency_s=0.01, jitter_s=0.001, throughput_bps=1e5, loss=0.0,
                        probe=dict(latency_s=0.01, jitter_s=0.001, loss=0.0,

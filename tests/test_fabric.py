@@ -15,7 +15,7 @@ def fabric():
 
     if os.geteuid():
         pytest.skip("Mininet requer root")
-    from coord_seg_sla.net.smart_network.fabric import Fabric
+    from coord_seg_sla.net.smart_network.fabric_base import Fabric
 
     return lambda i: Fabric(
         Instance(i), ROOT / "configs/smart_topologies/hosts-toplogy-6hosts.json", 2
@@ -50,7 +50,7 @@ def test_service_actions(fabric):
 
 def test_rollback_in_mininet(fabric, tmp_path):
     from coord_seg_sla.core.types import Action
-    from coord_seg_sla.net.smart_env import SmartEnv
+    from coord_seg_sla.net.smart_env_base import SmartEnv
 
     env = SmartEnv(Instance(987), {}, {}, None, tmp_path, "AD")
     with fabric(env.instance.worker_id) as net:

@@ -1,0 +1,1017 @@
+{
+  "run": "8d7901c988d78c00-00-nothing-r0",
+  "scenario": {
+    "schema": 2,
+    "seed": 1005,
+    "topology": {
+      "h1": {
+        "ip": "10.0.1.1",
+        "router_switch": "s1",
+        "mac": "00:00:00:00:00:01",
+        "default_path_switch": "s101"
+      },
+      "h2": {
+        "ip": "10.0.1.2",
+        "router_switch": "s2",
+        "mac": "00:00:00:00:00:02",
+        "default_path_switch": "s101"
+      },
+      "h3": {
+        "ip": "10.0.1.3",
+        "router_switch": "s3",
+        "mac": "00:00:00:00:00:03",
+        "default_path_switch": "s101"
+      },
+      "h4": {
+        "ip": "10.0.1.4",
+        "router_switch": "s4",
+        "mac": "00:00:00:00:00:04",
+        "default_path_switch": "s101"
+      },
+      "h5": {
+        "ip": "10.0.1.5",
+        "router_switch": "s5",
+        "mac": "00:00:00:00:00:05",
+        "default_path_switch": "s101"
+      },
+      "h6": {
+        "ip": "10.0.1.6",
+        "router_switch": "s6",
+        "mac": "00:00:00:00:00:06",
+        "default_path_switch": "s101"
+      },
+      "h7": {
+        "ip": "10.0.1.7",
+        "router_switch": "s7",
+        "mac": "00:00:00:00:00:07",
+        "default_path_switch": "s101"
+      },
+      "h8": {
+        "ip": "10.0.1.8",
+        "router_switch": "s8",
+        "mac": "00:00:00:00:00:08",
+        "default_path_switch": "s102"
+      },
+      "h9": {
+        "ip": "10.0.1.9",
+        "router_switch": "s9",
+        "mac": "00:00:00:00:00:09",
+        "default_path_switch": "s102"
+      },
+      "h10": {
+        "ip": "10.0.1.10",
+        "router_switch": "s10",
+        "mac": "00:00:00:00:00:10",
+        "default_path_switch": "s102"
+      },
+      "h11": {
+        "ip": "10.0.1.11",
+        "router_switch": "s11",
+        "mac": "00:00:00:00:00:11",
+        "default_path_switch": "s102"
+      },
+      "h12": {
+        "ip": "10.0.1.12",
+        "router_switch": "s12",
+        "mac": "00:00:00:00:00:12",
+        "default_path_switch": "s102"
+      },
+      "h13": {
+        "ip": "10.0.1.13",
+        "router_switch": "s13",
+        "mac": "00:00:00:00:00:13",
+        "default_path_switch": "s102"
+      },
+      "h14": {
+        "ip": "10.0.1.14",
+        "router_switch": "s14",
+        "mac": "00:00:00:00:00:14",
+        "default_path_switch": "s102"
+      },
+      "h15": {
+        "ip": "10.0.1.15",
+        "router_switch": "s15",
+        "mac": "00:00:00:00:00:15",
+        "default_path_switch": "s102"
+      },
+      "h16": {
+        "ip": "10.0.1.16",
+        "router_switch": "s16",
+        "mac": "00:00:00:00:00:16",
+        "default_path_switch": "s102"
+      },
+      "h17": {
+        "ip": "10.0.1.17",
+        "router_switch": "s17",
+        "mac": "00:00:00:00:00:17",
+        "default_path_switch": "s102"
+      },
+      "h18": {
+        "ip": "10.0.1.18",
+        "router_switch": "s18",
+        "mac": "00:00:00:00:00:18",
+        "default_path_switch": "s102"
+      },
+      "h19": {
+        "ip": "10.0.1.19",
+        "router_switch": "s19",
+        "mac": "00:00:00:00:00:19",
+        "default_path_switch": "s102"
+      },
+      "h20": {
+        "ip": "10.0.1.20",
+        "router_switch": "s20",
+        "mac": "00:00:00:00:00:20",
+        "default_path_switch": "s102"
+      },
+      "h21": {
+        "ip": "10.0.1.21",
+        "router_switch": "s21",
+        "mac": "00:00:00:00:00:21",
+        "default_path_switch": "s102"
+      },
+      "h22": {
+        "ip": "10.0.1.22",
+        "router_switch": "s22",
+        "mac": "00:00:00:00:00:22",
+        "default_path_switch": "s102"
+      },
+      "h23": {
+        "ip": "10.0.1.23",
+        "router_switch": "s23",
+        "mac": "00:00:00:00:00:23",
+        "default_path_switch": "s102"
+      },
+      "h24": {
+        "ip": "10.0.1.24",
+        "router_switch": "s24",
+        "mac": "00:00:00:00:00:24",
+        "default_path_switch": "s102"
+      },
+      "h25": {
+        "ip": "10.0.1.25",
+        "router_switch": "s25",
+        "mac": "00:00:00:00:00:25",
+        "default_path_switch": "s102"
+      },
+      "h26": {
+        "ip": "10.0.1.26",
+        "router_switch": "s26",
+        "mac": "00:00:00:00:00:26",
+        "default_path_switch": "s102"
+      },
+      "h27": {
+        "ip": "10.0.1.27",
+        "router_switch": "s27",
+        "mac": "00:00:00:00:00:27",
+        "default_path_switch": "s103"
+      },
+      "h28": {
+        "ip": "10.0.1.28",
+        "router_switch": "s28",
+        "mac": "00:00:00:00:00:28",
+        "default_path_switch": "s103"
+      },
+      "h29": {
+        "ip": "10.0.1.29",
+        "router_switch": "s29",
+        "mac": "00:00:00:00:00:29",
+        "default_path_switch": "s103"
+      },
+      "h30": {
+        "ip": "10.0.1.30",
+        "router_switch": "s30",
+        "mac": "00:00:00:00:00:30",
+        "default_path_switch": "s103"
+      },
+      "h31": {
+        "ip": "10.0.1.31",
+        "router_switch": "s31",
+        "mac": "00:00:00:00:00:31",
+        "default_path_switch": "s104"
+      },
+      "h32": {
+        "ip": "10.0.1.32",
+        "router_switch": "s32",
+        "mac": "00:00:00:00:00:32",
+        "default_path_switch": "s104"
+      },
+      "h33": {
+        "ip": "10.0.1.33",
+        "router_switch": "s33",
+        "mac": "00:00:00:00:00:33",
+        "default_path_switch": "s104"
+      },
+      "h34": {
+        "ip": "10.0.1.34",
+        "router_switch": "s34",
+        "mac": "00:00:00:00:00:34",
+        "default_path_switch": "s104"
+      },
+      "h35": {
+        "ip": "10.0.1.35",
+        "router_switch": "s35",
+        "mac": "00:00:00:00:00:35",
+        "default_path_switch": "s104"
+      },
+      "h36": {
+        "ip": "10.0.1.36",
+        "router_switch": "s36",
+        "mac": "00:00:00:00:00:36",
+        "default_path_switch": "s104"
+      },
+      "h37": {
+        "ip": "10.0.1.37",
+        "router_switch": "s37",
+        "mac": "00:00:00:00:00:37",
+        "default_path_switch": "s104"
+      },
+      "h38": {
+        "ip": "10.0.1.38",
+        "router_switch": "s38",
+        "mac": "00:00:00:00:00:38",
+        "default_path_switch": "s104"
+      },
+      "h39": {
+        "ip": "10.0.1.39",
+        "router_switch": "s39",
+        "mac": "00:00:00:00:00:39",
+        "default_path_switch": "s104"
+      },
+      "h40": {
+        "ip": "10.0.1.40",
+        "router_switch": "s40",
+        "mac": "00:00:00:00:00:40",
+        "default_path_switch": "s104"
+      },
+      "h41": {
+        "ip": "10.0.1.41",
+        "router_switch": "s41",
+        "mac": "00:00:00:00:00:41",
+        "default_path_switch": "s104"
+      },
+      "h42": {
+        "ip": "10.0.1.42",
+        "router_switch": "s42",
+        "mac": "00:00:00:00:00:42",
+        "default_path_switch": "s105"
+      },
+      "h43": {
+        "ip": "10.0.1.43",
+        "router_switch": "s43",
+        "mac": "00:00:00:00:00:43",
+        "default_path_switch": "s105"
+      },
+      "h44": {
+        "ip": "10.0.1.44",
+        "router_switch": "s44",
+        "mac": "00:00:00:00:00:44",
+        "default_path_switch": "s105"
+      },
+      "h45": {
+        "ip": "10.0.1.45",
+        "router_switch": "s45",
+        "mac": "00:00:00:00:00:45",
+        "default_path_switch": "s105"
+      },
+      "h46": {
+        "ip": "10.0.1.46",
+        "router_switch": "s46",
+        "mac": "00:00:00:00:00:46",
+        "default_path_switch": "s105"
+      },
+      "h47": {
+        "ip": "10.0.1.47",
+        "router_switch": "s47",
+        "mac": "00:00:00:00:00:47",
+        "default_path_switch": "s105"
+      },
+      "h48": {
+        "ip": "10.0.1.48",
+        "router_switch": "s48",
+        "mac": "00:00:00:00:00:48",
+        "default_path_switch": "s105"
+      },
+      "h49": {
+        "ip": "10.0.1.49",
+        "router_switch": "s49",
+        "mac": "00:00:00:00:00:49",
+        "default_path_switch": "s105"
+      },
+      "h50": {
+        "ip": "10.0.1.50",
+        "router_switch": "s50",
+        "mac": "00:00:00:00:00:50",
+        "default_path_switch": "s105"
+      },
+      "h51": {
+        "ip": "10.0.1.51",
+        "router_switch": "s51",
+        "mac": "00:00:00:00:00:51",
+        "default_path_switch": "s105"
+      },
+      "h52": {
+        "ip": "10.0.1.52",
+        "router_switch": "s52",
+        "mac": "00:00:00:00:00:52",
+        "default_path_switch": "s105"
+      },
+      "h53": {
+        "ip": "10.0.1.53",
+        "router_switch": "s53",
+        "mac": "00:00:00:00:00:53",
+        "default_path_switch": "s105"
+      },
+      "h54": {
+        "ip": "10.0.1.54",
+        "router_switch": "s54",
+        "mac": "00:00:00:00:00:54",
+        "default_path_switch": "s105"
+      },
+      "h55": {
+        "ip": "10.0.1.55",
+        "router_switch": "s55",
+        "mac": "00:00:00:00:00:55",
+        "default_path_switch": "s105"
+      },
+      "h56": {
+        "ip": "10.0.1.56",
+        "router_switch": "s56",
+        "mac": "00:00:00:00:00:56",
+        "default_path_switch": "s106"
+      },
+      "h57": {
+        "ip": "10.0.1.57",
+        "router_switch": "s57",
+        "mac": "00:00:00:00:00:57",
+        "default_path_switch": "s106"
+      },
+      "h58": {
+        "ip": "10.0.1.58",
+        "router_switch": "s58",
+        "mac": "00:00:00:00:00:58",
+        "default_path_switch": "s106"
+      },
+      "h59": {
+        "ip": "10.0.1.59",
+        "router_switch": "s59",
+        "mac": "00:00:00:00:00:59",
+        "default_path_switch": "s106"
+      },
+      "h60": {
+        "ip": "10.0.1.60",
+        "router_switch": "s60",
+        "mac": "00:00:00:00:00:60",
+        "default_path_switch": "s106"
+      },
+      "h61": {
+        "ip": "10.0.1.61",
+        "router_switch": "s61",
+        "mac": "00:00:00:00:00:61",
+        "default_path_switch": "s106"
+      },
+      "h62": {
+        "ip": "10.0.1.62",
+        "router_switch": "s62",
+        "mac": "00:00:00:00:00:62",
+        "default_path_switch": "s107"
+      },
+      "h63": {
+        "ip": "10.0.1.63",
+        "router_switch": "s63",
+        "mac": "00:00:00:00:00:63",
+        "default_path_switch": "s107"
+      },
+      "h64": {
+        "ip": "10.0.1.64",
+        "router_switch": "s64",
+        "mac": "00:00:00:00:00:64",
+        "default_path_switch": "s107"
+      },
+      "h65": {
+        "ip": "10.0.1.65",
+        "router_switch": "s65",
+        "mac": "00:00:00:00:00:65",
+        "default_path_switch": "s107"
+      },
+      "h66": {
+        "ip": "10.0.1.66",
+        "router_switch": "s66",
+        "mac": "00:00:00:00:00:66",
+        "default_path_switch": "s107"
+      },
+      "h67": {
+        "ip": "10.0.1.67",
+        "router_switch": "s67",
+        "mac": "00:00:00:00:00:67",
+        "default_path_switch": "s107"
+      },
+      "h68": {
+        "ip": "10.0.1.68",
+        "router_switch": "s68",
+        "mac": "00:00:00:00:00:68",
+        "default_path_switch": "s107"
+      },
+      "h69": {
+        "ip": "10.0.1.69",
+        "router_switch": "s69",
+        "mac": "00:00:00:00:00:69",
+        "default_path_switch": "s107"
+      },
+      "h70": {
+        "ip": "10.0.1.70",
+        "router_switch": "s70",
+        "mac": "00:00:00:00:00:70",
+        "default_path_switch": "s107"
+      },
+      "h71": {
+        "ip": "10.0.1.71",
+        "router_switch": "s71",
+        "mac": "00:00:00:00:00:71",
+        "default_path_switch": "s107"
+      },
+      "h72": {
+        "ip": "10.0.1.72",
+        "router_switch": "s72",
+        "mac": "00:00:00:00:00:72",
+        "default_path_switch": "s107"
+      },
+      "h73": {
+        "ip": "10.0.1.73",
+        "router_switch": "s73",
+        "mac": "00:00:00:00:00:73",
+        "default_path_switch": "s107"
+      },
+      "h74": {
+        "ip": "10.0.1.74",
+        "router_switch": "s74",
+        "mac": "00:00:00:00:00:74",
+        "default_path_switch": "s107"
+      },
+      "h75": {
+        "ip": "10.0.1.75",
+        "router_switch": "s75",
+        "mac": "00:00:00:00:00:75",
+        "default_path_switch": "s108"
+      }
+    },
+    "network": {
+      "family": "tree",
+      "switches": {
+        "a0": "access",
+        "a1": "access",
+        "a2": "access",
+        "a3": "access",
+        "a4": "access",
+        "a5": "access",
+        "a6": "access",
+        "a7": "access",
+        "c0": "core",
+        "c1": "core",
+        "c2": "core",
+        "e0": "edge",
+        "e1": "edge"
+      },
+      "links": [
+        {
+          "a": "a0",
+          "b": "c1",
+          "name": "a0-c1",
+          "bw": 10.0,
+          "delay_ms": 1
+        },
+        {
+          "a": "a0",
+          "b": "c2",
+          "name": "a0-c2",
+          "bw": 10.0,
+          "delay_ms": 10
+        },
+        {
+          "a": "a1",
+          "b": "c1",
+          "name": "a1-c1",
+          "bw": 10.0,
+          "delay_ms": 5
+        },
+        {
+          "a": "a1",
+          "b": "c2",
+          "name": "a1-c2",
+          "bw": 5.0,
+          "delay_ms": 1
+        },
+        {
+          "a": "a2",
+          "b": "c1",
+          "name": "a2-c1",
+          "bw": 10.0,
+          "delay_ms": 1
+        },
+        {
+          "a": "a2",
+          "b": "c2",
+          "name": "a2-c2",
+          "bw": 10.0,
+          "delay_ms": 5
+        },
+        {
+          "a": "a3",
+          "b": "c1",
+          "name": "a3-c1",
+          "bw": 10.0,
+          "delay_ms": 5
+        },
+        {
+          "a": "a3",
+          "b": "c2",
+          "name": "a3-c2",
+          "bw": 10.0,
+          "delay_ms": 5
+        },
+        {
+          "a": "a4",
+          "b": "c1",
+          "name": "a4-c1",
+          "bw": 5.0,
+          "delay_ms": 10
+        },
+        {
+          "a": "a4",
+          "b": "c2",
+          "name": "a4-c2",
+          "bw": 10.0,
+          "delay_ms": 10
+        },
+        {
+          "a": "a5",
+          "b": "c1",
+          "name": "a5-c1",
+          "bw": 20.0,
+          "delay_ms": 1
+        },
+        {
+          "a": "a5",
+          "b": "c2",
+          "name": "a5-c2",
+          "bw": 10.0,
+          "delay_ms": 5
+        },
+        {
+          "a": "a6",
+          "b": "c1",
+          "name": "a6-c1",
+          "bw": 10.0,
+          "delay_ms": 1
+        },
+        {
+          "a": "a6",
+          "b": "c2",
+          "name": "a6-c2",
+          "bw": 5.0,
+          "delay_ms": 1
+        },
+        {
+          "a": "a7",
+          "b": "c1",
+          "name": "a7-c1",
+          "bw": 20.0,
+          "delay_ms": 5
+        },
+        {
+          "a": "a7",
+          "b": "c2",
+          "name": "a7-c2",
+          "bw": 10.0,
+          "delay_ms": 5
+        },
+        {
+          "a": "c0",
+          "b": "c1",
+          "name": "c0-c1",
+          "bw": 5.0,
+          "delay_ms": 1
+        },
+        {
+          "a": "c0",
+          "b": "c2",
+          "name": "c0-c2",
+          "bw": 5.0,
+          "delay_ms": 1
+        },
+        {
+          "a": "c0",
+          "b": "e0",
+          "name": "c0-e0",
+          "bw": 10.0,
+          "delay_ms": 5
+        },
+        {
+          "a": "c0",
+          "b": "e1",
+          "name": "c0-e1",
+          "bw": 20.0,
+          "delay_ms": 10
+        }
+      ],
+      "groups": {
+        "s101": {
+          "access": "a0",
+          "edge": "e1",
+          "paths": [
+            [
+              "a0",
+              "c1",
+              "c0",
+              "e1"
+            ],
+            [
+              "a0",
+              "c2",
+              "c0",
+              "e1"
+            ]
+          ],
+          "load_pps": 43,
+          "load_size": 512
+        },
+        "s102": {
+          "access": "a1",
+          "edge": "e0",
+          "paths": [
+            [
+              "a1",
+              "c2",
+              "c0",
+              "e0"
+            ],
+            [
+              "a1",
+              "c1",
+              "c0",
+              "e0"
+            ]
+          ],
+          "load_pps": 153,
+          "load_size": 512
+        },
+        "s103": {
+          "access": "a2",
+          "edge": "e1",
+          "paths": [
+            [
+              "a2",
+              "c1",
+              "c0",
+              "e1"
+            ],
+            [
+              "a2",
+              "c2",
+              "c0",
+              "e1"
+            ]
+          ],
+          "load_pps": 31,
+          "load_size": 512
+        },
+        "s104": {
+          "access": "a3",
+          "edge": "e0",
+          "paths": [
+            [
+              "a3",
+              "c1",
+              "c0",
+              "e0"
+            ],
+            [
+              "a3",
+              "c2",
+              "c0",
+              "e0"
+            ]
+          ],
+          "load_pps": 49,
+          "load_size": 512
+        },
+        "s105": {
+          "access": "a4",
+          "edge": "e0",
+          "paths": [
+            [
+              "a4",
+              "c1",
+              "c0",
+              "e0"
+            ],
+            [
+              "a4",
+              "c2",
+              "c0",
+              "e0"
+            ]
+          ],
+          "load_pps": 179,
+          "load_size": 512
+        },
+        "s106": {
+          "access": "a5",
+          "edge": "e0",
+          "paths": [
+            [
+              "a5",
+              "c1",
+              "c0",
+              "e0"
+            ],
+            [
+              "a5",
+              "c2",
+              "c0",
+              "e0"
+            ]
+          ],
+          "load_pps": 64,
+          "load_size": 512
+        },
+        "s107": {
+          "access": "a6",
+          "edge": "e1",
+          "paths": [
+            [
+              "a6",
+              "c1",
+              "c0",
+              "e1"
+            ],
+            [
+              "a6",
+              "c2",
+              "c0",
+              "e1"
+            ]
+          ],
+          "load_pps": 137,
+          "load_size": 512
+        },
+        "s108": {
+          "access": "a7",
+          "edge": "e0",
+          "paths": [
+            [
+              "a7",
+              "c1",
+              "c0",
+              "e0"
+            ],
+            [
+              "a7",
+              "c2",
+              "c0",
+              "e0"
+            ]
+          ],
+          "load_pps": 11,
+          "load_size": 512
+        }
+      },
+      "load": {
+        "rho_target": 0.4553776563104753,
+        "predicted_util": {
+          "a0-c1": 0.0191,
+          "a1-c2": 0.1356,
+          "a2-c1": 0.0137,
+          "a3-c1": 0.0217,
+          "a4-c1": 0.1587,
+          "a5-c1": 0.0142,
+          "a6-c1": 0.0607,
+          "a7-c1": 0.0024,
+          "c0-c1": 0.4556,
+          "c0-c2": 0.1356,
+          "c0-e0": 0.2021,
+          "c0-e1": 0.0468
+        }
+      },
+      "attacker": {
+        "entry": "c1",
+        "entry_kind": "core",
+        "requested_kind": "core",
+        "paths": {
+          "s101": [
+            "c1",
+            "c0",
+            "e1"
+          ],
+          "s102": [
+            "c1",
+            "c0",
+            "e0"
+          ],
+          "s103": [
+            "c1",
+            "c0",
+            "e1"
+          ],
+          "s104": [
+            "c1",
+            "c0",
+            "e0"
+          ],
+          "s105": [
+            "c1",
+            "c0",
+            "e0"
+          ],
+          "s106": [
+            "c1",
+            "c0",
+            "e0"
+          ],
+          "s107": [
+            "c1",
+            "c0",
+            "e1"
+          ],
+          "s108": [
+            "c1",
+            "c0",
+            "e0"
+          ]
+        },
+        "capacity_mbps": {
+          "s101": 5.0,
+          "s102": 5.0,
+          "s103": 5.0,
+          "s104": 5.0,
+          "s105": 5.0,
+          "s106": 5.0,
+          "s107": 5.0,
+          "s108": 5.0
+        },
+        "intensity": 1.0
+      }
+    },
+    "phases": [
+      2.5,
+      7.5,
+      5.0
+    ],
+    "reserve": 2,
+    "attack": {
+      "type": "SYN",
+      "profile": "SV"
+    },
+    "class_names": {
+      "s101": "melhor_esforco",
+      "s102": "melhor_esforco",
+      "s103": "melhor_esforco",
+      "s104": "critico",
+      "s105": "melhor_esforco",
+      "s106": "padrao",
+      "s107": "melhor_esforco",
+      "s108": "padrao"
+    },
+    "factor_ranges": {
+      "critico": {
+        "factor_min": 1.1,
+        "factor_max": 1.6,
+        "tolerable_loss": 0.005
+      },
+      "padrao": {
+        "factor_min": 1.4,
+        "factor_max": 2.5,
+        "tolerable_loss": 0.02
+      },
+      "melhor_esforco": {
+        "factor_min": 2.0,
+        "factor_max": 4.0,
+        "tolerable_loss": 0.05
+      }
+    },
+    "strata": {
+      "family": "tree",
+      "n_switches": 13,
+      "n_edges": 2,
+      "n_core": 3,
+      "n_links": 20,
+      "min_paths": 2,
+      "entry_kind": "core",
+      "band": "mid",
+      "rho": 0.455,
+      "iota": 1.0,
+      "attack_type": "SYN",
+      "profile": "SV",
+      "n_groups": 8,
+      "n_hosts": 75,
+      "size": "large"
+    },
+    "ram_hosts": 75,
+    "id": "8d7901c988d78c00",
+    "classes": {
+      "s101": {
+        "sla_class": "melhor_esforco",
+        "tolerable_latency_s": 7.64683874,
+        "tolerable_jitter_s": 0.0,
+        "tolerable_loss": 0.05
+      },
+      "s102": {
+        "sla_class": "melhor_esforco",
+        "tolerable_latency_s": 5.63377468,
+        "tolerable_jitter_s": 0.0,
+        "tolerable_loss": 0.05
+      },
+      "s103": {
+        "sla_class": "melhor_esforco",
+        "tolerable_latency_s": 7.98533674,
+        "tolerable_jitter_s": 0.0,
+        "tolerable_loss": 0.05
+      },
+      "s104": {
+        "sla_class": "critico",
+        "tolerable_latency_s": 2.949235,
+        "tolerable_jitter_s": 0.0,
+        "tolerable_loss": 0.005
+      },
+      "s105": {
+        "sla_class": "melhor_esforco",
+        "tolerable_latency_s": 7.50001673,
+        "tolerable_jitter_s": 0.0,
+        "tolerable_loss": 0.05
+      },
+      "s106": {
+        "sla_class": "padrao",
+        "tolerable_latency_s": 4.82509974,
+        "tolerable_jitter_s": 0.0,
+        "tolerable_loss": 0.02
+      },
+      "s107": {
+        "sla_class": "melhor_esforco",
+        "tolerable_latency_s": 7.84857887,
+        "tolerable_jitter_s": 0.0,
+        "tolerable_loss": 0.05
+      },
+      "s108": {
+        "sla_class": "padrao",
+        "tolerable_latency_s": 3.72229646,
+        "tolerable_jitter_s": 0.0,
+        "tolerable_loss": 0.02
+      }
+    },
+    "baselines": {
+      "s101": {
+        "latency_s": 2.0,
+        "jitter_s": 0.0,
+        "loss": 1.0
+      },
+      "s102": {
+        "latency_s": 2.0,
+        "jitter_s": 0.0,
+        "loss": 1.0
+      },
+      "s103": {
+        "latency_s": 2.0,
+        "jitter_s": 0.0,
+        "loss": 1.0
+      },
+      "s104": {
+        "latency_s": 2.0,
+        "jitter_s": 0.0,
+        "loss": 1.0
+      },
+      "s105": {
+        "latency_s": 2.0,
+        "jitter_s": 0.0,
+        "loss": 1.0
+      },
+      "s106": {
+        "latency_s": 2.0,
+        "jitter_s": 0.0,
+        "loss": 1.0
+      },
+      "s107": {
+        "latency_s": 2.0,
+        "jitter_s": 0.0,
+        "loss": 1.0
+      },
+      "s108": {
+        "latency_s": 2.0,
+        "jitter_s": 0.0,
+        "loss": 1.0
+      }
+    },
+    "sla_percentile": 95
+  },
+  "policy": "nothing",
+  "variant": "00",
+  "machine": "BOOK-H6JGR19NR1",
+  "worker": 1,
+  "repetition": 0,
+  "timing": {
+    "capture_window_s": 2.5,
+    "processing_budget_s": 5,
+    "save_step_pcap": false
+  },
+  "commit": "78053316a7ad116dfa8fae0c106cefddef739c29",
+  "sha256": "25920296db6385d3cff74e39ea3fd7a75aef1e759c49749bfa6ba031231237a3"
+}

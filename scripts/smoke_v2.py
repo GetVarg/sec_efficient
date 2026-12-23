@@ -25,7 +25,7 @@ from coord_seg_sla.experiments.policies import IDLE
 from coord_seg_sla.experiments.scenarios import bank
 from coord_seg_sla.net import attack_cmds
 from coord_seg_sla.net.instance import Instance
-from coord_seg_sla.net.smart_env_v2 import SmartEnvV2
+from coord_seg_sla.net.smart_env_graph import SmartEnvV2
 
 
 def first(options, prefix=None, kind=None, entity=None):
