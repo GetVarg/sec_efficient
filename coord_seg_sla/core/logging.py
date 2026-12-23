@@ -34,11 +34,20 @@ def digest(path):
     return h.hexdigest()
 
 
-def write_steps(path, records):
+STEP_SCHEMA = 3
+
+
+def write_steps(path, records, *, schema=None):
     writer = None
     with path.open("x", newline="", encoding="utf8") as stream:
         for record in records:
             row = asdict(record)
+            if schema == STEP_SCHEMA:
+                if not record.valid_actions or record.action.catalog_entry() not in record.valid_actions:
+                    raise ValueError("Ação escolhida ausente do catálogo pré-decisão")
+                del row["reward"]
+            elif record.valid_actions is None:
+                del row["valid_actions"]
             if writer is None:
                 writer = csv.DictWriter(stream, fieldnames=row)
                 writer.writeheader()

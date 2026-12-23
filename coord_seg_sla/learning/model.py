@@ -29,11 +29,20 @@ def load_episode(folder, *, with_catalog=False):
         raise ValueError("O SLA do controle 00 foi reanotado com janelas futuras do episódio")
     names = sorted(scenario["classes"])
     frames, actions, resources = [], [], []
+    catalogs = []
     with (folder / "steps.csv").open(encoding="utf8", newline="") as stream:
         for i, row in enumerate(csv.DictReader(stream)):
             if int(row["step"]) != i or row["episode"] != scenario["id"]:
                 raise ValueError("Trajetória descontínua ou cenário incompatível")
             actions.append(action_indices(json.loads(row["action"]), names))
+            if with_catalog and meta.get("schema") == 3:
+                entries = json.loads(row["valid_actions"])
+                options = [action_indices({"action_type": f"{kind}:{dest}" if dest is not None else kind,
+                                           "entity_index": src}, names)
+                           for kind, src, dest in entries]
+                if actions[-1] not in options:
+                    raise ValueError("Ação fora do catálogo registrado")
+                catalogs.append(options)
             state = json.loads(row["resources"])
             resources.append(state)
             frames.append(frame_from_record(scenario, {
@@ -43,6 +52,8 @@ def load_episode(folder, *, with_catalog=False):
         raise ValueError("São necessárias duas janelas para alinhar estado e alvo")
     episode = frames[:-1], actions[:-1], actions[1:]
     if with_catalog:
+        if catalogs:
+            return (*episode, catalogs[1:])
         depths = undo_depths(actions)
         catalogs = [feasible_actions(state, scenario["reserve"], depth, names)
                     for state, depth in zip(resources[:-1], depths[1:])]

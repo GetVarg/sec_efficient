@@ -199,11 +199,12 @@ def auditar(roots):
             [int(r["step"]) for r in rows] == list(range(len(rows))))
 
         # recompute do reward (run inteiro, estado em ordem)
-        inv["reward_recomputavel"]["total"] += 1
-        piores = recompute_rewards(rows)
-        inv["reward_recomputavel"]["ok"] += int(not piores)
-        if piores:
-            falhas.append({"run": meta.get("run", str(pronto)), "reward": piores[:3]})
+        if rows and "reward" in rows[0]:
+            inv["reward_recomputavel"]["total"] += 1
+            piores = recompute_rewards(rows)
+            inv["reward_recomputavel"]["ok"] += int(not piores)
+            if piores:
+                falhas.append({"run": meta.get("run", str(pronto)), "reward": piores[:3]})
 
         for row in rows:
             n_steps += 1

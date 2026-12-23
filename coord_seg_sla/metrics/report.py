@@ -18,7 +18,10 @@ def records(path):
             row["observation"] = Observation(**row["observation"])
             for key in ("seed", "step", "instance"):
                 row[key] = int(row[key])
-            for key in ("duration_s", "processing_s", "reward"):
+            row["reward"] = float(row["reward"]) if row.get("reward") else None
+            if row.get("valid_actions"):
+                row["valid_actions"] = [tuple(entry) for entry in json.loads(row["valid_actions"])]
+            for key in ("duration_s", "processing_s"):
                 row[key] = float(row[key])
             yield StepRecord(**row)
 

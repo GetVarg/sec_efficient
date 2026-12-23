@@ -148,7 +148,7 @@ def test_runner_publishes_and_resumes_triplets(tmp_path, monkeypatch):
 
         def step(self, action):
             row = StepRecord(self.spec["id"], 0, self.spec["seed"], self.variant,
-                             self.obs, action, "nada", 0, {}, 1, "teste", 0, 0, {})
+                             self.obs, action, "nada", 0, {}, 1, "teste", 0, 0, {}, [IDLE.catalog_entry()])
             return self.obs, 0, True, row
 
         def close(self):
@@ -167,6 +167,9 @@ def test_runner_publishes_and_resumes_triplets(tmp_path, monkeypatch):
     meta = json.loads((clean / "manifest.json").read_text())
     assert meta["sha256"] == digest(clean / "steps.csv")
     row = next(records(clean / "steps.csv"))
+    assert meta["schema"] == 3 and row.reward is None
+    assert row.valid_actions == [IDLE.catalog_entry()]
+    assert "reward" not in (clean / "steps.csv").read_text().splitlines()[0].split(",")
     limit = meta["scenario"]["classes"][groups[0]]["tolerable_latency_s"]
     assert row.observation.sla[0][1] == pytest.approx(limit - 0.001)
     run_simulation.main()

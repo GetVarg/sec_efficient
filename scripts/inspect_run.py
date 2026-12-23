@@ -64,11 +64,12 @@ def main():
             index = action.get("entity_index")
             target = groups[index] if (isinstance(index, int) and index < len(groups)) else ("—" if index is None else f"#{index}")
 
+            score = f" | reward={float(row['reward']):+.3f}" if row.get("reward") else ""
             print(
                 f"passo {row['step']} | fase={resources.get('phase', '?'):7} | "
                 f"ataque={truth.get('attack_type') or '—':6} | "
                 f"ação={action.get('action_type')}@{target} ({row['action_class']}) | "
-                f"detec={','.join(detected) or '—'} | reward={float(row['reward']):+.3f}"
+                f"detec={','.join(detected) or '—'}{score}"
             )
             if violated:
                 print("        violou: " + "   ".join(violated))

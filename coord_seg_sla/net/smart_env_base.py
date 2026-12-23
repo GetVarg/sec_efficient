@@ -198,6 +198,7 @@ class SmartEnv(EntityEnv):
         if self.index >= len(self.schedule):
             raise ValueError("Episódio encerrado")
         net = self.fabric
+        catalog = [option.catalog_entry() for option in self.valid_actions()]
         phase, duration = self.schedule[self.index]
         victims = set()
         if self.attack_on and phase == "durante":
@@ -259,6 +260,7 @@ class SmartEnv(EntityEnv):
             self.instance.worker_id,
             elapsed,
             resources,
+            valid_actions=catalog,
         )
         self.index += 1
         return observation, score, self.index == len(self.schedule), record

@@ -66,7 +66,7 @@ def summarize(roots):
         violated, worst = group_violation(obs)
         action_classes[row.get("action_class", "?")] += 1
         try:
-            rewards.append(float(row["reward"]))
+            rewards.append(float(row.get("reward")))
         except (TypeError, ValueError):
             pass
 

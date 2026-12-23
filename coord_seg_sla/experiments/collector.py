@@ -4,7 +4,7 @@ import subprocess
 from random import Random
 from statistics import median
 from coord_seg_sla import ROOT
-from coord_seg_sla.core.logging import atomic_folder, digest, write_steps
+from coord_seg_sla.core.logging import STEP_SCHEMA, atomic_folder, digest, write_steps
 from coord_seg_sla.core.seeding import derive_seed
 from coord_seg_sla.core.percentiles import sla_value
 from .policies import Policy
@@ -97,7 +97,7 @@ def collect(root, instance, scenario, timing, cfg, name, repetition=0, *, attack
             if variant == "00" and "class_names" in scenario:
                 records = list(records)
                 scenario = calibrate_clean(scenario, records)
-            write_steps(stage / "steps.csv", records)
+            write_steps(stage / "steps.csv", records, schema=STEP_SCHEMA)
         finally:
             env.close()
         head = subprocess.run(
@@ -107,6 +107,7 @@ def collect(root, instance, scenario, timing, cfg, name, repetition=0, *, attack
             text=True,
         )
         metadata = dict(
+            schema=STEP_SCHEMA,
             run=run,
             scenario=scenario,
             policy=name,
