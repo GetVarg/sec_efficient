@@ -19,10 +19,9 @@ Uso:   python concentracao_v2.py runs_v2 [outro_root ...]
        python concentracao_v2.py --autoteste
 """
 
-import json
 import sys
 from collections import defaultdict
-from pathlib import Path
+from coord_seg_sla.metrics.pairing import index_runs
 
 import numpy as np
 
@@ -45,25 +44,6 @@ def familia(kind):
     return "passiva"
 
 
-def indexar(root):
-    """(id, repeticao) -> dict com 'A0' (pasta) e 'AD' (lista de (policy, pasta))."""
-    idx = defaultdict(lambda: {"A0": None, "AD": []})
-    for manifest in Path(root).glob("**/pronto/manifest.json"):
-        try:
-            meta = json.loads(manifest.read_text(encoding="utf8"))
-        except Exception:
-            continue
-        sid = meta["scenario"]["id"]
-        rep = meta.get("repetition", 0)
-        variant = meta.get("variant")
-        slot = idx[(sid, rep)]
-        if variant == "A0":
-            slot["A0"] = manifest.parent
-        elif variant == "AD":
-            slot["AD"].append((meta.get("policy", "?"), manifest.parent))
-    return idx
-
-
 def grupos_escapaveis(network):
     """grupo -> relevante (atacante acerta o caminho padrao E existe rota limpa)."""
     attacker = network["attacker"]["paths"]
@@ -80,7 +60,7 @@ def grupos_escapaveis(network):
 
 
 def coleta(root):
-    idx = indexar(root)
+    idx = index_runs(root)
     pares = []                                  # um registro por (cenario, politica)
     trend = defaultdict(lambda: defaultdict(list))   # policy -> kind -> [C_trend]
     hop = dict(trocou=[], manteve=[])           # C_trend do port_hopping por efeito

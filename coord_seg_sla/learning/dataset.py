@@ -40,29 +40,24 @@ def discover(roots):
     return found
 
 
-def _classes(folder):
-    """Limiares de SLA calibrados do run (vêm do 00 usado naquela execução)."""
-    return json.loads((folder / "manifest.json").read_text(encoding="utf8"))["scenario"].get("classes")
+def _pair_key(meta):
+    return (meta["scenario"]["id"], meta.get("repetition", 0),
+            json.dumps(meta["scenario"].get("classes"), sort_keys=True))
 
 
 def paired(found):
-    """Cenários com AD e A0 completos E calibrados com os mesmos limiares: {id: (ads, a0)}.
-
-    Se o 00 foi regerado (p.ex. reexecução em outra máquina), há várias cópias do A0 com
-    limiares diferentes; o AD só pode ser pareado com o A0 do mesmo `classes`, senão a
-    comparação mistura margens de SLA calibradas de formas distintas. Os ADs sem A0 do
-    mesmo `classes` ficam de fora.
-    """
+    """Todos os pares AD/A0 da mesma repetição e calibração, agrupados por cenário."""
     out = {}
-    for sid, v in sorted(found.items()):
-        if not (v.get("AD") and v.get("A0")):
-            continue
-        ads = sorted(v["AD"])
-        for a0 in sorted(v["A0"]):
-            match = [ad for ad in ads if _classes(ad) == _classes(a0)]
-            if match:
-                out[sid] = (match, a0)
-                break
+    for sid, variants in found.items():
+        controls = {}
+        for folder in sorted(variants.get("A0", [])):
+            meta = json.loads((folder / "manifest.json").read_text())
+            controls.setdefault(_pair_key(meta), folder)
+        for ad in sorted(variants.get("AD", [])):
+            meta = json.loads((ad / "manifest.json").read_text())
+            a0 = controls.get(_pair_key(meta))
+            if a0 is not None:
+                out.setdefault(sid, []).append((ad, a0))
     return out
 
 
@@ -80,14 +75,14 @@ def split_by_scenario(ids, fractions=(0.70, 0.10, 0.20), seed=0):
 def build_episode(ad_folder, a0_folder=None, config=RewardConfig()):
     """Constrói um episódio AD. Com `a0_folder`, o retorno é relativo ao A0 (padrão)."""
     frames, previous, targets, catalogs = load_episode(ad_folder, with_catalog=True)
-    scenario, rows = load_run(ad_folder)
-    scenario = scenario["scenario"]
+    ad_meta, rows = load_run(ad_folder)
+    scenario = ad_meta["scenario"]
     terms = episode_rewards(scenario, rows, config)
     rewards = terms["reward"]
     if a0_folder is not None:
         a0_meta, a0_rows = load_run(a0_folder)
-        if a0_meta["scenario"]["id"] != scenario["id"]:
-            raise ValueError("A0 de outro cenário")
+        if _pair_key(a0_meta) != _pair_key(ad_meta):
+            raise ValueError("A0 de outro cenário, repetição ou calibração")
         rewards = relative_rewards(terms, episode_rewards(a0_meta["scenario"], a0_rows, config))
     if len(rewards) != len(targets):
         raise ValueError("Recompensas e alvos desalinhados")
@@ -99,8 +94,7 @@ def build_split(pairs, ids, config=RewardConfig(), relative=True):
     """Episódios de todos os AD dos cenários `ids`; ignora os que falham ao carregar."""
     episodes, skipped = [], []
     for sid in ids:
-        ads, a0 = pairs[sid]
-        for folder in ads:
+        for folder, a0 in pairs[sid]:
             try:
                 episodes.append(build_episode(folder, a0 if relative else None, config))
             except (ValueError, KeyError) as error:

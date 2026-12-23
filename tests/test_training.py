@@ -112,11 +112,11 @@ def runs(tmp_path):
 def test_discover_pairing_and_episode(runs):
     pairs = paired(discover([runs]))
     assert sorted(pairs) == [f"s{k}" for k in range(6)]
-    ads, a0 = pairs["s0"]
-    episode = build_episode(ads[0], a0)
+    ad, a0 = pairs["s0"][0]
+    episode = build_episode(ad, a0)
     assert len(episode.frames) == len(episode.targets) == len(episode.catalogs) == 5
     assert len(episode.returns) == 5 and episode.targets[-1] == episode.catalogs[-1][0]
-    absolute = build_episode(ads[0])
+    absolute = build_episode(ad)
     assert not torch.allclose(absolute.returns, episode.returns)
 
 
@@ -150,9 +150,28 @@ def test_pareamento_exige_mesma_calibracao(runs):
     meta["scenario"]["classes"]["a"]["tolerable_latency_s"] = 0.5
     manifest.write_text(json.dumps(meta))
     pairs = paired(discover([runs]))
-    ads, a0 = pairs["s1"]
+    _, a0 = pairs["s1"][0]
     assert "0copia" not in str(a0) and json.loads((a0 / "manifest.json").read_text()) == json.loads(
         (src / "pronto" / "manifest.json").read_text())
     # se só existir o A0 com calibração diferente, o cenário sai do pareamento
     shutil.rmtree(src)
     assert "s1" not in paired(discover([runs]))
+
+
+def test_repetitions_use_their_own_control(runs):
+    import shutil
+    for variant in ("AD", "A0"):
+        source = runs / f"s0-{variant}-x-r0"
+        for rep in (1, 2):
+            copy = runs / f"s0-{variant}-x-r{rep}"
+            shutil.copytree(source, copy)
+            manifest = copy / "pronto" / "manifest.json"
+            meta = json.loads(manifest.read_text())
+            meta["repetition"] = rep
+            manifest.write_text(json.dumps(meta))
+    pairs = paired(discover([runs]))
+    assert len(pairs["s0"]) == 3
+    for ad, a0 in pairs["s0"]:
+        assert ad.parent.name[-2:] == a0.parent.name[-2:]
+    episodes, skipped = build_split(pairs, ["s0"])
+    assert len(episodes) == 3 and not skipped

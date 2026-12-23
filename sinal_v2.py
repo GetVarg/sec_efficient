@@ -15,11 +15,10 @@ Uso:   python sinal_v2.py runs_v2 runs        (lado a lado: v2 e depois v1)
 So depende de numpy alem do proprio pacote.
 """
 
-import json
 import math
 import sys
 from collections import defaultdict
-from pathlib import Path
+from coord_seg_sla.metrics.pairing import index_runs
 
 import numpy as np
 
@@ -28,18 +27,6 @@ from coord_seg_sla.learning.reward import (RewardConfig, containment, episode_re
 
 CFG = RewardConfig()
 SEVERE = -5.0   # margem "ruim" para medicao ausente, ao montar features
-
-
-def mapa_de_runs(root):
-    """id do cenario -> {variante: pasta pronto}."""
-    runs = defaultdict(dict)
-    for manifest in Path(root).glob("**/pronto/manifest.json"):
-        try:
-            meta = json.loads(manifest.read_text(encoding="utf8"))
-        except Exception:
-            continue
-        runs[meta["scenario"]["id"]][meta.get("variant")] = manifest.parent
-    return runs
 
 
 def agregados_sla(observation):
@@ -67,35 +54,36 @@ def features_estado(scenario, row, kinds_idx):
 
 
 def coleta(root):
-    runs = mapa_de_runs(root)
+    runs = index_runs(root)
     rhos, pares = [], 0
     dano_por_acao = defaultdict(list)
     kinds_idx = {}
     X, rtg, y = [], [], []
-    for sid, vmap in runs.items():
-        if "AD" not in vmap or "A0" not in vmap:
+    for slot in runs.values():
+        if slot["A0"] is None:
             continue
-        try:
-            meta_ad, rows_ad = load_run(vmap["AD"])
-            meta_a0, rows_a0 = load_run(vmap["A0"])
-            if len(rows_ad) < 2 or len(rows_ad) != len(rows_a0):
+        for _, ad_folder in slot["AD"]:
+            try:
+                meta_ad, rows_ad = load_run(ad_folder)
+                meta_a0, rows_a0 = load_run(slot["A0"])
+                if len(rows_ad) < 2 or len(rows_ad) != len(rows_a0):
+                    continue
+                t_ad = episode_rewards(meta_ad["scenario"], rows_ad, CFG)
+                t_a0 = episode_rewards(meta_a0["scenario"], rows_a0, CFG)
+            except Exception:
                 continue
-            t_ad = episode_rewards(meta_ad["scenario"], rows_ad, CFG)
-            t_a0 = episode_rewards(meta_a0["scenario"], rows_a0, CFG)
-        except Exception:
-            continue
-        pares += 1
-        rho = containment(t_ad, t_a0)
-        if rho is not None:
-            rhos.append(rho)
-        rel_rtg = returns_to_go([a - b for a, b in zip(t_ad["reward"], t_a0["reward"])])
-        sc = meta_ad["scenario"]
-        for i in range(1, len(rows_ad)):
-            kind = rows_ad[i]["action"]["action_type"].partition(":")[0]
-            dano_por_acao[kind].append(t_ad["c_mag"][i - 1] + t_ad["c_dur"][i - 1])
-            X.append(features_estado(sc, rows_ad[i - 1], kinds_idx))
-            rtg.append(rel_rtg[i - 1])
-            y.append(kind)
+            pares += 1
+            rho = containment(t_ad, t_a0)
+            if rho is not None:
+                rhos.append(rho)
+            rel_rtg = returns_to_go([a - b for a, b in zip(t_ad["reward"], t_a0["reward"])])
+            sc = meta_ad["scenario"]
+            for i in range(1, len(rows_ad)):
+                kind = rows_ad[i]["action"]["action_type"].partition(":")[0]
+                dano_por_acao[kind].append(t_ad["c_mag"][i - 1] + t_ad["c_dur"][i - 1])
+                X.append(features_estado(sc, rows_ad[i - 1], kinds_idx))
+                rtg.append(rel_rtg[i - 1])
+                y.append(kind)
     return dict(root=root, pares=pares, rhos=rhos, dano_por_acao=dano_por_acao,
                 X=np.array(X, float), rtg=np.array(rtg, float), y=y)
 
