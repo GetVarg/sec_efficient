@@ -41,20 +41,24 @@ def main():
             break
         processed += 1
         published = []
+        # 00 (controle limpo) e A0 (ataque sem defesa) rodam UMA vez (rep 0):
+        # a politica "nothing" nao decide, entao repetir so captura ruido de ambiente.
+        clean, calibrated = clean_reference(
+            args.output, instance, scenario, timing, args.cfg, 0
+        )
+        published.append(clean)
+        print(clean)
+        folder = collect(args.output, instance, calibrated, timing, args.cfg,
+                         "nothing", 0, attack=True)
+        published.append(folder)
+        print(folder)
+        # AD (mixture) roda --repetitions vezes: cada run decide diferente
+        # (o seed da politica inclui a repeticao), logo sao trajetorias distintas.
         for repetition in range(args.repetitions):
-            clean, calibrated = clean_reference(
-                args.output, instance, scenario, timing, args.cfg, repetition
-            )
-            published.append(clean)
-            print(clean)
-            for name, attack in (
-                ("nothing", True),
-                ("mixture", True),
-            ):
-                folder = collect(args.output, instance, calibrated, timing, args.cfg,
-                                 name, repetition, attack=attack)
-                published.append(folder)
-                print(folder)
+            folder = collect(args.output, instance, calibrated, timing, args.cfg,
+                             "mixture", repetition, attack=True)
+            published.append(folder)
+            print(folder)
         if args.results_destination:
             export_results(published, args.results_destination)
 
