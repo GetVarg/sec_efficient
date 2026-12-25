@@ -61,7 +61,7 @@ def clean_reference(root, instance, scenario, timing, cfg, repetition):
     return folder, manifest["scenario"]
 
 
-def collect(root, instance, scenario, timing, cfg, name, repetition=0, *, attack=False):
+def collect(root, instance, scenario, timing, cfg, name, repetition=0, *, attack=False, agent=None):
     from coord_seg_sla.net.smart_env_base import SmartEnv
 
     if scenario.get("schema", 1) == 2:   # dataset v2: ambiente próprio (o v1 segue intocado)
@@ -82,15 +82,23 @@ def collect(root, instance, scenario, timing, cfg, name, repetition=0, *, attack
         env = SmartEnv(instance, scenario, timing, cfg, stage, variant)
         seed = scenario["seed"]
         realization = derive_seed(seed, repetition, "realization")
-        policy = Policy(
+        policy = None if agent is not None else Policy(
             name, env.valid_actions, derive_seed(seed, repetition, "policy")
         )
+
+        def _resources():
+            net = env.fabric
+            return dict(bandwidth_mbps=dict(net.bandwidth), paths=dict(net.paths),
+                        replicas={g: s.active for g, s in net.services.items()})
 
         def episode():
             observation = env.reset(seed, realization)
             done = False
             while not done:
-                action = policy.choose(observation)
+                if agent is not None:
+                    action = agent.choose(observation, _resources(), list(env.valid_actions()))
+                else:
+                    action = policy.choose(observation)
                 observation, _, done, record = env.step(action)
                 yield record
 

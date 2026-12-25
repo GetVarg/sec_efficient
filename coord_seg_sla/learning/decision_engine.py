@@ -51,13 +51,23 @@ class DTPolicy:
         return action_indices({"entity_index": action.entity_index,
                                "action_type": action.action_type}, self.names)
 
+    @staticmethod
+    def _as_dict(observation):
+        """Aceita tanto o dict do treino quanto o objeto Observation do ambiente vivo."""
+        if isinstance(observation, dict):
+            return observation
+        return {"entity_type": observation.entity_type, "kpi": observation.kpi,
+                "sla": observation.sla, "mask": observation.mask,
+                "attack_detected": observation.attack_detected,
+                "sla_percentiles": getattr(observation, "sla_percentiles", {})}
+
     @torch.no_grad()
     def choose(self, observation, resources, options):
         """observation: dict com kpi/sla/entity_type/mask/attack_detected/sla_percentiles.
         resources: dict do estado (paths, bandwidth_mbps, replicas, ...).
         options: lista de Action viáveis (env.valid_actions()). Retorna uma Action."""
         frame = frame_from_record(self.scenario,
-                                  {"observation": observation, "resources": resources})
+                                  {"observation": self._as_dict(observation), "resources": resources})
         self.frames.append(frame)
         candidates = [self._entry(opt) for opt in options]
         if not candidates:
