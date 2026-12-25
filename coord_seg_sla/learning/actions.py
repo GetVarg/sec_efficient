@@ -5,12 +5,19 @@ KINDS = ("NOTHING", "rollback", "bw_increase", "bw_decrease", "redirect",
 
 
 def action_indices(action, names):
-    """Retorna tipo, entidade e destino com índices locais ao episódio."""
+    """Decodifica a ação. Fiel ao dado gravado (schema 3): src e dst são índices
+    inteiros já no espaço do frame (grupos, depois enlaces); no redirect, um destino
+    numérico é o índice da rota candidata do grupo, usado como gravado. O caminho por
+    nome de classe (len(names)+índice) é mantido para o v1/feasible_actions."""
     kind, _, destination = action["action_type"].partition(":")
     source = action["entity_index"]
-    if source is not None and not 0 <= source < 2 * len(names):
+    if source is not None and source < 0:
         raise ValueError("Entidade de ação fora do episódio")
-    target = len(names) + names.index(destination) if kind == "redirect" else None
+    if kind == "redirect":
+        target = (int(destination) if destination.lstrip("-").isdigit()
+                  else len(names) + names.index(destination))
+    else:
+        target = None
     return KINDS.index(kind), source, target
 
 

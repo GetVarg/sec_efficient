@@ -45,17 +45,26 @@ def _pair_key(meta):
             json.dumps(meta["scenario"].get("classes"), sort_keys=True))
 
 
+def _cal_key(meta):
+    return (meta["scenario"]["id"],
+            json.dumps(meta["scenario"].get("classes"), sort_keys=True))
+
+
 def paired(found):
-    """Todos os pares AD/A0 da mesma repetição e calibração, agrupados por cenário."""
+    """Pares AD/A0 por cenário. Cada repetição AD é pareada ao A0 da MESMA
+    calibração (mesmo cenário e classes). Como há um único A0 por cenário, as 3
+    repetições AD entram no treino; o par da mesma repetição é usado quando existe."""
     out = {}
     for sid, variants in found.items():
         controls = {}
+        controls_cal = {}
         for folder in sorted(variants.get("A0", [])):
             meta = json.loads((folder / "manifest.json").read_text())
             controls.setdefault(_pair_key(meta), folder)
+            controls_cal.setdefault(_cal_key(meta), folder)
         for ad in sorted(variants.get("AD", [])):
             meta = json.loads((ad / "manifest.json").read_text())
-            a0 = controls.get(_pair_key(meta))
+            a0 = controls.get(_pair_key(meta)) or controls_cal.get(_cal_key(meta))
             if a0 is not None:
                 out.setdefault(sid, []).append((ad, a0))
     return out
@@ -81,8 +90,8 @@ def build_episode(ad_folder, a0_folder=None, config=RewardConfig()):
     rewards = terms["reward"]
     if a0_folder is not None:
         a0_meta, a0_rows = load_run(a0_folder)
-        if _pair_key(a0_meta) != _pair_key(ad_meta):
-            raise ValueError("A0 de outro cenário, repetição ou calibração")
+        if _cal_key(a0_meta) != _cal_key(ad_meta):
+            raise ValueError("A0 de outro cenário ou calibração")
         rewards = relative_rewards(terms, episode_rewards(a0_meta["scenario"], a0_rows, config))
     if len(rewards) != len(targets):
         raise ValueError("Recompensas e alvos desalinhados")

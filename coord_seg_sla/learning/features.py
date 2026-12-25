@@ -36,6 +36,62 @@ def _tensor(rows):
                         dtype=torch.float32)
 
 
+def _frame_v2(scenario, obs, resources, epsilon):
+    """Extração v2: grafo bipartido grupos x enlaces em topologia geral multi-enlace.
+
+    Grupos: os mesmos 42 campos do v1. Enlaces: 7 campos recalculados da incidência
+    das rotas ativas (a linha kpi do enlace no dado v2 é placeholder). Arestas =
+    máscara da rota ativa; as alternativas são o complemento (bipartido completo),
+    como o GraphLayer espera.
+    """
+    names = sorted(scenario["classes"])
+    n_groups = obs["entity_type"].count("HOST_GROUP")
+    n_links = obs["entity_type"].count("LINK")
+    expected = ["HOST_GROUP"] * n_groups + ["LINK"] * n_links
+    if obs["entity_type"] != expected or not all(obs["mask"]):
+        raise ValueError("Esperadas entidades reais na ordem do coletor (grupos, depois enlaces)")
+    if n_groups != len(names):
+        raise ValueError("Número de grupos difere do número de classes")
+    link_list = scenario["network"]["links"]
+    if n_links != len(link_list):
+        raise ValueError("Número de enlaces na observação difere da topologia")
+    pair_to_link = {}
+    for idx, link in enumerate(link_list):
+        pair_to_link[(link["a"], link["b"])] = idx
+        pair_to_link[(link["b"], link["a"])] = idx
+    group_routes = scenario["network"]["groups"]
+    counts = Counter(host["default_path_switch"] for host in scenario["topology"].values())
+    edges = torch.zeros(n_groups, n_links, dtype=torch.bool)
+    groups, rates = [], []
+    for i, name in enumerate(names):
+        kpi = obs["kpi"][i]
+        threshold = scenario["classes"][name]
+        limits = [threshold["tolerable_" + metric] for metric in METRICS]
+        margins = obs["sla"][i][1:4]
+        relative = [m / (limit or epsilon) for m, limit in zip(margins, limits)]
+        stats = obs.get("sla_percentiles", {}).get(name, {})
+        percentiles = [stats.get(metric, {}).get(stat) for metric in METRICS[:2] for stat in STATS]
+        active = resources["replicas"][name]
+        pool = 1 + scenario["reserve"]
+        groups.append([counts[name], *kpi[:12], *percentiles, kpi[27],
+                       *(threshold["sla_class"] == cls for cls in CLASSES),
+                       *limits, *margins, *relative, obs["attack_detected"][i], kpi[14],
+                       kpi[12], active, pool - active, (pool - active) / pool])
+        rates.append(counts[name] * kpi[10])
+        route = group_routes[name]["paths"][resources["paths"][name]]
+        for a, b in zip(route, route[1:]):
+            edges[i, pair_to_link[(a, b)]] = True
+    links = []
+    for j in range(n_links):
+        clients = edges[:, j].nonzero().flatten().tolist()
+        rate = sum(rates[g] for g in clients)
+        capacity = resources["bandwidth_mbps"][link_list[j]["name"]] * 1e6
+        links.append([capacity, 10e6, rate, (rate / capacity) if capacity else 0.0,
+                      max(0.0, capacity - rate), len(clients),
+                      sum(counts[names[g]] for g in clients)])
+    return Frame(_tensor(groups), _tensor(links), edges)
+
+
 def frame_from_record(scenario, row, epsilon=1e-8):
     """Recebe uma linha decodificada e o cenário do manifesto da mesma run.
 
@@ -46,10 +102,7 @@ def frame_from_record(scenario, row, epsilon=1e-8):
         raise ValueError("Referência de margem inválida")
     obs, resources = row["observation"], row["resources"]
     if scenario.get("schema", 1) != 1:
-        raise NotImplementedError(
-            "Cenário do dataset v2 (schema 2): a extração de atributos ainda é a do v1 "
-            "(um enlace por grupo). Generalize features/actions antes de treinar no v2."
-        )
+        return _frame_v2(scenario, obs, resources, epsilon)
     names = sorted(scenario["classes"])
     expected_types = ["HOST_GROUP"] * len(names) + ["LINK"] * len(names)
     if obs["entity_type"] != expected_types or not all(obs["mask"]):

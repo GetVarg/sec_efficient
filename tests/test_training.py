@@ -175,3 +175,54 @@ def test_repetitions_use_their_own_control(runs):
         assert ad.parent.name[-2:] == a0.parent.name[-2:]
     episodes, skipped = build_split(pairs, ["s0"])
     assert len(episodes) == 3 and not skipped
+
+
+# --- Extração v2: topologia geral multi-enlace -------------------------------
+
+def _mini_scenario_v2():
+    classes = {"g1": {"sla_class": "padrao", "tolerable_latency_s": 0.3,
+                      "tolerable_jitter_s": 0.02, "tolerable_loss": 0.02},
+               "g2": {"sla_class": "critico", "tolerable_latency_s": 0.2,
+                      "tolerable_jitter_s": 0.01, "tolerable_loss": 0.005}}
+    net = {"links": [{"name": "a-c", "a": "a", "b": "c", "bw": 10.0},
+                     {"name": "c-e", "a": "c", "b": "e", "bw": 10.0},
+                     {"name": "a2-c", "a": "a2", "b": "c", "bw": 5.0}],
+           "groups": {"g1": {"paths": [["a", "c", "e"]]},
+                      "g2": {"paths": [["a2", "c", "e"]]}}}
+    topo = {f"h{i}": {"default_path_switch": ("g1" if i < 3 else "g2")} for i in range(5)}
+    return {"schema": 2, "classes": classes, "network": net, "topology": topo, "reserve": 2}
+
+
+def _mini_obs_v2():
+    return {"entity_type": ["HOST_GROUP", "HOST_GROUP", "LINK", "LINK", "LINK"],
+            "mask": [True] * 5, "kpi": [[0.1] * 29 for _ in range(5)],
+            "sla": [[0, 0.05, 0.05, 0.05] for _ in range(5)],
+            "attack_detected": [0] * 5, "sla_percentiles": {}}
+
+
+def test_frame_v2_bipartido_multi_enlace():
+    """O frame v2 monta grupos (42), enlaces (7) e a máscara de rota ativa correta."""
+    from coord_seg_sla.learning.features import frame_from_record
+    res = {"paths": {"g1": 0, "g2": 0},
+           "bandwidth_mbps": {"a-c": 10.0, "c-e": 10.0, "a2-c": 5.0},
+           "replicas": {"g1": 1, "g2": 1}}
+    fr = frame_from_record(_mini_scenario_v2(),
+                           {"observation": _mini_obs_v2(), "resources": res})
+    assert tuple(fr.groups.shape) == (2, 42)
+    assert tuple(fr.links.shape) == (3, 7)
+    assert tuple(fr.active_edges.shape) == (2, 3)
+    # g1 roteia por a-c(0) e c-e(1); g2 por a2-c(2) e c-e(1)
+    assert fr.active_edges[0].tolist() == [True, True, False]
+    assert fr.active_edges[1].tolist() == [False, True, True]
+
+
+def test_action_indices_fiel_ao_dado():
+    """redirect numérico = índice de rota (como gravado); src passa direto; nome = v1."""
+    from coord_seg_sla.learning.actions import action_indices, KINDS
+    names = ["g1", "g2"]
+    assert action_indices({"entity_index": 0, "action_type": "redirect:1"}, names) \
+        == (KINDS.index("redirect"), 0, 1)
+    assert action_indices({"entity_index": 9, "action_type": "bw_decrease"}, names) \
+        == (KINDS.index("bw_decrease"), 9, None)
+    assert action_indices({"entity_index": 0, "action_type": "redirect:g2"}, names) \
+        == (KINDS.index("redirect"), 0, len(names) + 1)
