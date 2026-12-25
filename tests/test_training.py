@@ -226,3 +226,26 @@ def test_action_indices_fiel_ao_dado():
         == (KINDS.index("bw_decrease"), 9, None)
     assert action_indices({"entity_index": 0, "action_type": "redirect:g2"}, names) \
         == (KINDS.index("redirect"), 0, len(names) + 1)
+
+
+def test_decision_engine_escolhe_acao_valida():
+    """DTPolicy monta o frame, pontua o catálogo e escolhe uma ação viável."""
+    import torch
+    from coord_seg_sla.core.types import Action
+    from coord_seg_sla.learning.features import frame_from_record
+    from coord_seg_sla.learning.model import ManagementTransformer
+    from coord_seg_sla.learning.decision_engine import DTPolicy
+    scenario = _mini_scenario_v2()
+    obs = _mini_obs_v2()
+    res = {"paths": {"g1": 0, "g2": 0},
+           "bandwidth_mbps": {"a-c": 10.0, "c-e": 10.0, "a2-c": 5.0},
+           "replicas": {"g1": 1, "g2": 1}}
+    frame = frame_from_record(scenario, {"observation": obs, "resources": res})
+    model = ManagementTransformer()
+    model.group_scale.fit(frame.groups)
+    model.link_scale.fit(frame.links)
+    model.fit_returns(torch.zeros(4))
+    pol = DTPolicy(model, scenario, target_return=0.0)
+    options = [Action(None, "NOTHING"), Action(0, "port_hopping"), Action(0, "redirect:1")]
+    chosen = pol.choose(obs, res, options)
+    assert chosen in options
