@@ -28,6 +28,8 @@ def main():
     parser.add_argument("--batch-size", type=int, default=8)
     parser.add_argument("--patience", type=int)
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--width", type=int, default=48)
+    parser.add_argument("--heads", type=int, default=4)
     parser.add_argument("--lam-op", type=float, default=0.15)
     parser.add_argument("--rollback-bonus", type=float, default=0.05)
     parser.add_argument("--absolute", action="store_true", help="retorno absoluto em vez de relativo ao A0")
@@ -51,7 +53,7 @@ def main():
             print("  ignorado:", folder, reason)
 
     torch.manual_seed(args.seed)
-    model = ManagementTransformer()
+    model = ManagementTransformer(width=args.width, heads=args.heads)
     fit_scales(model, data["train"])  # as escalas são ajustadas na CPU, antes de mover o modelo
     model.to(args.device)
     print("dispositivo:", args.device)
