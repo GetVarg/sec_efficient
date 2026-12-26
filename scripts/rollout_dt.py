@@ -3,7 +3,7 @@
 Para cada cenário de teste (não coletado), publica:
   - 00  (controle limpo, calibra o SLA),
   - A0  (ataque sem defesa, o contrafactual para o retorno relativo),
-  - DT  (ataque + decisão do modelo), `--repetitions` vezes.
+  - DT  (ataque + decisão do modelo), `--repetitions` vezes (com `--epsilon` para ε-greedy).
 
 Paralelize entre máquinas como no run_simulation: cada worker pega uma fatia
 (`--worker-global-id` / `--num-workers-global`). Precisa de Mininet/OVS (roda na
@@ -41,10 +41,13 @@ def main():
     p.add_argument("--rtg", type=float, required=True, help="retorno-alvo (um percentil dos retornos de treino)")
     p.add_argument("--mode", choices=["dt", "bc"], default="dt", help="dt condiciona no RTG; bc não")
     p.add_argument("--repetitions", type=int, default=1)
+    p.add_argument("--epsilon", type=float, default=0.0,
+                   help="prob. de ação aleatória na geração (ε-greedy; 0 = só DT)")
     p.add_argument("--limit", type=int, help="processa só os N primeiros (para debugar poucos casos)")
     args = p.parse_args()
-    if not 0 <= args.worker_global_id < args.num_workers_global or args.repetitions < 1:
-        p.error("Partição ou repetições inválidas")
+    if (not 0 <= args.worker_global_id < args.num_workers_global
+            or args.repetitions < 1 or not 0.0 <= args.epsilon <= 1.0):
+        p.error("Partição, repetições ou epsilon inválidos")
 
     timing = yaml.safe_load(args.timing.read_text())
     instance = Instance(args.instance)
@@ -68,7 +71,8 @@ def main():
         print(a0)
         # DT/BC como decision engine:
         for repetition in range(args.repetitions):
-            agent = DTPolicy(model, calibrated, target_return=args.rtg, conditioned=conditioned)
+            agent = DTPolicy(model, calibrated, target_return=args.rtg, conditioned=conditioned,
+                             epsilon=args.epsilon, seed=index * 1000 + repetition)
             folder = collect(args.output, instance, calibrated, timing, args.cfg,
                              args.mode, repetition, attack=True, agent=agent)
             print(folder)

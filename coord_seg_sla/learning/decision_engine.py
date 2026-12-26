@@ -2,7 +2,8 @@
 
 A política mantém o histórico de janelas (frames) e das ações escolhidas, e a cada
 decisão pontua o catálogo viável do ambiente (as mesmas tuplas (tipo, origem, destino)
-de `Action.catalog_entry()`), condicionada a um retorno-alvo (RTG). Escolhe por argmax.
+de `Action.catalog_entry()`), condicionada a um retorno-alvo (RTG). Escolhe por argmax
+(ou, com `epsilon` > 0, explora: com probabilidade epsilon pega uma ação viável aleatória).
 
 Integração: no rollout, o laço do ambiente deve chamar `choose(observation, resources,
 options)` a cada passo — `observation` e `resources` são o estado atual do SmartEnv e
@@ -11,6 +12,8 @@ options)` a cada passo — `observation` e `resources` são o estado atual do Sm
 Isto é a camada de inferência (sem Mininet). O rollout real roda numa máquina com
 Mininet, plugando esta política no mesmo laço que `run_simulation` usa para a heurística.
 """
+import random
+
 import torch
 
 from coord_seg_sla.learning.actions import action_indices
@@ -36,12 +39,15 @@ class DTPolicy:
     retornos de treino; varrer alguns na validação). conditioned=False reproduz o BC.
     """
 
-    def __init__(self, model, scenario, target_return=0.0, conditioned=True, device="cpu"):
+    def __init__(self, model, scenario, target_return=0.0, conditioned=True, device="cpu",
+                 epsilon=0.0, seed=None):
         self.model = model
         self.scenario = scenario
         self.target = float(target_return)
         self.conditioned = conditioned
         self.device = device
+        self.epsilon = float(epsilon)      # prob. de ação aleatória (ε-greedy na geração)
+        self._rng = random.Random(seed)
         self.names = sorted(scenario["classes"])
         self.frames = []
         self.previous = [_IDLE]  # ação anterior do primeiro frame = NOTHING
@@ -65,20 +71,26 @@ class DTPolicy:
     def choose(self, observation, resources, options):
         """observation: dict com kpi/sla/entity_type/mask/attack_detected/sla_percentiles.
         resources: dict do estado (paths, bandwidth_mbps, replicas, ...).
-        options: lista de Action viáveis (env.valid_actions()). Retorna uma Action."""
+        options: lista de Action viáveis (env.valid_actions()). Retorna uma Action.
+
+        Com epsilon > 0, com probabilidade epsilon devolve uma ação viável ALEATÓRIA
+        (exploração ε-greedy na geração); caso contrário, o argmax do DT."""
         frame = frame_from_record(self.scenario,
                                   {"observation": self._as_dict(observation), "resources": resources})
         self.frames.append(frame)
         candidates = [self._entry(opt) for opt in options]
         if not candidates:
             raise ValueError("Catálogo viável vazio")
-        previous = self.previous[:len(self.frames)]
-        returns = None
-        if self.conditioned:
-            returns = torch.full((len(self.frames),), self.target, device=self.device)
-        embeddings = self.model([f for f in self.frames], previous, returns)
-        logits = self.model.score_actions(embeddings[-1], candidates)
-        pick = int(logits.argmax().item())
+        if self.epsilon and self._rng.random() < self.epsilon:
+            pick = self._rng.randrange(len(options))      # exploração: ação viável aleatória
+        else:
+            previous = self.previous[:len(self.frames)]
+            returns = None
+            if self.conditioned:
+                returns = torch.full((len(self.frames),), self.target, device=self.device)
+            embeddings = self.model([f for f in self.frames], previous, returns)
+            logits = self.model.score_actions(embeddings[-1], candidates)
+            pick = int(logits.argmax().item())
         chosen = options[pick]
         self.previous.append(candidates[pick])  # vira a ação anterior do próximo frame
         return chosen

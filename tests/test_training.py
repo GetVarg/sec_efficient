@@ -249,3 +249,19 @@ def test_decision_engine_escolhe_acao_valida():
     options = [Action(None, "NOTHING"), Action(0, "port_hopping"), Action(0, "redirect:1")]
     chosen = pol.choose(obs, res, options)
     assert chosen in options
+
+
+def test_decision_engine_epsilon_explora_sem_modelo():
+    """epsilon=1.0: escolha aleatória (nem toca o modelo) e reprodutível pela seed."""
+    from coord_seg_sla.core.types import Action
+    from coord_seg_sla.learning.decision_engine import DTPolicy
+    scenario = _mini_scenario_v2()
+    obs = _mini_obs_v2()
+    res = {"paths": {"g1": 0, "g2": 0},
+           "bandwidth_mbps": {"a-c": 10.0, "c-e": 10.0, "a2-c": 5.0},
+           "replicas": {"g1": 1, "g2": 1}}
+    options = [Action(None, "NOTHING"), Action(0, "port_hopping"), Action(0, "redirect:1")]
+    # model=None: se explorar de fato, nunca chama o modelo; mesma seed -> mesma escolha
+    a = DTPolicy(None, scenario, epsilon=1.0, seed=7).choose(obs, res, options)
+    b = DTPolicy(None, scenario, epsilon=1.0, seed=7).choose(obs, res, options)
+    assert a in options and a is b
