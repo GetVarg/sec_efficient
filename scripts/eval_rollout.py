@@ -64,6 +64,8 @@ def main():
     ap.add_argument("--lam-op", nargs="+", type=float, default=[0.15, 0.10, 0.05, 0.0],
                     help="valores de λ_op a varrer (recalcula o retorno dos mesmos runs)")
     ap.add_argument("--reps", type=int, default=10000)
+    ap.add_argument("--top-k", type=int, default=None,
+                    help="por cenário, usa só as K reps de maior retorno (ranqueadas no λ_op mais baixo)")
     args = ap.parse_args()
 
     a0, policies = {}, collections.defaultdict(list)
@@ -86,6 +88,16 @@ def main():
         pares = [(sid, f) for sid, f in policies[name] if sid in a0]
         if not pares:
             continue
+        if args.top_k:  # por cenário, fica só com as K reps de maior retorno (λ_op mais baixo)
+            cfg_rank = _config(min(args.lam_op))
+            por_cenario = collections.defaultdict(list)
+            for sid, f in pares:
+                ret = sum(relative_rewards(_terms(f, cfg_rank), _terms(a0[sid], cfg_rank)))
+                por_cenario[sid].append((ret, f))
+            pares = []
+            for sid, lst in por_cenario.items():
+                lst.sort(key=lambda par: par[0], reverse=True)
+                pares += [(sid, f) for _, f in lst[:args.top_k]]
         # termos por cenário para cada λ_op (recalcula a recompensa dos mesmos runs)
         rhos = []
         por_lam = {lam: [] for lam in args.lam_op}
