@@ -6,8 +6,11 @@ política:
   - retorno relativo ao A0 = soma de relative_rewards(política, A0) (seção 5.4),
     varrendo λ_op (o custo operacional) para separar custo de contenção;
   - ρ = containment(política, A0) (contenção do dano de SLA, H3) — independe de λ_op;
-  - a distribuição dos retornos (percentis) e a fração que supera o A0.
-Agrega por bootstrap pareado por cenário (IC 95%).
+  - a distribuição dos retornos (percentis) e a fração de runs que supera o A0.
+Conta TODAS as reps (uma por run), então `n` é o nº de runs, não de cenários. O
+bootstrap (IC 95%) reamostra por run; com várias reps do mesmo cenário elas são
+correlacionadas, então o IC fica um pouco otimista — use-o como referência, não como
+teste rigoroso.
 
 Uso:
     PYTHONPATH="$PWD" python eval_rollout.py runs_dt
@@ -63,7 +66,7 @@ def main():
     ap.add_argument("--reps", type=int, default=10000)
     args = ap.parse_args()
 
-    a0, policies = {}, collections.defaultdict(dict)
+    a0, policies = {}, collections.defaultdict(list)
     for root in map(Path, args.roots):
         for folder in sorted(root.glob("**/pronto")):
             info = _parse(folder.parent)
@@ -73,14 +76,14 @@ def main():
             if variant == "A0" and name == "nothing":
                 a0[sid] = folder
             elif variant == "AD":
-                policies[name][sid] = folder
+                policies[name].append((sid, folder))  # TODAS as reps (uma por run)
 
     print(f"cenários com A0: {len(a0)}")
-    print(f"políticas: {dict((k, len(v)) for k, v in policies.items())}\n")
+    print(f"runs por política: {dict((k, len(v)) for k, v in policies.items())}\n")
 
     base = _config(args.lam_op[0])
     for name in sorted(policies):
-        pares = [(sid, f) for sid, f in policies[name].items() if sid in a0]
+        pares = [(sid, f) for sid, f in policies[name] if sid in a0]
         if not pares:
             continue
         # termos por cenário para cada λ_op (recalcula a recompensa dos mesmos runs)
