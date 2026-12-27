@@ -172,7 +172,10 @@ def run_queue(args, scenarios, total, budget):
                 exhausted = True
             else:                            # 'wait': há trabalho, mas nada cabe agora
                 waits = waits + 1 if not running else 0
-                if waits >= 20:              # parado e sem nada rodando: o resto não cabe aqui
+                if args.wait:                # persiste: espera a RAM liberar (um job por vez quando apertar)
+                    if waits and waits % 20 == 0:
+                        print("nada cabe agora; aguardando RAM liberar (--wait)...")
+                elif waits >= 20:            # parado e sem nada rodando: o resto não cabe aqui
                     print("o que sobrou na fila não cabe nesta máquina; encerrando")
                     exhausted = True
                 break
@@ -201,6 +204,8 @@ def main():
     parser.add_argument("--id-base", type=int, default=0,
                         help="primeiro id de instância (w<id>_); use outra faixa se outra coleta roda na mesma máquina")
     parser.add_argument("--poll", type=float, default=3.0, help="intervalo de verificação (s)")
+    parser.add_argument("--wait", action="store_true",
+                        help="em vez de encerrar quando nada cabe na RAM, continua esperando a RAM liberar (modo fila)")
     parser.add_argument("--of", type=int, default=1, help="nº total de máquinas (shards)")
     parser.add_argument("--shard", type=int, default=0, help="índice desta máquina (0..of-1)")
     parser.add_argument(
