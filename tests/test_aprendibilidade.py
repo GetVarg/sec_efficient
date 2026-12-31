@@ -39,7 +39,19 @@ def test_carregar_pareia_com_o_a0(tmp_path):
     _run(w, "s1", "AD", "mixture", ATAQUE[:1] + [(6, 0.05, 0.05, 0.0)] * 3, rep=1, acao="bw_increase:a")
     _run(w, "s1", "AD", "dt", ATAQUE, rep=0)
     runs = carregar([tmp_path], ["mixture"])
+    assert [r["politica"] for r in runs if not r["analise"]] == ["dt"]     # lido só para medir o ruído
+    runs = [r for r in runs if r["analise"]]
     por = {r["rep0"]: r for r in runs}
     assert len(runs) == 2 and por[True]["y"] == 0 and por[True]["dominante"] == "NOTHING"
     assert por[False]["y"] > 0 and por[False]["dominante"] == "bw_increase"
     assert por[False]["cont"][TIPOS.index("bw_increase")] == 3
+
+
+def test_ruido_vem_dos_parados_de_qualquer_politica():
+    runs = _sintetico(0.6)
+    for r in runs:
+        r["analise"] = True
+    sem = [dict(r, politica="dt", analise=False, dominante="NOTHING", cont=[0] * len(TIPOS)) for r in runs[:30]]
+    mix = [r for r in runs if r["dominante"] != "NOTHING"]
+    m = analisar(mix + sem, perms=20)
+    assert m["parados"] == 30 and m["n"] == len(mix) and m["dp_ruido"] == m["dp_ruido"]   # não é nan

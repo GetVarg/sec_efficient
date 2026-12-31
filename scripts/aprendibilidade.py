@@ -54,7 +54,10 @@ def _acoes(rows):
 
 
 def carregar(roots, politicas=None, cfg=CFG):
-    """Lista de runs AD: sid, ataque, rep0, y, contagens por tipo, dominante."""
+    """Lista de runs AD: sid, ataque, rep0, y, contagens por tipo, dominante.
+
+    Lê todas as políticas; `politicas` só marca quais entram na análise (campo `analise`). Os runs
+    que não agiram, de qualquer política, servem de medida do ruído (são o A0 rodado de novo)."""
     a0, ads = {}, []
     for root in map(Path, roots):
         for pronto in sorted(root.glob("**/pronto")):
@@ -64,7 +67,7 @@ def carregar(roots, politicas=None, cfg=CFG):
             sid, variante, nome, rep = info
             if variante == "A0" and nome == "nothing" and rep == "r0":
                 a0[sid] = pronto
-            elif variante == "AD" and (not politicas or nome in politicas):
+            elif variante == "AD":
                 ads.append((sid, nome, int(rep.lstrip("r")), pronto))
     base, runs = {}, []
     for sid, nome, rep, pasta in ads:
@@ -79,7 +82,7 @@ def carregar(roots, politicas=None, cfg=CFG):
         acoes = _acoes(rows)
         cont = collections.Counter(a for a in acoes if a != "NOTHING")
         dom = max(sorted(cont), key=lambda k: cont[k]) if cont else "NOTHING"
-        runs.append(dict(sid=sid, politica=nome, rep0=rep == 0,
+        runs.append(dict(sid=sid, politica=nome, rep0=rep == 0, analise=not politicas or nome in politicas,
                          ataque=str((cen.get("strata") or {}).get("attack_type")),
                          y=sum(episode_rewards(cen, rows, cfg)["sla"]) - sla_a0,
                          cont=[cont.get(k, 0) for k in TIPOS], dominante=dom))
@@ -137,18 +140,40 @@ def folds_por_cenario(runs, k=5, seed=0):
     return np.array([f[r["sid"]] for r in runs])
 
 
+LAMBDAS = (1.0, 10.0, 100.0, 1000.0)   # encolhimento da ridge; com pouco dado e sem sinal, o grande vence
+
+
+def _lambda_interno(x, y, grupos, k=4):
+    """Escolhe o λ por validação cruzada DENTRO do treino (por cenário): o teste nunca participa."""
+    melhor, erro_min = LAMBDAS[0], float("inf")
+    ids = sorted(set(grupos))
+    fold = {g: i % k for i, g in enumerate(ids)}
+    f = np.array([fold[g] for g in grupos])
+    for lam in LAMBDAS:
+        erro = 0.0
+        for i in range(k):
+            tr, te = f != i, f == i
+            if te.any() and tr.any():
+                erro += float(((y[te] - x[te] @ _ajusta(x[tr], y[tr], lam)) ** 2).sum())
+        if erro < erro_min:
+            melhor, erro_min = lam, erro
+    return melhor
+
+
 def r2_fora(runs, cont=None, k=5, seed=0):
     """R² incremental das ações, fora da amostra: 1 − SSE(contexto+ações)/SSE(contexto)."""
     y = np.array([r["y"] for r in runs])
     x0, x = matrizes(runs, cont)
     f = folds_por_cenario(runs, k, seed)
+    grupos = [r["sid"] for r in runs]
     sse0 = sse1 = 0.0
     for i in range(k):
         tr, te = f != i, f == i
         if not te.any() or not tr.any():
             continue
+        lam = _lambda_interno(x[tr], y[tr], [g for g, t in zip(grupos, tr) if t])
         sse0 += float(((y[te] - x0[te] @ _ajusta(x0[tr], y[tr])) ** 2).sum())
-        sse1 += float(((y[te] - x[te] @ _ajusta(x[tr], y[tr])) ** 2).sum())
+        sse1 += float(((y[te] - x[te] @ _ajusta(x[tr], y[tr], lam)) ** 2).sum())
     return 1.0 - sse1 / sse0 if sse0 > 0 else float("nan")
 
 
@@ -193,9 +218,10 @@ def embaralhar(runs, rng):
 
 
 # ---------------------------------------------------------------- relatório
-def analisar(runs, gemeos=(), perms=200, seed=0):
+def analisar(todos, gemeos=(), perms=200, seed=0):
+    runs = [r for r in todos if r.get("analise", True)]
     y = [r["y"] for r in runs]
-    parados = [r for r in runs if r["dominante"] == "NOTHING"]
+    parados = [r for r in todos if r["dominante"] == "NOTHING"]
     # ruído: runs que não agiram, centrados por grupo (rep0 / rep≥1), + gêmeos se houver
     res = []
     for g in (True, False):
@@ -223,7 +249,8 @@ def analisar(runs, gemeos=(), perms=200, seed=0):
     p_r2 = (1 + sum(v >= r2 for v in nulo_r2)) / (1 + len(nulo_r2))
     nulo_g = [v for v in nulo_g if v == v]
     p_g = (1 + sum(v >= ganho for v in nulo_g)) / (1 + len(nulo_g)) if ganho == ganho else 1.0
-    return dict(n=len(runs), cenarios=len({r["sid"] for r in runs}), parados=len(parados), n_gemeos=len(gemeos),
+    return dict(n=len(runs), cenarios=len({r["sid"] for r in runs}), parados=len(parados),
+                parados_pol=dict(collections.Counter(r["politica"] for r in parados)), n_gemeos=len(gemeos),
                 dp_ruido=var_ruido ** 0.5, dp_y=var_y ** 0.5, teto=teto, r2=r2,
                 r2_nulo95=sorted(nulo_r2)[int(0.95 * (len(nulo_r2) - 1))] if nulo_r2 else float("nan"),
                 p_r2=p_r2, ganho=ganho, n_seg=n_seg, n_nao=n_nao,
@@ -255,7 +282,8 @@ def tabela_acoes(runs, dp_ruido):
 def relatorio(runs, m):
     v = veredito(m)
     return "\n".join([
-        f"runs AD: {m['n']} em {m['cenarios']} cenários | sem ação (ruído): {m['parados']} | gêmeos: {m['n_gemeos']}",
+        f"runs AD analisados: {m['n']} em {m['cenarios']} cenários | gêmeos: {m['n_gemeos']}",
+        f"runs sem nenhuma ação (medem o ruído): {m['parados']} {m.get('parados_pol', '')}",
         "",
         "1. TETO PELO RUÍDO",
         f"   dp do ruído (mesma ação, de novo)        {m['dp_ruido']:.3f}",
@@ -274,7 +302,7 @@ def relatorio(runs, m):
          "NÃO": "as ações não explicam o resultado além do ruído — o modelo aprenderia ruído"}[v],
         "",
         "EFEITO POR AÇÃO (no próprio dado; ÷ ruído = quantos 'ruídos' o efeito vale)",
-        tabela_acoes(runs, m["dp_ruido"]),
+        tabela_acoes([r for r in runs if r.get("analise", True)], m["dp_ruido"]),
     ])
 
 
@@ -286,13 +314,16 @@ def main(argv=None):
     p.add_argument("--perms", type=int, default=200)
     args = p.parse_args(argv)
     runs = carregar(args.roots, args.politica)
-    if len({r["sid"] for r in runs}) < 10:
-        print(f"poucos cenários ({len({r['sid'] for r in runs})}) — precisa de pelo menos 10")
+    analise = [r for r in runs if r["analise"]]
+    if len({r["sid"] for r in analise}) < 10:
+        print(f"poucos cenários ({len({r['sid'] for r in analise})}) — precisa de pelo menos 10")
         return
-    politicas = collections.Counter(r["politica"] for r in runs)
+    politicas = collections.Counter(r["politica"] for r in analise)
     print("políticas:", dict(politicas))
-    if set(politicas) - {"mixture"}:
-        print("aviso: há políticas que olham o estado — a ação fica confundida com a gravidade (use --politica mixture)")
+    print("aviso: a mixture é 30% aleatória e 70% regras que reagem ao estado (alerta, margem) — parte do efeito"
+          " de cada ação fica confundida com a gravidade da situação")
+    print(f"poder: com {len({r['sid'] for r in analise})} cenários só efeitos grandes aparecem "
+          "(~150 cenários para um efeito do tamanho do ruído; ~400 para metade)")
     gemeos = ruido_gemeos(args.roots[0], args.gemeos) if args.gemeos else []
     m = analisar(runs, gemeos, args.perms)
     print(relatorio(runs, m))
