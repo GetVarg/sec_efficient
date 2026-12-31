@@ -113,7 +113,37 @@ def varrer(caminho, ips_relevantes, ips_contar=(), protos=None):
     return total, menor, relevantes, {socket.inet_ntoa(k): v for k, v in cont.items()}
 
 
-def read_kpis_rapido(edge_capture, client_capture, endpoints, duration, atacantes=()):
+_POOL = None
+
+
+def _pool():
+    """Dois processos de trabalho, criados uma vez por simulação (forkserver: sem herdar threads)."""
+    global _POOL
+    if _POOL is None:
+        import multiprocessing
+        from concurrent.futures import ProcessPoolExecutor
+        _POOL = ProcessPoolExecutor(max_workers=2, mp_context=multiprocessing.get_context("forkserver"))
+    return _POOL
+
+
+def varrer_as_duas(edge_capture, client_capture, ips, atacantes, paralelo=True):
+    """Varre as duas capturas ao mesmo tempo, em dois processos (resultado idêntico ao sequencial: cada
+    varredura é uma função pura do arquivo). Qualquer falha do paralelo → sequencial."""
+    if paralelo:
+        try:
+            pool = _pool()
+            fe = pool.submit(varrer, str(edge_capture), ips, list(atacantes), PROTOS_USADOS)
+            fc = pool.submit(varrer, str(client_capture), ips, [], PROTOS_USADOS)
+            return fe.result(), fc.result()
+        except NaoSuportado:
+            raise
+        except Exception:                      # processo de trabalho indisponível: segue sem paralelo
+            pass
+    return (varrer(edge_capture, ips, atacantes, PROTOS_USADOS),
+            varrer(client_capture, ips, (), PROTOS_USADOS))
+
+
+def read_kpis_rapido(edge_capture, client_capture, endpoints, duration, atacantes=(), paralelo=True):
     """Mesmo resultado de `kpis.read_kpis(...)` + `kpis.count_from(edge, atacantes)`, muito mais rápido.
 
     Levanta NaoSuportado se alguma captura sair do caso simples (aí use o caminho antigo)."""
@@ -125,8 +155,8 @@ def read_kpis_rapido(edge_capture, client_capture, endpoints, duration, atacante
     ips = {ip for ip, _ in endpoints.values()}
     # só TCP/ICMP dos clientes são dissecados: latência, jitter e vazão do SMART filtram `TCP in packet`,
     # então o tráfego UDP (D-ITG) e o flood não mudam nenhum número — só custavam tempo
-    tot_e, menor_e, rel_e, contagem = varrer(edge_capture, ips, atacantes, PROTOS_USADOS)
-    tot_c, menor_c, rel_c, _ = varrer(client_capture, ips, (), PROTOS_USADOS)
+    (tot_e, menor_e, rel_e, contagem), (tot_c, menor_c, rel_c, _) = varrer_as_duas(
+        edge_capture, client_capture, ips, atacantes, paralelo)
     if tot_e + tot_c == 0:
         raise ValueError("Captura sem pacotes para medir")
     origem = min(t for t in (menor_e, menor_c) if t is not None)

@@ -94,3 +94,12 @@ def test_validador_compara_janela_guardada(tmp_path, monkeypatch, capsys):
         endpoints={"h1": ["10.0.0.1", "10.254.0.1"]}, atacantes=["10.253.0.1"], duration=2.5)))
     assert main([str(tmp_path / "v")]) == 0
     assert "1/1 janelas iguais" in capsys.readouterr().out
+
+
+def test_paralelo_igual_ao_sequencial(tmp_path, monkeypatch):
+    monkeypatch.setattr(kpis, "calculator", _calc_falsa)
+    edge, cli = _capturas(tmp_path)
+    endpoints = {"h1": ("10.0.0.1", "10.254.0.1"), "h2": ("10.0.0.2", "10.254.0.2")}
+    seq = read_kpis_rapido(edge, cli, endpoints, 2.5, ["10.253.0.1"], paralelo=False)
+    par = read_kpis_rapido(edge, cli, endpoints, 2.5, ["10.253.0.1"], paralelo=True)
+    assert par == seq == (kpis.read_kpis(edge, cli, endpoints, 2.5), kpis.count_from(edge, ["10.253.0.1"]))

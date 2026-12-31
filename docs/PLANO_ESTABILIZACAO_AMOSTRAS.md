@@ -356,3 +356,16 @@ C5 fidelidade, C6 ritmo de 10 s estourado em < 10% das janelas.
 `configs/step_timing_rapido.yaml` atualizado. Atenção ao C6: os 2,5 s de folga incluem fechar/abrir as
 capturas (dumpcap, que demora mais com muitas interfaces), processar, decidir e aplicar a ação; se o ritmo
 estourar em ≥ 10% das janelas nos cenários grandes, a folga sobe (p.ex. 3 s) — registrado aqui antes de ver.
+
+### 8.8 Validade científica das mudanças de processamento (31/12, 17h30)
+- **Leitura rápida e paralela das capturas:** é trocar a implementação de uma conta por outra que dá o MESMO
+  resultado (cada varredura é função pura do arquivo; as duas capturas são lidas em dois processos). Não muda
+  o que é medido. Evidência: igualdade valor a valor em capturas reais (`validar_processamento.py`, 6/6 janelas
+  do 00 na BOOK; falta janela com ataque) e em testes sintéticos com a calculadora original do SMART.
+- **O que muda o experimento é o intervalo entre janelas** (de ~10–90 s, dependente do tamanho da topologia e da
+  carga da máquina, para 5 s fixos). Isso é mudança de protocolo, assumida e reportada: o período de controle
+  passa a ser um parâmetro definido do MDP (observação a cada 5 s, janela de 2,5 s) em vez de um artefato da
+  implementação correlacionado com o tamanho da rede — o que reduz um confundimento. O cumprimento do ritmo é
+  medido em cada janela (`cadence_late_s`, critério C6) e o ataque continuar visível é verificado (C4).
+- **Consequência:** o v3 com a `rapido` não é comparável ao v2 nem aos runs já feitos do v3 com a `trafego`;
+  não se misturam. Critérios do mini-piloto fixados antes (8.7).
