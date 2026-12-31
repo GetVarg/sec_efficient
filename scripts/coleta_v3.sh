@@ -30,6 +30,7 @@ case "$(hostname)" in
   pedro-300E5M-300E5L*)              MAQ=mint35; SLOTS=1; ORDEM=small; FILA="local:$REPO_CENTRAL" ;;
   *) echo "máquina desconhecida: $(hostname) — esperava BOOK, pc4 ou mint35"; exit 1 ;;
 esac
+export PYTHONUNBUFFERED=1           # linhas do escalonador ([lança]/[fim]) aparecem no log na hora
 export SUDO_USER="${SUDO_USER:-pedro}"   # a fila é acessada por ssh como pedro, mesmo rodando como root
 
 fila_status() {
