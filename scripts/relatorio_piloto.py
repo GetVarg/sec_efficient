@@ -172,12 +172,15 @@ class Relatorio:
         self.p(f"| {cod} | {nome} | {valor}{ic_txt} | {limite} | **{estado}** | {detalhe} |")
 
 
-def gerar(medidas, duracoes, n_cenarios_500=500, reps_por_cenario=6, maquinas=3):
+def gerar(medidas, duracoes, n_cenarios_500=500, reps_por_cenario=6, maquinas=3, nova="estavel"):
+    global NOVA
+    NOVA = nova
     R = Relatorio()
     base, nova, orig = medidas.get(BASE, []), medidas.get(NOVA, []), medidas.get(ORIGINAL, [])
     R.p("# Relatório do piloto de estabilização")
     R.p()
-    R.p(f"Cenários completos (4 runs: 00 e A0 em gêmeos): atual={len(orig)}, continua={len(base)}, estavel={len(nova)}.")
+    R.p("Cenários completos (4 runs: 00 e A0 em gêmeos): " + ", ".join(
+        f"{c}={len(m)}" for c, m in medidas.items() if m) + f". **Config avaliada: '{NOVA}'** (contra a '{BASE}').")
     comuns = sorted({r["sid"] for r in base} & {r["sid"] for r in nova})
     R.p(f"Comparações entre configs usam só os **{len(comuns)} cenários** completos nas duas.")
     if len(comuns) < 3:
@@ -190,7 +193,7 @@ def gerar(medidas, duracoes, n_cenarios_500=500, reps_por_cenario=6, maquinas=3)
         "diferença média por janela entre os gêmeos do A0.")
     R.p("\n| config | cenários | ruído 00 (dp) | ruído A0 (dp) | Δ por janela 00 | antes | durante | depois |")
     R.p("|---|---|---|---|---|---|---|---|")
-    for c in (ORIGINAL, "continua_manha", BASE, NOVA):
+    for c in [ORIGINAL, "continua_manha", BASE] + [x for x in ("estavel", "trafego") if x != NOVA] + [NOVA]:
         m = [r for r in medidas.get(c, []) if r["sid"] in comuns]
         if not m:
             continue
@@ -198,7 +201,7 @@ def gerar(medidas, duracoes, n_cenarios_500=500, reps_por_cenario=6, maquinas=3)
         R.p(f"| {c} | {len(m)} | {_dp([r['ruido_00'] for r in m]):.3f} | {_dp([r['ruido_a0'] for r in m]):.3f} | "
             f"{statistics.mean(j00):.3f} | {_media_fase(m, 'antes'):.3f} | {_media_fase(m, 'durante'):.3f} | "
             f"{_media_fase(m, 'depois'):.3f} |")
-    R.p("\n### Por cenário (|ruído| entre gêmeos: continua → estavel)")
+    R.p(f"\n### Por cenário (|ruído| entre gêmeos: {BASE} → {NOVA})")
     R.p("\n| cenário | ataque | perfil | rede | máquina | 00 | A0 |")
     R.p("|---|---|---|---|---|---|---|")
     pb, pn = {r["sid"]: r for r in base}, {r["sid"]: r for r in nova}
@@ -208,7 +211,7 @@ def gerar(medidas, duracoes, n_cenarios_500=500, reps_por_cenario=6, maquinas=3)
             f"{abs(b['ruido_00']):.2f} → {abs(n['ruido_00']):.2f} | {abs(b['ruido_a0']):.2f} → {abs(n['ruido_a0']):.2f} |")
     melhores = sum(abs(pn[s]["ruido_00"]) + abs(pn[s]["ruido_a0"]) < abs(pb[s]["ruido_00"]) + abs(pb[s]["ruido_a0"])
                    for s in comuns)
-    R.p(f"\nGêmeos mais parecidos na 'estavel' em **{melhores}/{len(comuns)}** cenários.")
+    R.p(f"\nGêmeos mais parecidos na '{NOVA}' em **{melhores}/{len(comuns)}** cenários.")
     if medidas.get("continua_manha"):
         R.p("\n'continua_manha' = a mesma config 'continua' rodada de manhã; a diferença entre ela e a "
             "'continua' (rodada agora, intercalada com a 'estavel') mostra quanto o horário/estado da máquina pesa.")
@@ -216,7 +219,7 @@ def gerar(medidas, duracoes, n_cenarios_500=500, reps_por_cenario=6, maquinas=3)
         grupos = collections.defaultdict(list)
         for s in comuns:
             grupos[str(pn[s][chave])[:14]].append(s)
-        R.p(f"\nPor {rotulo} (média de |ruído 00| + |ruído A0|, continua → estavel): " + "; ".join(
+        R.p(f"\nPor {rotulo} (média de |ruído 00| + |ruído A0|, {BASE} → {NOVA}): " + "; ".join(
             f"{g} (n={len(v)}): {statistics.mean(abs(pb[s]['ruido_00']) + abs(pb[s]['ruido_a0']) for s in v):.2f} → "
             f"{statistics.mean(abs(pn[s]['ruido_00']) + abs(pn[s]['ruido_a0']) for s in v):.2f}"
             for g, v in sorted(grupos.items())))
@@ -276,37 +279,40 @@ def gerar(medidas, duracoes, n_cenarios_500=500, reps_por_cenario=6, maquinas=3)
     est_00 = lambda m: _dp([r["ruido_00"] for r in m])
     ok = lambda v, cond: None if v != v else cond     # nan → sem dado
     pt, ic, _ = razao_ic(base, nova, est_00)
-    R.criterio("C1", "ruído 00: estavel / continua", f"{pt:.2f}", ic, f"≤ {LIMITES['ruido00_razao']}",
+    R.criterio("C1", f"ruído 00: {NOVA} / {BASE}", f"{pt:.2f}", ic, f"≤ {LIMITES['ruido00_razao']}",
                ok(pt, pt <= LIMITES["ruido00_razao"]), ic[1] < 1.0, "IC superior < 1 = melhora real")
     pt, ic, _ = razao_ic(base, nova, lambda m: _media_fase(m, "depois"))
-    R.criterio("C2", "Δ por janela depois do ataque: estavel / continua", f"{pt:.2f}", ic,
+    R.criterio("C2", f"Δ por janela depois do ataque: {NOVA} / {BASE}", f"{pt:.2f}", ic,
                f"≤ {LIMITES['depois_razao']}", ok(pt, pt <= LIMITES["depois_razao"]), ic[1] < 1.0)
     for fase in ("antes", "durante"):
         pt, ic, _ = razao_ic(base, nova, lambda m, f=fase: _media_fase(m, f))
-        R.criterio("C3", f"Δ por janela {fase} do ataque: estavel / continua", f"{pt:.2f}", ic,
+        R.criterio("C3", f"Δ por janela {fase} do ataque: {NOVA} / {BASE}", f"{pt:.2f}", ic,
                    f"≤ {LIMITES['nao_piora']}", ok(pt, pt <= LIMITES["nao_piora"]), True)
     sb = statistics.median(r["sinal"] for r in base if r["sid"] in comuns)
     sn = statistics.median(r["sinal"] for r in nova if r["sid"] in comuns)
     razao_sinal = sn / sb if sb > 0 else float("nan")
-    R.criterio("C4", "sinal do ataque: estavel / continua", f"{razao_sinal:.2f}", None,
+    R.criterio("C4", f"sinal do ataque: {NOVA} / {BASE}", f"{razao_sinal:.2f}", None,
                f"≥ {LIMITES['sinal_min']}", ok(razao_sinal, razao_sinal >= LIMITES["sinal_min"]), True,
                "" if sb > 0 else "sinal da 'continua' ≤ 0: sem referência")
     if ORIGINAL in fid and NOVA in fid:
         for k, rot in (("lat", "latência de base do 00"), ("util", "utilização de base do 00")):
             o, n = fid[ORIGINAL][k], fid[NOVA][k]
             desvio = abs(n / o - 1) if o else float("nan")
-            R.criterio("C5", f"{rot}: estavel vs atual", f"{desvio:.0%}", None, f"≤ {LIMITES['fidelidade']:.0%}",
+            R.criterio("C5", f"{rot}: {NOVA} vs atual", f"{desvio:.0%}", None, f"≤ {LIMITES['fidelidade']:.0%}",
                        ok(desvio, desvio <= LIMITES["fidelidade"]), True)
     if NOVA in fid:
         R.criterio("C5", "janelas sem resposta da sonda", f"{fid[NOVA]['vazias']:.1%}", None,
                    f"< {LIMITES['vazias_max']:.0%}", fid[NOVA]["vazias"] < LIMITES["vazias_max"], True)
         atr = fid[NOVA]["atraso"]
-        R.criterio("C6", "ritmo fixo estourado", "sem dado" if atr is None else f"{atr:.1%}", None,
-                   f"< {LIMITES['atraso_max']:.0%}", None if atr is None else atr < LIMITES["atraso_max"], True)
+        if atr is not None:            # só se aplica a configs com ritmo fixo
+            R.criterio("C6", "ritmo fixo estourado", f"{atr:.1%}", None,
+                       f"< {LIMITES['atraso_max']:.0%}", atr < LIMITES["atraso_max"], True)
+        else:
+            R.p(f"| C6 | ritmo fixo | não se aplica ('{NOVA}' não usa ritmo fixo) | | — | |")
 
     estados = [e for _, e in R.criterios]
     if all(e == "PASSA" for e in estados):
-        veredito = "VAI — coletar os 500 com a config 'estavel'"
+        veredito = f"VAI — coletar os 500 com a config '{NOVA}'"
     elif not any(e == "FALHA" for e in estados):
         veredito = ("AMPLIAR O PILOTO — nada falhou, mas há critério no limite ou sem dado "
                     "(rodar mais 10 cenários antes de decidir)")
@@ -350,11 +356,12 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("roots", nargs="+")
     ap.add_argument("--saida", default="relatorio_piloto.md")
+    ap.add_argument("--nova", default="estavel", help="config avaliada contra a 'continua' (estavel, trafego)")
     ap.add_argument("--resumo", action="store_true",
                     help="na tela, só a tabela de ruído, os critérios e o veredito (o arquivo sai completo)")
     args = ap.parse_args(argv)
     medidas, duracoes = carregar(args.roots)
-    rel = gerar(medidas, duracoes)
+    rel = gerar(medidas, duracoes, nova=args.nova)
     texto = "\n".join(rel.linhas)
     print(resumir(rel.linhas) if args.resumo else texto)
     Path(args.saida).write_text(texto + "\n", encoding="utf8")

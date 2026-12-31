@@ -6,6 +6,7 @@ em cada configuração de execução:
     atual     — como sempre foi (configs/step_timing.yaml)
     continua  — sonda de SLA aberta uma vez por episódio (step_timing_persistente.yaml)
     estavel   — sonda contínua + tráfego legítimo contínuo + ritmo fixo entre janelas (step_timing_estavel.yaml)
+    trafego   — sonda contínua + tráfego legítimo contínuo, SEM ritmo fixo (step_timing_trafego.yaml)
 
     runs_piloto/<config>/A e /B — cada uma com 00 (r0) e A0 (r0)
 
@@ -31,7 +32,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIGS = {"atual": "configs/step_timing.yaml", "continua": "configs/step_timing_persistente.yaml",
-           "estavel": "configs/step_timing_estavel.yaml"}
+           "estavel": "configs/step_timing_estavel.yaml", "trafego": "configs/step_timing_trafego.yaml"}
 # pastas guardadas de rodadas anteriores (não são rodadas de novo; entram só na análise)
 ARQUIVADAS = ("continua_manha",)
 
@@ -92,6 +93,10 @@ def cmd_rodar(args):
     if "estavel" in timings and not (timings["estavel"].get("traffic_mode") == "continuous"
                                      and timings["estavel"].get("fixed_cadence")):
         raise SystemExit("configs/step_timing_estavel.yaml sem traffic_mode: continuous / fixed_cadence")
+    if "trafego" in timings and not (timings["trafego"].get("traffic_mode") == "continuous"
+                                     and timings["trafego"].get("probe_mode") == "persistent"
+                                     and not timings["trafego"].get("fixed_cadence")):
+        raise SystemExit("configs/step_timing_trafego.yaml: esperado sonda contínua + tráfego contínuo, sem ritmo fixo")
     instance = Instance(args.instance)
     for scenario in bank(Path(args.scenarios)):
         if scenario["id"] not in ids:

@@ -46,10 +46,12 @@ def test_rodar_faz_quatro_gemeos_por_cenario(tmp_path, monkeypatch):
     ids = tmp_path / "ids.json"
     ids.write_text(json.dumps({"test_ids": [sid]}))
     main(["rodar", "--ids", str(ids), "--cfg", "x", "--output", str(tmp_path / "out")])
-    assert len(chamadas) == 12 and limpezas == [0] * 6       # limpa antes de cada par 00/A0
+    assert len(chamadas) == 16 and limpezas == [0] * 8       # limpa antes de cada par 00/A0
     assert {(c[1].parent.name, c[1].name, c[2]) for c in chamadas} == {
         ("atual", "A", None), ("atual", "B", None), ("continua", "A", "persistent"), ("continua", "B", "persistent"),
-        ("estavel", "A", "persistent"), ("estavel", "B", "persistent")}
+        ("estavel", "A", "persistent"), ("estavel", "B", "persistent"),
+        ("trafego", "A", "persistent"), ("trafego", "B", "persistent")}
     chamadas.clear()
-    main(["rodar", "--ids", str(ids), "--cfg", "x", "--output", str(tmp_path / "out"), "--configs", "estavel"])
-    assert len(chamadas) == 4 and {c[1].parent.name for c in chamadas} == {"estavel"}
+    main(["rodar", "--ids", str(ids), "--cfg", "x", "--output", str(tmp_path / "out"), "--configs", "continua", "trafego"])
+    ordem = [c[1].parent.name for c in chamadas]
+    assert ordem == ["continua"] * 4 + ["trafego"] * 4        # intercaladas no mesmo cenário

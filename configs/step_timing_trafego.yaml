@@ -1,0 +1,9 @@
+capture_window_s: 2.5
+processing_budget_s: 5
+save_step_pcap: false
+# sonda de SLA aberta uma vez por episódio (mesmo padrão de pedidos); ver coord_seg_sla/net/probe.py
+probe_mode: persistent
+# tráfego legítimo (D-ITG) ligado o episódio inteiro, aquecido 2,5 s antes da primeira medição
+traffic_mode: continuous
+traffic_warmup_s: 2.5
+# sem ritmo fixo: na config 'estavel' ele alongou os intervalos sob ataque e piorou a fase de ataque

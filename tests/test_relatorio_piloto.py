@@ -25,14 +25,14 @@ def _fase_e_atraso(pasta, atraso):
         w.writerows(linhas)
 
 
-def _piloto(raiz, n=4):
+def _piloto(raiz, n=4, nova="estavel"):
     for k in range(n):
         sid = f"c{k}"
         for config, (b00, ba0) in {"atual": (RUIDOSO_00, RUIDOSO_A0), "continua": (RUIDOSO_00, RUIDOSO_A0),
-                                   "estavel": (LIMPO, ATAQUE)}.items():
+                                   nova: (LIMPO, ATAQUE)}.items():
             for gemeo, (l00, la0) in (("A", (LIMPO, ATAQUE)), ("B", (b00 if k % 2 else LIMPO, ba0))):
                 base = raiz / config / gemeo / "w0"
-                atraso = 0.0 if config == "estavel" else None
+                atraso = 0.0 if config == "estavel" else None      # só a 'estavel' tem ritmo fixo
                 for var, jan in (("00", l00), ("A0", la0)):
                     p = _run(base, sid, var, "nothing", jan)
                     _extras(p, [[]] * 4, [1, 1, 1, 1])
@@ -69,3 +69,13 @@ def test_resumo_curto(tmp_path, capsys):
     out = capsys.readouterr().out
     assert "RUÍDO ENTRE GÊMEOS" in out and "CRITÉRIOS" in out and "Veredito" in out
     assert "## 3. Fidelidade" not in out and "## 3. Fidelidade" in (tmp_path / "r.md").read_text()
+
+
+def test_config_trafego_sem_ritmo_fixo(tmp_path):
+    _piloto(tmp_path / "runs_piloto", n=4, nova="trafego")
+    medidas, duracoes = carregar([tmp_path / "runs_piloto"])
+    rel = gerar(medidas, duracoes, nova="trafego")
+    assert "C6" not in dict(rel.criterios)                   # não se aplica: não conta contra
+    assert any("não se aplica" in l for l in rel.linhas)
+    assert dict(rel.criterios[:2]) == {"C1": "PASSA", "C2": "PASSA"}
+    assert any("trafego / continua" in l for l in rel.linhas)
