@@ -24,8 +24,10 @@ Três números, com critério FIXADO ANTES de ver o resultado:
 
 Veredito: APRENDÍVEL (R² > 0 e ganho > 0, ambos com p < 0,05), FRACO (só um dos dois) ou NÃO (nenhum).
 
-Cuidado: a política que gerou os dados deve escolher as ações (quase) ao acaso — com uma política que
-olha o estado (DT), a ação fica confundida com a gravidade do cenário. Use --politica mixture.
+Cuidado: a ação testada precisa ter sido escolhida ao acaso — com uma política que olha o estado (DT,
+regras), a ação fica confundida com a gravidade do cenário. Use --politica mixture. Nos dados que gravam
+o modo sorteado da mixture (`resources.policy_mode`, coleta v3), só as decisões do modo 'random' são
+testadas e as das regras entram como controle — efeito causal limpo.
 
 Uso (na BOOK):
     PYTHONPATH="$PWD" .venv/bin/python scripts/aprendibilidade.py ~/val_junto/* --politica mixture
@@ -80,12 +82,19 @@ def carregar(roots, politicas=None, cfg=CFG):
         cen, sla_a0 = base[sid]
         _, rows = load_run(pasta)
         acoes = _acoes(rows)
-        cont = collections.Counter(a for a in acoes if a != "NOTHING")
-        dom = max(sorted(cont), key=lambda k: cont[k]) if cont else "NOTHING"
+        modos = [(r.get("resources") or {}).get("policy_mode") for r in rows[1:]]
+        gravado = all(m is not None for m in modos)
+        # com o modo gravado: só as ações SORTEADAS ('random') são testadas; as das regras (que olham o
+        # estado) entram como controle. Sem o modo (dados antigos): todas as ações são testadas.
+        testadas = collections.Counter(a for a, m in zip(acoes, modos) if a != "NOTHING" and (not gravado or m == "random"))
+        controle = collections.Counter(a for a, m in zip(acoes, modos) if a != "NOTHING" and gravado and m != "random")
+        todas = collections.Counter(a for a in acoes if a != "NOTHING")
+        dom = max(sorted(testadas), key=lambda k: testadas[k]) if testadas else "NOTHING"
         runs.append(dict(sid=sid, politica=nome, rep0=rep == 0, analise=not politicas or nome in politicas,
                          ataque=str((cen.get("strata") or {}).get("attack_type")),
                          y=sum(episode_rewards(cen, rows, cfg)["sla"]) - sla_a0,
-                         cont=[cont.get(k, 0) for k in TIPOS], dominante=dom))
+                         cont=[testadas.get(k, 0) for k in TIPOS], controle=[controle.get(k, 0) for k in TIPOS],
+                         modo_gravado=gravado, agiu=bool(todas), dominante=dom))
     return runs
 
 
@@ -119,11 +128,14 @@ def matrizes(runs, cont=None):
     ataques, idx = _contexto(runs)
     cont = cont if cont is not None else [r["cont"] for r in runs]
     n, k = len(runs), len(TIPOS)
-    x0 = np.zeros((n, 2 * len(ataques)))
+    usa_controle = any(any(r.get("controle") or ()) for r in runs)
+    x0 = np.zeros((n, 2 * len(ataques) + (k * len(ataques) if usa_controle else 0)))
     xa = np.zeros((n, k * len(ataques)))
     for i, r in enumerate(runs):
         a = idx[r["ataque"]]
         x0[i, 2 * a + (0 if r["rep0"] else 1)] = 1.0
+        if usa_controle:                       # ações das regras: controle, não testadas
+            x0[i, 2 * len(ataques) + k * a:2 * len(ataques) + k * (a + 1)] = r["controle"]
         xa[i, k * a:k * (a + 1)] = cont[i]
     return x0, np.hstack([x0, xa])
 
@@ -221,7 +233,7 @@ def embaralhar(runs, rng):
 def analisar(todos, gemeos=(), perms=200, seed=0):
     runs = [r for r in todos if r.get("analise", True)]
     y = [r["y"] for r in runs]
-    parados = [r for r in todos if r["dominante"] == "NOTHING"]
+    parados = [r for r in todos if not r.get("agiu", r["dominante"] != "NOTHING")]
     # ruído: runs que não agiram, centrados por grupo (rep0 / rep≥1), + gêmeos se houver
     res = []
     for g in (True, False):
@@ -320,8 +332,11 @@ def main(argv=None):
         return
     politicas = collections.Counter(r["politica"] for r in analise)
     print("políticas:", dict(politicas))
-    print("aviso: a mixture é 30% aleatória e 70% regras que reagem ao estado (alerta, margem) — parte do efeito"
-          " de cada ação fica confundida com a gravidade da situação")
+    if all(r["modo_gravado"] for r in analise):
+        print("modo da mixture gravado: só as ações SORTEADAS são testadas (efeito causal); as das regras são controle")
+    else:
+        print("aviso: dados sem o modo da mixture gravado — a mixture é 30% aleatória e 70% regras que reagem ao"
+              " estado (alerta, margem); parte do efeito de cada ação fica confundida com a gravidade da situação")
     print(f"poder: com {len({r['sid'] for r in analise})} cenários só efeitos grandes aparecem "
           "(~150 cenários para um efeito do tamanho do ruído; ~400 para metade)")
     gemeos = ruido_gemeos(args.roots[0], args.gemeos) if args.gemeos else []

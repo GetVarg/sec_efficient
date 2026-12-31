@@ -53,6 +53,7 @@ check "run_simulation com gêmeos de controle" 'grep -q -- "--gemeos-frac" scrip
 check "schedule com --queue-dir"              'grep -q -- "--queue-dir" scripts/schedule.py'
 check "sonda contínua instalada"              'grep -q "def stream" coord_seg_sla/net/probe.py'
 check "tráfego contínuo instalado"            'grep -q "_start_continuous_traffic" coord_seg_sla/net/smart_network/fabric_base.py'
+check "modo da mixture gravado por passo"     'grep -q "policy_mode" coord_seg_sla/experiments/collector.py && grep -q "last_mode" coord_seg_sla/experiments/policies.py'
 check "código importa"                        '.venv/bin/python -c "import scripts.run_simulation, scripts.schedule, scripts.monitor_coleta" 2>/dev/null'
 check "snort.lua"                             '[ -f $CFG ]'
 check "piloto parado"                         '! pgrep -f "[p]iloto_gemeos" >/dev/null'

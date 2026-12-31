@@ -191,6 +191,9 @@ def test_runner_publishes_and_resumes_triplets(tmp_path, monkeypatch):
     assert meta["schema"] == 3 and row.reward is None
     assert row.valid_actions == [IDLE.catalog_entry()]
     assert "reward" not in (clean / "steps.csv").read_text().splitlines()[0].split(",")
+    assert row.resources["policy_mode"] == "nothing"
+    ad = next(records(next(tmp_path.glob("w*/*-AD-*/pronto")) / "steps.csv"))
+    assert ad.resources["policy_mode"] in MIX                 # de onde veio a ação do AD
     limit = meta["scenario"]["classes"][groups[0]]["tolerable_latency_s"]
     assert row.observation.sla[0][1] == pytest.approx(limit - 0.001)
     run_simulation.main()
@@ -199,3 +202,17 @@ def test_runner_publishes_and_resumes_triplets(tmp_path, monkeypatch):
 
 def test_mixture_weights():
     assert MIX == {"random": .30, "rules": .25, "capacity": .25, "rollback_aware": .20}
+
+
+def test_mixture_registra_o_modo_sorteado_sem_mudar_as_acoes(monkeypatch):
+    options = [IDLE, Action(0, "port_hopping"), Action(0, "replica_increase")]
+    obs = SimpleNamespace(sla=[[0, 1, 1, 1]], entity_type=["HOST_GROUP"], attack_detected=[1], mask=[1])
+    policy = Policy("mixture", lambda: options, 123)
+    modos = []
+    for _ in range(200):
+        policy.choose(obs)
+        modos.append(policy.last_mode)
+    assert set(modos) == set(MIX) and 0.2 < modos.count("random") / 200 < 0.4
+    p2 = Policy("mixture", lambda: options, 1)
+    monkeypatch.setattr(p2.rng, "choices", lambda *a, **k: ["rules"])
+    assert p2.choose(obs) == Action(0, "port_hopping") and p2.last_mode == "rules"

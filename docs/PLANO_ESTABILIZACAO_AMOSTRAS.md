@@ -273,3 +273,10 @@ pareada com controle "sem ação", 2 A0 por cenário) ou registrada como limita�
 Só com política que escolhe ao acaso (`--politica mixture`): com o DT a ação fica confundida com a gravidade.
 **Poder (simulado):** um efeito do tamanho do ruído (~0,3), concentrado numa ação e em metade dos
 ataques, é detectado com ~150 cenários; metade do ruído (~0,15) pede ~400. Com 50 cenários, só efeitos grandes.
+
+**Modo da mixture gravado (coleta v3).** A `mixture` sorteia a cada decisão um modo: `random` 30% (ação
+válida ao acaso), `rules` 25%, `capacity` 25% e `rollback_aware` 20% (os três últimos olham o estado:
+alerta do Snort, margens, piora). Em dados antigos isso não fica registrado, e a ação escolhida pelas
+regras se confunde com a gravidade da situação. A partir do v3 cada passo grava `resources.policy_mode`
+(sem mudar nenhuma decisão: o sorteio é o mesmo). O teste de aprendibilidade então testa **só as ações
+sorteadas** (efeito causal) e usa as das regras como controle no modelo base.

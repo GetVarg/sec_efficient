@@ -55,3 +55,22 @@ def test_ruido_vem_dos_parados_de_qualquer_politica():
     mix = [r for r in runs if r["dominante"] != "NOTHING"]
     m = analisar(mix + sem, perms=20)
     assert m["parados"] == 30 and m["n"] == len(mix) and m["dp_ruido"] == m["dp_ruido"]   # não é nan
+
+
+def test_com_modo_gravado_testa_so_as_sorteadas(tmp_path):
+    import csv, json
+    w = tmp_path / "w0"
+    _run(w, "s1", "A0", "nothing", ATAQUE)
+    pasta = _run(w, "s1", "AD", "mixture", ATAQUE[:1] + [(6, 0.05, 0.05, 0.0)] * 3, acao="bw_increase:a")
+    linhas = list(csv.DictReader((pasta / "steps.csv").open()))
+    for i, l in enumerate(linhas):                       # passo 1 sorteado; passos 2 e 3 vieram das regras
+        res = json.loads(l["resources"])
+        res["policy_mode"] = "random" if i == 1 else "rules"
+        l["resources"] = json.dumps(res)
+    with (pasta / "steps.csv").open("w", newline="") as f:
+        wr = csv.DictWriter(f, fieldnames=list(linhas[0]))
+        wr.writeheader()
+        wr.writerows(linhas)
+    r = carregar([tmp_path], ["mixture"])[0]
+    k = TIPOS.index("bw_increase")
+    assert r["modo_gravado"] and r["cont"][k] == 1 and r["controle"][k] == 2 and r["agiu"]

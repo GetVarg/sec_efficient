@@ -100,6 +100,8 @@ def collect(root, instance, scenario, timing, cfg, name, repetition=0, *, attack
                 else:
                     action = policy.choose(observation)
                 observation, _, done, record = env.step(action)
+                if policy is not None:   # de onde veio a ação: 'random' é sorteio puro; as regras olham o estado
+                    record.resources["policy_mode"] = policy.last_mode
                 yield record
 
         try:

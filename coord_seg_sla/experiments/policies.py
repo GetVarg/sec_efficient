@@ -13,14 +13,17 @@ class Policy:
         self.rng = random.Random(seed)
         self.last_action = IDLE
         self.previous_margins = {}
+        self.last_mode = None    # modo sorteado na última decisão (a mixture sorteia um por decisão)
 
     def choose(self, observation):
         options = self.actions()
         if self.name == "nothing":
+            self.last_mode = "nothing"
             return IDLE
         mode = self.name
         if mode == "mixture":
             mode = self.rng.choices(list(MIX), weights=list(MIX.values()))[0]
+        self.last_mode = mode
         margins = {i: tuple(row[1:]) for i, row in enumerate(observation.sla)
                    if observation.entity_type[i] == "HOST_GROUP" and observation.mask[i]}
         if mode == "random":
