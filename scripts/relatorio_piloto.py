@@ -185,6 +185,24 @@ def gerar(medidas, duracoes, n_cenarios_500=500, reps_por_cenario=6, maquinas=3,
     R.p(f"Comparações entre configs usam só os **{len(comuns)} cenários** completos nas duas.")
     if len(comuns) < 3:
         R.p("\n**Poucos cenários completos para decidir.** Deixe o piloto terminar.")
+        R.p("\n## 1. Ruído até agora (PRÉVIA — cada config nos cenários que ela já completou; "
+            "não são os mesmos cenários, então ainda não dá para comparar)")
+        R.p("\n| config | cenários | ruído 00 (dp) | ruído A0 (dp) | Δ por janela 00 | antes | durante | depois |")
+        R.p("|---|---|---|---|---|---|---|---|")
+        for c in [ORIGINAL, "continua_manha", BASE, "estavel", "trafego"]:
+            m = medidas.get(c, [])
+            if not m:
+                continue
+            j00 = [d for r in m for d in r["jan_00"]]
+            R.p(f"| {c} | {len(m)} | {_dp([r['ruido_00'] for r in m]):.3f} | {_dp([r['ruido_a0'] for r in m]):.3f} | "
+                f"{statistics.mean(j00):.3f} | {_media_fase(m, 'antes'):.3f} | {_media_fase(m, 'durante'):.3f} | "
+                f"{_media_fase(m, 'depois'):.3f} |")
+        pb, pn = {r["sid"]: r for r in base}, {r["sid"]: r for r in nova}
+        if comuns:
+            R.p(f"\nCenários já completos nas duas ({BASE} → {NOVA}), |ruído| entre gêmeos:")
+            for s in comuns:
+                R.p(f"- {s[:8]} {pn[s]['tipo']}/{pn[s]['tamanho']}: 00 {abs(pb[s]['ruido_00']):.2f} → "
+                    f"{abs(pn[s]['ruido_00']):.2f} | A0 {abs(pb[s]['ruido_a0']):.2f} → {abs(pn[s]['ruido_a0']):.2f}")
         return R
 
     # 1. reprodutibilidade
@@ -334,7 +352,10 @@ def resumir(linhas):
             out.append(l)
         elif l.startswith("## 1."):
             dentro = "ruido"
-            out.append("\nRUÍDO ENTRE GÊMEOS (menor = mais estável)")
+            out.append("\nRUÍDO ENTRE GÊMEOS (menor = mais estável)" + (" — PRÉVIA, cenários diferentes por config"
+                                                                         if "PRÉVIA" in l else ""))
+        elif dentro == "ruido" and (l.startswith("- ") or l.startswith("Cenários já completos")):
+            out.append(l)
         elif l.startswith("### ") or l.startswith("## 2.") or l.startswith("## 3.") or l.startswith("## 4."):
             dentro = None
         elif l.startswith("## Critérios"):

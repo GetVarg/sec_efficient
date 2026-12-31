@@ -79,3 +79,11 @@ def test_config_trafego_sem_ritmo_fixo(tmp_path):
     assert any("não se aplica" in l for l in rel.linhas)
     assert dict(rel.criterios[:2]) == {"C1": "PASSA", "C2": "PASSA"}
     assert any("trafego / continua" in l for l in rel.linhas)
+
+
+def test_previa_com_poucos_cenarios_mostra_ruido(tmp_path, capsys):
+    _piloto(tmp_path / "runs_piloto", n=2, nova="trafego")
+    main([str(tmp_path / "runs_piloto"), "--saida", str(tmp_path / "r.md"), "--nova", "trafego", "--resumo"])
+    out = capsys.readouterr().out
+    assert "Poucos cenários" in out and "PRÉVIA" in out and "| trafego | 2 |" in out
+    assert "Cenários já completos nas duas" in out
