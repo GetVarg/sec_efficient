@@ -94,11 +94,15 @@ def analisar(roots):
             continue
         cen = meta_a0["scenario"]
         cvt = lambda ls: [dict(action=r["action"], observation=r["observation"], resources=r["resources"]) for r in ls]
-        d = (sum(episode_rewards(cen, cvt(lad), CFG)["sla"]) - sum(episode_rewards(cen, cvt(la0), CFG)["sla"]))
+        s_ad, s_a0 = episode_rewards(cen, cvt(lad), CFG)["sla"], episode_rewards(cen, cvt(la0), CFG)["sla"]
+        d = sum(s_ad) - sum(s_a0)
+        # diferença janela a janela, com a fase (antes/durante/depois do ataque) de cada janela
+        fases = [((r.get("resources") or {}).get("phase") or "?") for r in la0[1:]]
+        por_janela = list(zip(fases, [a - b for a, b in zip(s_ad, s_a0)]))
         jan_alvo = sum(a != b for a, b in zip(ra0["vitimas"], rad["vitimas"]))
         dproc = [abs(a - b) for a, b in zip(ra0["proc"], rad["proc"]) if a is not None and b is not None]
         out.append(dict(
-            sid=sid, d=d, alvo_diferente=jan_alvo > 0, janelas_alvo=jan_alvo,
+            sid=sid, d=d, por_janela=por_janela, alvo_diferente=jan_alvo > 0, janelas_alvo=jan_alvo,
             dproc_total=sum(dproc) if dproc else None,
             proc_total=sum(p for p in ra0["proc"] if p is not None),
             dvazias=abs(ra0["vazias"] - rad["vazias"]), vazias=ra0["vazias"] + rad["vazias"],
@@ -173,7 +177,21 @@ def main():
         print(f"  menor nº de respostas num grupo/janela: mediana={statistics.median(mins)}  "
               f"(pares com mínimo ≤ 2: {sum(m <= 2 for m in mins)}/{len(mins)})")
 
-    print("\n4) MÁQUINA")
+    print("\n4) FASE — o ruído já existe ANTES do ataque, ou só aparece DURANTE?")
+    jan = collections.defaultdict(list)
+    for p in ps:
+        for fase, dj in p["por_janela"]:
+            jan[fase].append(dj)
+    tot_j = sum(dj ** 2 for v in jan.values() for dj in v) or 1.0
+    for fase in ["antes", "durante", "depois"] + sorted(set(jan) - {"antes", "durante", "depois"}):
+        v = jan.get(fase, [])
+        if v:
+            print(f"  {fase:8s} {len(v):4d} janelas | |Δ| por janela: mediana={statistics.median(abs(x) for x in v):.3f}  "
+                  f"média={statistics.mean(abs(x) for x in v):.3f} | {sum(x ** 2 for x in v) / tot_j:5.1%} do ruído")
+    print("  (antes do ataque não há ataque: diferença ali é ruído da emulação/medição; "
+          "se o ruído só aparece durante, é o comportamento do serviço sob ataque)")
+
+    print("\n5) MÁQUINA")
     for maq in sorted({str(p["maquina"]) for p in ps}):
         grupo(maq[:40], [p for p in ps if str(p["maquina"]) == maq], total)
 

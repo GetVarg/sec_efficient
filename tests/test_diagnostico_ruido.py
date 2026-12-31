@@ -14,6 +14,8 @@ def _extras(pasta, vitimas, proc, maquina="BOOK"):
         r["ground_truth"] = json.dumps(dict(victim=v))
         r["processing_s"] = str(p)
         r["machine"] = maquina
+        res = json.loads(r["resources"]); res["phase"] = "durante" if v else "antes"
+        r["resources"] = json.dumps(res)
     with arq.open("w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(linhas[0]))
         w.writeheader()
@@ -42,3 +44,4 @@ def test_relatorio(tmp_path, capsys):
     main()
     out = capsys.readouterr().out
     assert "2 pares de gêmeos" in out and "alvo diferente em ≥1 janela" in out and "100.0% do ruído total" in out
+    assert "durante" in out and "FASE" in out
