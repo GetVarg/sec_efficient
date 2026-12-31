@@ -61,6 +61,18 @@ def cmd_escolher(args):
 
 
 # ---------------------------------------------------------------- rodar
+def limpar_interfaces(worker_id):
+    """Remove interfaces residuais w{id}_ de uma simulação interrompida (o `mn -c` não as reconhece).
+
+    Mesma limpeza que o scripts/schedule.py faz antes de cada job; só toca nas interfaces desta instância.
+    """
+    import subprocess
+    subprocess.run(
+        f'for i in $(ip -o link show | grep -oE "w{worker_id}_[^ @]+" | sort -u); do ip link del "$i" 2>/dev/null; done',
+        shell=True, stderr=subprocess.DEVNULL,
+    )
+
+
 def cmd_rodar(args):
     import yaml
     from coord_seg_sla.experiments.collector import clean_reference, collect
@@ -85,6 +97,7 @@ def cmd_rodar(args):
         for nome, timing in timings.items():           # as duas sondas intercaladas por cenário
             for gemeo in ("A", "B"):
                 raiz = Path(args.output) / nome / gemeo
+                limpar_interfaces(instance.worker_id)
                 clean, calibrated = clean_reference(raiz, instance, scenario, timing, args.cfg, 0)
                 print(clean, flush=True)
                 print(collect(raiz, instance, calibrated, timing, args.cfg, "nothing", 0, attack=True), flush=True)

@@ -34,7 +34,10 @@ def test_analisar_compara_as_sondas(tmp_path, capsys):
 
 def test_rodar_faz_quatro_gemeos_por_cenario(tmp_path, monkeypatch):
     import coord_seg_sla.experiments.collector as col
+    import scripts.piloto_gemeos as pg
     from coord_seg_sla import ROOT
+    limpezas = []
+    monkeypatch.setattr(pg, "limpar_interfaces", limpezas.append)
     from coord_seg_sla.experiments.scenarios import bank
     chamadas = []
     monkeypatch.setattr(col, "clean_reference", lambda raiz, inst, s, t, cfg, rep: (chamadas.append(("00", raiz, t.get("probe_mode"))), (raiz, s))[1])
@@ -43,7 +46,7 @@ def test_rodar_faz_quatro_gemeos_por_cenario(tmp_path, monkeypatch):
     ids = tmp_path / "ids.json"
     ids.write_text(json.dumps({"test_ids": [sid]}))
     main(["rodar", "--ids", str(ids), "--cfg", "x", "--output", str(tmp_path / "out")])
-    assert len(chamadas) == 12
+    assert len(chamadas) == 12 and limpezas == [0] * 6       # limpa antes de cada par 00/A0
     assert {(c[1].parent.name, c[1].name, c[2]) for c in chamadas} == {
         ("atual", "A", None), ("atual", "B", None), ("continua", "A", "persistent"), ("continua", "B", "persistent"),
         ("estavel", "A", "persistent"), ("estavel", "B", "persistent")}
