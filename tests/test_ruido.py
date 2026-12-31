@@ -40,3 +40,13 @@ def test_relatorio(tmp_path, capsys):
     main()
     out = capsys.readouterr().out
     assert "mesma realização do A0 (rep 0)" in out and "1 ação" in out and "LEITURA" in out
+
+
+def test_min_sinal_mostra_parados_no_subconjunto(tmp_path, capsys):
+    raiz = tmp_path / "w0"
+    _run(raiz, "s1", "00", [0, 0, 0, 0], "nothing")
+    _cenario(raiz)
+    sys.argv = ["ruido.py", str(tmp_path), "--min-sinal", "0.1"]
+    main()
+    out = capsys.readouterr().out
+    assert "runs SEM AÇÃO nesses cenários" in out and "runs COM ação [dt]" in out

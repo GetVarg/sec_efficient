@@ -24,7 +24,7 @@ import statistics
 from pathlib import Path
 
 from coord_seg_sla.learning.reward import episode_rewards, load_run
-from scripts.comparar_pareado import CFG, _parse, metricas_run
+from scripts.comparar_pareado import CFG, _parse, metricas_run, sinais_ataque
 
 
 def carregar_runs(roots, cfg=CFG):
@@ -80,10 +80,29 @@ def linha(rotulo, runs):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("roots", nargs="+")
+    ap.add_argument("--min-sinal", type=float, default=None,
+                    help="só cenários com custo de SLA do ataque (00 − A0) ≥ este valor")
     args = ap.parse_args()
     runs = carregar_runs(args.roots)
     if not runs:
         raise SystemExit("nenhum run AD pareado a um A0")
+    if args.min_sinal is not None:
+        manter = {s for s, v in sinais_ataque(args.roots).items() if v >= args.min_sinal}
+        runs = [r for r in runs if r["sid"] in manter]
+        print(f"--min-sinal {args.min_sinal}: {len(manter)} cenários")
+        parados0 = [r for r in runs if r["n_qualquer"] == 0 and r["rep"] == 0]
+        if parados0:
+            d = sorted(r["dsla"] for r in parados0)
+            print(f"  runs SEM AÇÃO nesses cenários (= A0 de novo): n={len(d)}  ΔSLA mediana={statistics.median(d):+.3f}  "
+                  f"média={statistics.mean(d):+.3f}  — se for > 0, o filtro sozinho já faz 'parecer' contenção "
+                  f"(regressão à média)")
+            por_pol = collections.defaultdict(list)
+            for r in runs:
+                if r["n_qualquer"] > 0:
+                    por_pol[r["politica"]].append(r["dsla"])
+            for pol, v in sorted(por_pol.items()):
+                print(f"  runs COM ação [{pol}]: n={len(v)}  ΔSLA mediana={statistics.median(v):+.3f}  média={statistics.mean(v):+.3f}")
+        print()
     print(f"{len(runs)} runs AD pareados | políticas: "
           + ", ".join(f"{k} ({v})" for k, v in sorted(collections.Counter(r['politica'] for r in runs).items())))
     print("ΔSLA = ganho de SLA do run em relação ao A0 do cenário (0 = igual ao A0)\n")
