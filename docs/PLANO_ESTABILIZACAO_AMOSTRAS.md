@@ -323,3 +323,14 @@ a nossa, o padrão é `batch=False`. Opção `ovs_batch: true` no step_timing (p
 Antes de ligar: `scripts/testar_ovs_batch.py` monta a rede de 3 cenários nos dois modos (instância w9, sem
 episódio) e compara portas, regras OpenFlow e filas/banda (tc) — só liga se a rede sair idêntica — e
 mostra o tempo de cada etapa nos dois modos.
+
+### 8.6 O gargalo é o processamento entre janelas (31/12, 16h30)
+Teste A/B da montagem: rede em lote idêntica, mas montar+desmontar a rede leva só ~24 s (lote: ~22 s) —
+ganho ~1,5% do run; fica para a ampliação. Nos cenários grandes (> 40 hosts, a maioria) um run leva
+~7–11 min, e ~9 min disso é o episódio: ~85 s de PROCESSAMENTO por janela de 2,5 s (leitura dos pcaps com
+scapy, cálculos de latência/jitter do pcap que não entram na observação — só no ground truth —, Snort,
+contagem do ataque). Consequências: (1) tempo de coleta muito maior que o estimado; (2) **metodologia**:
+o intervalo entre decisões é ~10 s em topologias pequenas e ~90 s nas grandes (o ataque segue correndo),
+contra o desenho de 2,5 + ≤ 5 s (`processing_budget_s`). Cada janela agora grava o tempo de cada parte do
+processamento (`resources.processamento`); `tempo_runs.py` resume. Próximo passo: acelerar com resultado
+numérico idêntico (ler o pcap uma vez com leitor rápido, Snort em paralelo), validado em pcaps gravados.

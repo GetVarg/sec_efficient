@@ -50,6 +50,21 @@ def etapas(raizes):
     return out
 
 
+def processamento(raizes):
+    """{parte: [segundos por janela]} de `resources.processamento` (runs depois de 31/12 16h30)."""
+    out = {}
+    for raiz in map(Path, raizes):
+        for st in raiz.glob("w*/*/pronto/steps.csv"):
+            try:
+                with st.open(encoding="utf8", newline="") as f:
+                    for r in csv.DictReader(f):
+                        for k, v in (json.loads(r["resources"]).get("processamento") or {}).items():
+                            out.setdefault(k, []).append(float(v))
+            except (OSError, ValueError, KeyError):
+                continue
+    return out
+
+
 def faixa(h):
     return "<=10" if h <= 10 else "11-25" if h <= 25 else "26-40" if h <= 40 else ">40"
 
@@ -79,6 +94,13 @@ def main(argv=None):
             m = statistics.median(e[k])
             parte = f"{m / total:6.0%}" if total and k != "run_total" else ""
             print(f"  {k:<32} {m:7.1f} s {parte}")
+    pr = processamento(args.raizes)
+    if pr:
+        print()
+        print(f"PROCESSAMENTO DE CADA JANELA (mediana; {len(pr.get('leitura_pcap', []))} janelas com registro)")
+        for k in sorted(pr, key=lambda k: -statistics.median(pr[k])):
+            un = "pacotes" if k == "pacotes" else "s"
+            print(f"  {k:<32} {statistics.median(pr[k]):9.1f} {un}")
 
 
 if __name__ == "__main__":

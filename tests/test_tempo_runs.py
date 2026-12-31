@@ -26,3 +26,12 @@ def test_etapas_do_manifest(tmp_path):
     p.mkdir(parents=True)
     (p / "manifest.json").write_text(json.dumps(dict(tempos=dict(montagem_net_build=12.5, run_total=150.0))))
     assert etapas([tmp_path]) == {"montagem_net_build": [12.5], "run_total": [150.0]}
+
+
+def test_processamento_por_janela(tmp_path):
+    from scripts.tempo_runs import processamento
+    p = tmp_path / "w0" / "s1-A0-nothing-r0" / "pronto"
+    p.mkdir(parents=True)
+    res = json.dumps(dict(processamento=dict(leitura_pcap=40.0, snort=3.0))).replace('"', '""')
+    (p / "steps.csv").write_text(f'step,resources\n0,"{res}"\n')
+    assert processamento([tmp_path]) == {"leitura_pcap": [40.0], "snort": [3.0]}

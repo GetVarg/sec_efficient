@@ -111,6 +111,9 @@ class SmartEnv(EntityEnv):
             probes = net.sample(duration)
         start = time.monotonic()
         samples = read_kpis(cap, client_cap, net.endpoints(), duration)
+        from .smart_network import kpis as _kpis
+        perfil = dict(_kpis.TEMPOS)              # quanto cada parte do processamento levou (só registro)
+        marca = time.monotonic()
         for name, metrics in samples.items():
             probe = probes[name]
             # guarda o cálculo do pcap (SMART) só para análise
@@ -124,6 +127,8 @@ class SmartEnv(EntityEnv):
             metrics["loss"] = probe["loss"]
             # throughput continua do pcap: é o fluxo D-ITG real, usado na utilização
         alerts = run_snort_on_pcap(cap, self.cfg, self.folder / f"{label}.alerts.jsonl")
+        perfil["snort"] = round(time.monotonic() - marca, 3)
+        marca = time.monotonic()
         flags = self.host_flags(net, alerts)
         capacity = {
             g: (len(net.services[g].pool) - net.services[g].active)
@@ -131,7 +136,11 @@ class SmartEnv(EntityEnv):
             for g in net.groups
         }
         obs = self.build_observation(net, samples, flags, capacity)
+        perfil["observacao"] = round(time.monotonic() - marca, 3)
+        marca = time.monotonic()
         self.delivered = count_from(cap, getattr(net, "all_attacker_ips", list(net.attacker_ips.values())))
+        perfil["contagem_ataque"] = round(time.monotonic() - marca, 3)
+        self.perfil_proc = perfil
         if not self.timing["save_step_pcap"]:
             cap.unlink()
             client_cap.unlink()
@@ -281,6 +290,7 @@ class SmartEnv(EntityEnv):
             # carga da máquina ao fim da janela (média de 1 min) e nº de núcleos: mostra depois se a
             # medição foi feita com a CPU disputada (carga > núcleos), sem mudar nada no experimento
             load1=round(os.getloadavg()[0], 2) if hasattr(os, "getloadavg") else None,
+            processamento=getattr(self, "perfil_proc", None),   # tempo de cada parte do processamento da janela
             cpus=os.cpu_count(),
         )
         record = StepRecord(
