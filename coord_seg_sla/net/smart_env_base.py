@@ -110,9 +110,27 @@ class SmartEnv(EntityEnv):
         with capture(cap, edge_ports), capture(client_cap, client_ports):
             probes = net.sample(duration)
         start = time.monotonic()
-        samples = read_kpis(cap, client_cap, net.endpoints(), duration)
         from .smart_network import kpis as _kpis
-        perfil = dict(_kpis.TEMPOS)              # quanto cada parte do processamento levou (só registro)
+        atacantes = getattr(net, "all_attacker_ips", list(net.attacker_ips.values()))
+        alerts = delivered = None
+        if self.timing.get("processing") == "rapido":
+            # mesmo resultado numérico, mais rápido: só os pacotes dos clientes são dissecados, a contagem
+            # do ataque sai na mesma passada e o Snort (processo à parte) roda em paralelo
+            from concurrent.futures import ThreadPoolExecutor
+            from .smart_network.pcap_rapido import NaoSuportado, read_kpis_rapido
+            with ThreadPoolExecutor(1) as pool:
+                snort = pool.submit(run_snort_on_pcap, cap, self.cfg, self.folder / f"{label}.alerts.jsonl")
+                try:
+                    samples, delivered = read_kpis_rapido(cap, client_cap, net.endpoints(), duration, atacantes)
+                except NaoSuportado:
+                    samples = read_kpis(cap, client_cap, net.endpoints(), duration)
+                perfil = dict(_kpis.TEMPOS)
+                marca = time.monotonic()
+                alerts = snort.result()
+                perfil["snort_espera"] = round(time.monotonic() - marca, 3)
+        else:
+            samples = read_kpis(cap, client_cap, net.endpoints(), duration)
+            perfil = dict(_kpis.TEMPOS)              # quanto cada parte do processamento levou (só registro)
         marca = time.monotonic()
         for name, metrics in samples.items():
             probe = probes[name]
@@ -126,8 +144,9 @@ class SmartEnv(EntityEnv):
             metrics["jitter_s"] = probe["jitter_s"]
             metrics["loss"] = probe["loss"]
             # throughput continua do pcap: é o fluxo D-ITG real, usado na utilização
-        alerts = run_snort_on_pcap(cap, self.cfg, self.folder / f"{label}.alerts.jsonl")
-        perfil["snort"] = round(time.monotonic() - marca, 3)
+        if alerts is None:
+            alerts = run_snort_on_pcap(cap, self.cfg, self.folder / f"{label}.alerts.jsonl")
+            perfil["snort"] = round(time.monotonic() - marca, 3)
         marca = time.monotonic()
         flags = self.host_flags(net, alerts)
         capacity = {
@@ -138,13 +157,34 @@ class SmartEnv(EntityEnv):
         obs = self.build_observation(net, samples, flags, capacity)
         perfil["observacao"] = round(time.monotonic() - marca, 3)
         marca = time.monotonic()
-        self.delivered = count_from(cap, getattr(net, "all_attacker_ips", list(net.attacker_ips.values())))
+        self.delivered = delivered if delivered is not None else count_from(cap, atacantes)
         perfil["contagem_ataque"] = round(time.monotonic() - marca, 3)
         self.perfil_proc = perfil
+        if (ROOT / "guardar_pcaps_validacao").exists():   # amostras para validar o caminho rápido (só cópia)
+            self._guardar_para_validacao(cap, client_cap, net.endpoints(), atacantes, duration, label)
         if not self.timing["save_step_pcap"]:
             cap.unlink()
             client_cap.unlink()
         return obs, samples, time.monotonic() - start
+
+    def _guardar_para_validacao(self, cap, client_cap, endpoints, atacantes, duration, label):
+        """Copia as capturas desta janela para pcaps_validacao/ (até N = conteúdo do arquivo-gatilho)."""
+        import json as _json
+        import shutil as _shutil
+        destino = ROOT / "pcaps_validacao"
+        try:
+            limite = int((ROOT / "guardar_pcaps_validacao").read_text().strip() or 10)
+            destino.mkdir(exist_ok=True)
+            n = len(list(destino.glob("*.json")))
+            if n >= limite:
+                return
+            base = destino / f"{self.scenario['id']}-{self.variant}-{label}-{n}"
+            _shutil.copy(cap, f"{base}.edge.pcapng")
+            _shutil.copy(client_cap, f"{base}.clients.pcapng")
+            Path(f"{base}.json").write_text(_json.dumps(dict(
+                endpoints=endpoints, atacantes=list(atacantes), duration=duration)))
+        except OSError:
+            pass
 
     # --- pontos de extensão (o SmartEnvV2 sobrescreve estes três) ---
     def capture_ports(self, net):

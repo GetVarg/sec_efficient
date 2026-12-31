@@ -38,6 +38,11 @@ def read_kpis(edge_capture, client_capture, endpoints, duration):
                 if ip in by_ip:
                     by_ip[ip].append(packet)
     TEMPOS["separar_por_ip"] = round(time.monotonic() - t0 - TEMPOS["leitura_pcap"], 3)
+    return calcular(endpoints, by_ip, duration)
+
+
+def calcular(endpoints, by_ip, duration):
+    """Latência, jitter e vazão de cada cliente pela calculadora original do SMART (registra o tempo)."""
     result = {}
     calc = calculator()
     t_lat = t_jit = t_vaz = 0.0

@@ -334,3 +334,19 @@ o intervalo entre decisões é ~10 s em topologias pequenas e ~90 s nas grandes 
 contra o desenho de 2,5 + ≤ 5 s (`processing_budget_s`). Cada janela agora grava o tempo de cada parte do
 processamento (`resources.processamento`); `tempo_runs.py` resume. Próximo passo: acelerar com resultado
 numérico idêntico (ler o pcap uma vez com leitor rápido, Snort em paralelo), validado em pcaps gravados.
+
+### 8.7 Processamento rápido + 10 s por passo (proposta, 31/12 17h)
+`coord_seg_sla/net/smart_network/pcap_rapido.py`: percorre o pcapng em Python puro lendo só o cabeçalho de
+cada pacote; o scapy só disseca os pacotes de clientes medidos (o flood não), com o mesmo carimbo
+(EDecimal/tsresol), a mesma origem de tempo (menor carimbo de todos os pacotes), a mesma ordem e a mesma
+calculadora do SMART; a contagem do ataque sai na mesma passada e o Snort roda em paralelo. Formato fora do
+caso simples → caminho antigo. Em teste sintético: idêntico (inclusive com a calculadora real do SMART) e
+~100× mais rápido (100 mil pacotes de flood: 22,7 s → 0,2 s).
+`configs/step_timing_rapido.yaml` = 'trafego' + `processing: rapido` + ritmo fixo de 10 s por passo
+(2,5 s de captura + 7,5 s), igual para topologias pequenas e grandes — hoje o passo varia de ~10 s a ~90 s.
+Muda o tempo real de ataque entre janelas nas topologias grandes (de ~85 s para ~7,5 s): decisão do autor.
+**Validação antes de usar:** (1) igualdade numérica em capturas reais (`guardar_pcaps_validacao` +
+`scripts/validar_processamento.py`); (2) mini-piloto de gêmeos `rapido` nos cenários do piloto, contra a
+`trafego` já medida, com critérios FIXADOS AGORA (modo "não piorar" do `relatorio_piloto.py --nova rapido`):
+C1 ruído 00 ≤ 1,2×, C1b ruído A0 ≤ 1,2×, C2 depois ≤ 1,2×, C3 antes/durante ≤ 1,2×, C4 sinal ≥ 0,7×,
+C5 fidelidade, C6 ritmo de 10 s estourado em < 10% das janelas.

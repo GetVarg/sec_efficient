@@ -172,9 +172,13 @@ class Relatorio:
         self.p(f"| {cod} | {nome} | {valor}{ic_txt} | {limite} | **{estado}** | {detalhe} |")
 
 
-def gerar(medidas, duracoes, n_cenarios_500=500, reps_por_cenario=6, maquinas=3, nova="estavel"):
-    global NOVA
+def gerar(medidas, duracoes, n_cenarios_500=500, reps_por_cenario=6, maquinas=3, nova="estavel",
+          base_cfg=None, modo="melhorar"):
+    """modo 'melhorar' (estabilização: a nova precisa reduzir o ruído) ou 'nao_piorar' (mudança de
+    velocidade: a nova só não pode piorar o ruído nem apagar o ataque)."""
+    global NOVA, BASE
     NOVA = nova
+    BASE = base_cfg or "continua"
     R = Relatorio()
     base, nova, orig = medidas.get(BASE, []), medidas.get(NOVA, []), medidas.get(ORIGINAL, [])
     R.p("# Relatório do piloto de estabilização")
@@ -189,7 +193,7 @@ def gerar(medidas, duracoes, n_cenarios_500=500, reps_por_cenario=6, maquinas=3,
             "não são os mesmos cenários, então ainda não dá para comparar)")
         R.p("\n| config | cenários | ruído 00 (dp) | ruído A0 (dp) | Δ por janela 00 | antes | durante | depois |")
         R.p("|---|---|---|---|---|---|---|---|")
-        for c in [ORIGINAL, "continua_manha", BASE, "estavel", "trafego"]:
+        for c in [ORIGINAL, "continua_manha", "continua", "estavel", "trafego", "rapido"]:
             m = medidas.get(c, [])
             if not m:
                 continue
@@ -211,7 +215,8 @@ def gerar(medidas, duracoes, n_cenarios_500=500, reps_por_cenario=6, maquinas=3,
         "diferença média por janela entre os gêmeos do A0.")
     R.p("\n| config | cenários | ruído 00 (dp) | ruído A0 (dp) | Δ por janela 00 | antes | durante | depois |")
     R.p("|---|---|---|---|---|---|---|---|")
-    for c in [ORIGINAL, "continua_manha", BASE] + [x for x in ("estavel", "trafego") if x != NOVA] + [NOVA]:
+    for c in [ORIGINAL, "continua_manha"] + [x for x in ("continua", "estavel", "trafego", "rapido")
+                                              if x not in (NOVA, BASE)] + [BASE, NOVA]:
         m = [r for r in medidas.get(c, []) if r["sid"] in comuns]
         if not m:
             continue
@@ -296,12 +301,19 @@ def gerar(medidas, duracoes, n_cenarios_500=500, reps_por_cenario=6, maquinas=3,
     R.p("|---|---|---|---|---|---|")
     est_00 = lambda m: _dp([r["ruido_00"] for r in m])
     ok = lambda v, cond: None if v != v else cond     # nan → sem dado
+    lim1 = LIMITES["nao_piora"] if modo == "nao_piorar" else LIMITES["ruido00_razao"]
+    lim2 = LIMITES["nao_piora"] if modo == "nao_piorar" else LIMITES["depois_razao"]
+    exige_ic = modo != "nao_piorar"
     pt, ic, _ = razao_ic(base, nova, est_00)
-    R.criterio("C1", f"ruído 00: {NOVA} / {BASE}", f"{pt:.2f}", ic, f"≤ {LIMITES['ruido00_razao']}",
-               ok(pt, pt <= LIMITES["ruido00_razao"]), ic[1] < 1.0, "IC superior < 1 = melhora real")
+    R.criterio("C1", f"ruído 00: {NOVA} / {BASE}", f"{pt:.2f}", ic, f"≤ {lim1}",
+               ok(pt, pt <= lim1), ic[1] < 1.0 or not exige_ic, "IC superior < 1 = melhora real" if exige_ic else "")
+    if modo == "nao_piorar":
+        pt, ic, _ = razao_ic(base, nova, lambda m: _dp([r["ruido_a0"] for r in m]))
+        R.criterio("C1b", f"ruído A0 (episódio): {NOVA} / {BASE}", f"{pt:.2f}", ic, f"≤ {lim1}",
+                   ok(pt, pt <= lim1), True)
     pt, ic, _ = razao_ic(base, nova, lambda m: _media_fase(m, "depois"))
     R.criterio("C2", f"Δ por janela depois do ataque: {NOVA} / {BASE}", f"{pt:.2f}", ic,
-               f"≤ {LIMITES['depois_razao']}", ok(pt, pt <= LIMITES["depois_razao"]), ic[1] < 1.0)
+               f"≤ {lim2}", ok(pt, pt <= lim2), ic[1] < 1.0 or not exige_ic)
     for fase in ("antes", "durante"):
         pt, ic, _ = razao_ic(base, nova, lambda m, f=fase: _media_fase(m, f))
         R.criterio("C3", f"Δ por janela {fase} do ataque: {NOVA} / {BASE}", f"{pt:.2f}", ic,
@@ -377,12 +389,15 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("roots", nargs="+")
     ap.add_argument("--saida", default="relatorio_piloto.md")
-    ap.add_argument("--nova", default="estavel", help="config avaliada contra a 'continua' (estavel, trafego)")
+    ap.add_argument("--nova", default="estavel", help="config avaliada (estavel, trafego, rapido)")
+    ap.add_argument("--base", default=None, help="config de referência (padrão: continua; para a rapido: trafego)")
     ap.add_argument("--resumo", action="store_true",
                     help="na tela, só a tabela de ruído, os critérios e o veredito (o arquivo sai completo)")
     args = ap.parse_args(argv)
     medidas, duracoes = carregar(args.roots)
-    rel = gerar(medidas, duracoes, nova=args.nova)
+    base = args.base or ("trafego" if args.nova == "rapido" else "continua")
+    rel = gerar(medidas, duracoes, nova=args.nova, base_cfg=base,
+                modo="nao_piorar" if args.nova == "rapido" else "melhorar")
     texto = "\n".join(rel.linhas)
     print(resumir(rel.linhas) if args.resumo else texto)
     Path(args.saida).write_text(texto + "\n", encoding="utf8")

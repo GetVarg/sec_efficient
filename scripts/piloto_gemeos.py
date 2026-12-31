@@ -32,7 +32,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIGS = {"atual": "configs/step_timing.yaml", "continua": "configs/step_timing_persistente.yaml",
-           "estavel": "configs/step_timing_estavel.yaml", "trafego": "configs/step_timing_trafego.yaml"}
+           "estavel": "configs/step_timing_estavel.yaml", "trafego": "configs/step_timing_trafego.yaml",
+           "rapido": "configs/step_timing_rapido.yaml"}
 # pastas guardadas de rodadas anteriores (não são rodadas de novo; entram só na análise)
 ARQUIVADAS = ("continua_manha",)
 
@@ -97,6 +98,9 @@ def cmd_rodar(args):
                                      and timings["trafego"].get("probe_mode") == "persistent"
                                      and not timings["trafego"].get("fixed_cadence")):
         raise SystemExit("configs/step_timing_trafego.yaml: esperado sonda contínua + tráfego contínuo, sem ritmo fixo")
+    if "rapido" in timings and not (timings["rapido"].get("processing") == "rapido"
+                                    and timings["rapido"].get("fixed_cadence")):
+        raise SystemExit("configs/step_timing_rapido.yaml: esperado processing: rapido + fixed_cadence")
     instance = Instance(args.instance)
     for scenario in bank(Path(args.scenarios)):
         if scenario["id"] not in ids:

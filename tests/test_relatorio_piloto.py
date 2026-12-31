@@ -87,3 +87,15 @@ def test_previa_com_poucos_cenarios_mostra_ruido(tmp_path, capsys):
     out = capsys.readouterr().out
     assert "Poucos cenários" in out and "PRÉVIA" in out and "| trafego | 2 |" in out
     assert "Cenários já completos nas duas" in out
+
+
+def test_modo_nao_piorar_para_a_rapido(tmp_path):
+    """Na 'rapido' (só velocidade), o ruído só não pode piorar: C1/C2 com limite 1,2 e C1b do A0."""
+    import scripts.relatorio_piloto as rp
+    m = [dict(sid=f"s{i}", tipo="SYN", tamanho="large", perfil="SC", maquina="book", ruido_00=0.3 * (-1) ** i, ruido_a0=0.5 * (-1) ** i, sinal=0.4,
+              jan_a0=[("antes", 0.05), ("durante", 0.09), ("depois", 0.1)], jan_00=[0.05],
+              fid=dict(lat=[0.02], util=[0.1], n=[5], vazias=0, total=4), atrasos=[0.0])
+         for i in range(6)]
+    rel = rp.gerar({"trafego": m, "rapido": m, "atual": m}, {}, nova="rapido", base_cfg="trafego", modo="nao_piorar")
+    crit = dict(rel.criterios)
+    assert crit["C1"] == "PASSA" and crit["C1b"] == "PASSA" and crit["C2"] == "PASSA"
