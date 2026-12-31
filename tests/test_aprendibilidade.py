@@ -71,6 +71,8 @@ def test_com_modo_gravado_testa_so_as_sorteadas(tmp_path):
         wr = csv.DictWriter(f, fieldnames=list(linhas[0]))
         wr.writeheader()
         wr.writerows(linhas)
-    r = carregar([tmp_path], ["mixture"])[0]
     k = TIPOS.index("bw_increase")
-    assert r["modo_gravado"] and r["cont"][k] == 1 and r["controle"][k] == 2 and r["agiu"]
+    r = carregar([tmp_path], ["mixture"])[0]                           # padrão: todas as ações
+    assert r["modo_gravado"] and r["cont"][k] == 3 and r["controle"][k] == 0
+    r = carregar([tmp_path], ["mixture"], so_sorteadas=True)[0]        # opcional: só as sorteadas
+    assert r["cont"][k] == 1 and r["controle"][k] == 2 and r["agiu"]

@@ -278,5 +278,6 @@ ataques, é detectado com ~150 cenários; metade do ruído (~0,15) pede ~400. Co
 válida ao acaso), `rules` 25%, `capacity` 25% e `rollback_aware` 20% (os três últimos olham o estado:
 alerta do Snort, margens, piora). Em dados antigos isso não fica registrado, e a ação escolhida pelas
 regras se confunde com a gravidade da situação. A partir do v3 cada passo grava `resources.policy_mode`
-(sem mudar nenhuma decisão: o sorteio é o mesmo). O teste de aprendibilidade então testa **só as ações
-sorteadas** (efeito causal) e usa as das regras como controle no modelo base.
+(sem mudar nenhuma decisão: o sorteio é o mesmo). O teste de aprendibilidade continua testando **todas
+as ações** por padrão (decisão do autor: não reduzir o dado); `--so-sorteadas` fica só como verificação
+opcional (só as ações do modo 'random', as das regras como controle).
