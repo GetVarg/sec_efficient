@@ -75,6 +75,7 @@ def medir(raiz_principal, raiz_gemeos, reps=3, agora=None):
         for f, x, y in zip(fases, a0a, a0b):
             por_fase.setdefault(f, []).append(abs(x - y))
         gemeos.append(dict(sid=sid, tipo=st.get("attack_type"), perfil=st.get("profile"),
+                           hosts=len(cen.get("topology") or {}), tamanho=st.get("size"),
                            ruido_a0=sum(a0b) - sum(a0a), ruido_00=sum(c0b) - sum(c0a),
                            sinal=sum(c0a) - sum(a0a),
                            fases={f: statistics.mean(v) for f, v in por_fase.items()},
@@ -177,6 +178,8 @@ def tabela(medidas, fila=None, total=500, detalhe=False):
                   f"{REF['c00']:.3f}")
     linhas.append(f"  |Δ| por janela durante o ataque           {_fase(todos, 'durante'):6.3f}   {REF['durante']:.3f}")
     linhas.append(f"  |Δ| por janela depois do ataque           {_fase(todos, 'depois'):6.3f}   {REF['depois']:.3f}")
+    if todos:   # robusto a um par fora da curva (o dp é puxado por um único par muito diferente)
+        linhas.append(f"  mediana de |ruído A0| (robusta)            {statistics.median(abs(g['ruido_a0']) for g in todos):6.3f}")
     sinais = [g["sinal"] for g in todos]
     if sinais:
         linhas.append(f"  sinal do ataque (00 − A0), mediana        {statistics.median(sinais):6.3f}")
@@ -185,6 +188,7 @@ def tabela(medidas, fila=None, total=500, detalhe=False):
         for nome, m in sorted(medidas.items()):
             for g in m["gemeos"]:
                 linhas.append(f"    {nome:<7} {g['sid']:<14} {str(g['tipo']):<7} {str(g['perfil']):<4} "
+                              f"{str(g.get('hosts', '?')):>3} hosts "
                               f"ruído 00 {g['ruido_00']:+.3f}  ruído A0 {g['ruido_a0']:+.3f}  sinal {g['sinal']:+.3f}")
     veredito = julgar(todos)
     linhas.append(f"VEREDITO: {veredito} — {CONSELHO[veredito]}")
