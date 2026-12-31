@@ -9,3 +9,19 @@ def test_ignora_contadores_e_acusa_diferenca_real():
     a = {"s1": dict(portas=["p1"], regras=["x"]), "tc:i": ["q"]}
     assert diferencas(a, dict(a)) == []
     assert diferencas(a, {"s1": dict(portas=["p1", "p2"], regras=["x"]), "tc:i": ["q"]}) == ["s1"]
+
+
+def test_main_escolhe_grande_medio_pequeno_e_compara(monkeypatch, capsys):
+    import scripts.testar_ovs_batch as t
+    vistos = []
+
+    def montar(cen, batch):
+        vistos.append((len(cen["topology"]), batch))
+        return {"s1": dict(portas=[], regras=["r"])}, {"total": 10.0 if not batch else 6.0, "montagem_net_start": 1.0}
+
+    monkeypatch.setattr(t, "montar", montar)
+    t.main(["--cenarios", "3"])
+    out = capsys.readouterr().out
+    tamanhos = [h for h, b in vistos if not b]
+    assert tamanhos == sorted(tamanhos, reverse=True) and len(vistos) == 6
+    assert "IDÊNTICA" in out and "pode ligar" in out

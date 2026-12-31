@@ -12,6 +12,7 @@ import argparse
 import re
 import statistics
 import subprocess
+from pathlib import Path
 
 NUMEROS_VOLATEIS = re.compile(r"(duration|n_packets|n_bytes|idle_age|hard_age)=[^,\s]+,?\s*")
 
@@ -63,7 +64,7 @@ def main(argv=None):
     from coord_seg_sla.experiments.scenarios import bank
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--cenarios", type=int, default=3)
-    p.add_argument("--scenarios", default=str(ROOT / "configs/scenarios_v2.yaml"))
+    p.add_argument("--scenarios", type=Path, default=ROOT / "configs/scenarios_v2.yaml")
     args = p.parse_args(argv)
     todos = list(bank(args.scenarios))[:350]
     # um grande, um médio e um pequeno (o tempo de montagem cresce com o tamanho)
