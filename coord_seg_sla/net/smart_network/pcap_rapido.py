@@ -1,9 +1,10 @@
 """Leitura rápida das capturas da janela, com resultado IDÊNTICO ao caminho do scapy.
 
 O gargalo do processamento entre janelas é o scapy dissecar TODOS os pacotes das capturas — inclusive
-centenas de milhares de pacotes do flood, que não entram em nenhuma conta das métricas dos clientes. Aqui
-o pcapng é percorrido em Python puro (struct), lendo só o cabeçalho de cada pacote; o scapy só disseca
-os pacotes que interessam (origem ou destino é um cliente medido). Os pacotes dissecados recebem o mesmo
+centenas de milhares de pacotes do flood e o tráfego UDP legítimo, que não entram em nenhuma conta das
+métricas (a calculadora do SMART só usa TCP). Aqui o pcapng é percorrido em Python puro (struct), lendo
+só o cabeçalho de cada pacote; o scapy só disseca os pacotes que interessam (TCP/ICMP com origem ou
+destino num cliente medido). Os pacotes dissecados recebem o mesmo
 `time` que o scapy daria (EDecimal(ts)/tsresol) e passam pelo MESMO código de `read_kpis` e pela mesma
 calculadora do SMART. A contagem de pacotes do atacante (`count_from`) sai na mesma passada.
 
@@ -45,12 +46,15 @@ def _opcoes_tsresol(corpo, endian):
     return tsresol
 
 
-def varrer(caminho, ips_relevantes, ips_contar=()):
+PROTOS_USADOS = (1, 6)   # TCP (as três métricas do SMART só olham TCP) e ICMP (por garantia; são poucos)
+
+
+def varrer(caminho, ips_relevantes, ips_contar=(), protos=None):
     """Percorre o pcapng. Devolve (total, menor_tempo, relevantes, contagem):
 
     total: nº de pacotes; menor_tempo: menor carimbo (EDecimal) ou None; relevantes: [(tempo, bytes)] dos
-    quadros IPv4 com origem ou destino em `ips_relevantes` (str), na ordem do arquivo; contagem: {ip: nº de
-    pacotes IPv4 com essa ORIGEM} para `ips_contar`."""
+    quadros IPv4 com origem ou destino em `ips_relevantes` (str) — e, se `protos`, só desses protocolos IP —,
+    na ordem do arquivo; contagem: {ip: nº de pacotes IPv4 com essa ORIGEM} para `ips_contar`."""
     rel = {socket.inet_aton(ip) for ip in ips_relevantes}
     cont = {socket.inet_aton(ip): 0 for ip in ips_contar}
     with open(caminho, "rb") as f:
@@ -95,7 +99,7 @@ def varrer(caminho, ips_relevantes, ips_contar=()):
                 src, dst = quadro[26:30], quadro[30:34]
                 if src in cont:
                     cont[src] += 1
-                if src in rel or dst in rel:
+                if (src in rel or dst in rel) and (protos is None or quadro[23] in protos):
                     relevantes.append((tempo, quadro))
         elif tipo in (SPB, OPB):
             raise NaoSuportado("bloco de pacote sem carimbo completo")
@@ -113,8 +117,10 @@ def read_kpis_rapido(edge_capture, client_capture, endpoints, duration, atacante
     from . import kpis
     t0 = _t.monotonic()
     ips = {ip for ip, _ in endpoints.values()}
-    tot_e, menor_e, rel_e, contagem = varrer(edge_capture, ips, atacantes)
-    tot_c, menor_c, rel_c, _ = varrer(client_capture, ips)
+    # só TCP/ICMP dos clientes são dissecados: latência, jitter e vazão do SMART filtram `TCP in packet`,
+    # então o tráfego UDP (D-ITG) e o flood não mudam nenhum número — só custavam tempo
+    tot_e, menor_e, rel_e, contagem = varrer(edge_capture, ips, atacantes, PROTOS_USADOS)
+    tot_c, menor_c, rel_c, _ = varrer(client_capture, ips, (), PROTOS_USADOS)
     if tot_e + tot_c == 0:
         raise ValueError("Captura sem pacotes para medir")
     origem = min(t for t in (menor_e, menor_c) if t is not None)

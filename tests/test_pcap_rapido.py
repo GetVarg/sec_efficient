@@ -72,7 +72,7 @@ def test_mesmo_resultado_que_o_scapy(tmp_path, monkeypatch):
     cont_antigo = kpis.count_from(edge, atacantes)
     novo, cont_novo = read_kpis_rapido(edge, cli, endpoints, 2.5, atacantes)
     assert novo == antigo and cont_novo == cont_antigo == {"10.253.0.1": 500, "10.253.0.2": 1}
-    assert kpis.TEMPOS["pacotes_dissecados"] < kpis.TEMPOS["pacotes"] / 4   # o flood não foi dissecado
+    assert kpis.TEMPOS["pacotes_dissecados"] < kpis.TEMPOS["pacotes"] / 4   # nem o flood nem o UDP dissecados
 
 
 def test_formato_fora_do_caso_simples_cai_no_scapy(tmp_path):
