@@ -26,8 +26,8 @@ RUN = re.compile(r"^(?P<sid>[^-/]+)-(?P<variant>00|A0|AD)-(?P<name>[^/]+)-r(?P<r
 
 # Referência: piloto de gêmeos com a config 'trafego' (8 cenários, 1 simulação por máquina).
 # dp do ruído do episódio (B − A) e |Δ| médio por janela do A0 por fase.
-REF = dict(a0=0.529, c00=0.352, durante=0.092, depois=0.105)
-ANTIGA_A0 = 0.665          # mesma medida na coleta antiga ('atual'): passar disso é piorar o que já tínhamos
+REF = dict(a0=0.529, c00=0.352, durante=0.092, depois=0.105, mediana_a0=0.452)
+ANTIGA_A0 = 0.665          # mesma medida com a config ANTIGA ('atual'), no piloto, 1 simulação por vez
 MIN_GEMEOS = 6             # abaixo disso só mostra, não julga
 
 
@@ -136,7 +136,7 @@ CONSELHO = {
     "POUCOS": f"ainda poucos gêmeos (precisa de {MIN_GEMEOS}) — só acompanhe",
     "OK": "ruído no nível do piloto — pode manter 2 simulações por máquina",
     "ATENÇÃO": "ruído um pouco acima do piloto — acompanhe; se subir mais, passe para 1 simulação",
-    "ALERTA": "ruído pior que o da coleta antiga — passe BOOK e pc4 para 1 simulação (--max-slots 1)",
+    "ALERTA": "ruído acima do da config antiga no piloto — veja --detalhe (tamanho da topologia, máquina, CPU)",
 }
 
 
@@ -171,7 +171,7 @@ def tabela(medidas, fila=None, total=500, detalhe=False):
             linhas.append(f"faltam {falta} cenários — no ritmo das últimas {janela:.1f} h, ~{falta / soma_h:.0f} h"
                           f" (~{falta / soma_h / 24:.1f} dias){aviso}")
     linhas.append("")
-    linhas.append(f"RUÍDO DOS GÊMEOS DE CONTROLE (n={len(todos)})      agora   piloto  coleta antiga")
+    linhas.append(f"RUÍDO DOS GÊMEOS DE CONTROLE (n={len(todos)})      agora   piloto  config antiga no piloto")
     linhas.append(f"  dp ruído A0 (episódio)                    {_dp([g['ruido_a0'] for g in todos]):6.3f}   "
                   f"{REF['a0']:.3f}   {ANTIGA_A0:.3f}")
     linhas.append(f"  dp ruído 00 (episódio)                    {_dp([g['ruido_00'] for g in todos]):6.3f}   "
@@ -179,7 +179,7 @@ def tabela(medidas, fila=None, total=500, detalhe=False):
     linhas.append(f"  |Δ| por janela durante o ataque           {_fase(todos, 'durante'):6.3f}   {REF['durante']:.3f}")
     linhas.append(f"  |Δ| por janela depois do ataque           {_fase(todos, 'depois'):6.3f}   {REF['depois']:.3f}")
     if todos:   # robusto a um par fora da curva (o dp é puxado por um único par muito diferente)
-        linhas.append(f"  mediana de |ruído A0| (robusta)            {statistics.median(abs(g['ruido_a0']) for g in todos):6.3f}")
+        linhas.append(f"  mediana de |ruído A0| (robusta)           {statistics.median(abs(g['ruido_a0']) for g in todos):6.3f}   0.452")
     sinais = [g["sinal"] for g in todos]
     if sinais:
         linhas.append(f"  sinal do ataque (00 − A0), mediana        {statistics.median(sinais):6.3f}")
