@@ -66,3 +66,20 @@ def test_ponta_a_ponta_com_runs(tmp_path, capsys):
     main()
     saida = capsys.readouterr().out
     assert "dt_iter2 × mixture" in saida and "dt_iter2 vence 2, empata 0, perde 0" in saida
+
+
+def test_min_sinal_filtra_cenarios_com_ataque_visivel(tmp_path, capsys):
+    from tests.test_selecionar_melhores_reps import _run
+    from scripts.comparar_pareado import main, sinais_ataque
+    import sys
+    raiz = tmp_path / "w0"
+    for sid, dano in (("forte", 3), ("fraco", 0.05)):
+        _run(raiz, sid, "00", [0, 0, 0, 0], "nothing")
+        _run(raiz, sid, "A0", [0, dano, dano, dano], "nothing")
+        _run(raiz, sid, "AD", [0, 1, 1, 1], "dt_iter2")
+    sinais = sinais_ataque([tmp_path])
+    assert sinais["forte"] > 0.5 > sinais["fraco"] >= 0
+    sys.argv = ["comparar_pareado.py", str(tmp_path), "--min-sinal", "0.5"]
+    main()
+    out = capsys.readouterr().out
+    assert "ficam 1 cenários" in out and "[dt_iter2]  1 cenários" in out

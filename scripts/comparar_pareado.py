@@ -15,8 +15,12 @@ melhor que a outra NOS MESMOS cenários:
    e em dano, teste do sinal exato e IC bootstrap pareado da diferença média.
 3. Recorte por estrato do cenário (tipo de ataque, família, tamanho, faixa de carga).
 
+Com `--min-sinal X`, compara só os cenários em que o ataque é visível na medição: custo de SLA
+do ataque = ΣSLA(00) − ΣSLA(A0) ≥ X (ex.: 0,56 = 2× o ruído de repetir o A0 medido pelo ruido.py).
+
 Uso:
     PYTHONPATH="$PWD" python scripts/comparar_pareado.py ~/val_junto/book ~/val_junto/mint35 ~/val_junto/pc4
+    PYTHONPATH="$PWD" python scripts/comparar_pareado.py ~/val_junto/* --min-sinal 0.56
     # opções: --base mixture (referência dos confrontos), --estratos attack_type family size band
 """
 import argparse
@@ -144,6 +148,25 @@ def carregar(roots, cfg=CFG):
     return politicas, strata
 
 
+def sinais_ataque(roots, cfg=CFG):
+    """{sid: ΣSLA(00) − ΣSLA(A0)} — quanto o ataque, sem defesa, custa em SLA no cenário."""
+    pares = collections.defaultdict(dict)
+    for root in map(Path, roots):
+        for pronto in sorted(root.glob("**/pronto")):
+            info = _parse(pronto.parent.name)
+            if info and info[2] == "nothing" and info[3] == "r0" and info[1] in ("00", "A0"):
+                pares[info[0]][info[1]] = pronto
+    out = {}
+    for sid, p in pares.items():
+        if "00" in p and "A0" in p:
+            meta, rows_a0 = load_run(p["A0"])
+            _, rows_00 = load_run(p["00"])
+            cen = meta["scenario"]          # os limites calibrados valem para os dois
+            out[sid] = (sum(episode_rewards(cen, rows_00, cfg)["sla"])
+                        - sum(episode_rewards(cen, rows_a0, cfg)["sla"]))
+    return out
+
+
 # ---------- relatório ----------
 def resumo(nome, cen):
     rhos = [m["rho"] for m in cen.values() if m["rho"] is not None]
@@ -201,11 +224,25 @@ def main():
     ap.add_argument("roots", nargs="+")
     ap.add_argument("--base", default="mixture", help="referência dos confrontos (padrão: mixture)")
     ap.add_argument("--estratos", nargs="*", default=["attack_type", "family", "size", "band"])
+    ap.add_argument("--min-sinal", type=float, default=None,
+                    help="só cenários com custo de SLA do ataque (00 − A0) ≥ este valor")
     args = ap.parse_args()
 
     politicas, strata = carregar(args.roots)
     if not politicas:
         raise SystemExit("nenhum run AD pareado a um A0 encontrado")
+    if args.min_sinal is not None:
+        sinais = sinais_ataque(args.roots)
+        vals = sorted(sinais.values())
+        q = lambda f: vals[int(f * (len(vals) - 1))]
+        print(f"custo de SLA do ataque (00 − A0) em {len(vals)} cenários: "
+              f"p10={q(.1):+.3f} p25={q(.25):+.3f} mediana={q(.5):+.3f} p75={q(.75):+.3f} p90={q(.9):+.3f}")
+        manter = {s for s, v in sinais.items() if v >= args.min_sinal}
+        print(f"--min-sinal {args.min_sinal}: ficam {len(manter)} cenários (ataque visível na medição)\n")
+        if not manter:
+            raise SystemExit("nenhum cenário passa no filtro")
+        politicas = {n: {s: m for s, m in c.items() if s in manter} for n, c in politicas.items()}
+        strata = {s: v for s, v in strata.items() if s in manter}
     print(f"cenários com A0: {len(strata)} | políticas: "
           + ", ".join(f"{n} ({len(c)})" for n, c in sorted(politicas.items())) + "\n")
     for nome in sorted(politicas):
