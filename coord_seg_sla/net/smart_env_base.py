@@ -107,9 +107,16 @@ class SmartEnv(EntityEnv):
         cap = self.folder / f"{label}.pcapng"
         client_cap = self.folder / f"{label}.clients.pcapng"
         edge_ports, client_ports = self.capture_ports(net)
+        t_abrir = time.monotonic()
         with capture(cap, edge_ports), capture(client_cap, client_ports):
+            t_janela = time.monotonic()
             probes = net.sample(duration)
+            t_fechar = time.monotonic()
         start = time.monotonic()
+        # onde vai o tempo da janela (só registro): abrir as capturas, a janela da sonda (inclui esperar
+        # os pedidos começados nela terminarem) e fechar as capturas
+        etapas_captura = dict(captura_abrir=round(t_janela - t_abrir, 3), janela_sonda=round(t_fechar - t_janela, 3),
+                              captura_fechar=round(start - t_fechar, 3))
         from .smart_network import kpis as _kpis
         atacantes = getattr(net, "all_attacker_ips", list(net.attacker_ips.values()))
         alerts = delivered = None
@@ -159,6 +166,7 @@ class SmartEnv(EntityEnv):
         marca = time.monotonic()
         self.delivered = delivered if delivered is not None else count_from(cap, atacantes)
         perfil["contagem_ataque"] = round(time.monotonic() - marca, 3)
+        perfil.update(etapas_captura)
         self.perfil_proc = perfil
         if (ROOT / "guardar_pcaps_validacao").exists():   # amostras para validar o caminho rápido (só cópia)
             self._guardar_para_validacao(cap, client_cap, net.endpoints(), atacantes, duration, label)
