@@ -91,6 +91,30 @@ def _fases(pasta):
     return [(r.get("resources") or {}).get("phase") or "?" for r in rows[1:]]
 
 
+def _processamento(pasta):
+    """processing_s de cada linha (tempo gasto depois de medir a janela, antes da próxima)."""
+    import csv
+    with (Path(pasta) / "steps.csv").open(encoding="utf8", newline="") as f:
+        out = []
+        for r in csv.DictReader(f):
+            try:
+                out.append(float(r.get("processing_s")))
+            except (TypeError, ValueError):
+                out.append(None)
+    return out
+
+
+def _spearman(x, y):
+    if len(x) < 3:
+        return float("nan")
+    rk = lambda v: {i: k for k, i in enumerate(sorted(range(len(v)), key=lambda i: v[i]))}
+    rx, ry = rk(x), rk(y)
+    mx, my = (len(x) - 1) / 2, (len(y) - 1) / 2
+    num = sum((rx[i] - mx) * (ry[i] - my) for i in range(len(x)))
+    den = (sum((rx[i] - mx) ** 2 for i in range(len(x))) * sum((ry[i] - my) ** 2 for i in range(len(y)))) ** 0.5
+    return num / den if den else float("nan")
+
+
 def coletar(roots):
     """{config: {sid: {(gemeo, variante): pasta}}}"""
     out = collections.defaultdict(lambda: collections.defaultdict(dict))
@@ -116,8 +140,12 @@ def medir(por_sid):
         if len(a0a) != len(a0b) or len(c0a) != len(c0b):
             continue
         st = cen.get("strata") or {}
+        pa, pb = _processamento(p[("A", "A0")]), _processamento(p[("B", "A0")])
+        # janela i (decisão i, linha i): o intervalo antes dela é o processamento da linha i-1
+        gap = [abs(pa[i] - pb[i]) if None not in (pa[i], pb[i]) else None for i in range(len(pa))]
         res.append(dict(sid=sid, tipo=st.get("attack_type"), tamanho=st.get("size"), perfil=st.get("profile"),
                         fases_a0=list(zip(_fases(p[("A", "A0")]), [abs(x - y) for x, y in zip(a0a, a0b)])),
+                        gaps=gap[:len(a0a)],
                         ruido_a0=sum(a0b) - sum(a0a), ruido_00=sum(c0b) - sum(c0a),
                         janelas=[abs(x - y) for x, y in zip(a0a, a0b)] + [abs(x - y) for x, y in zip(c0a, c0b)],
                         sinal=sum(c0a) - sum(a0a)))
@@ -146,7 +174,7 @@ def cmd_analisar(args):
         ruido = _dp([r["ruido_a0"] for r in m])
         sinal = statistics.median(r["sinal"] for r in m)
         print(f"{c:9s} {len(m):8d} {ruido:12.3f} {_dp([r['ruido_00'] for r in m]):12.3f} "
-              f"{statistics.mean(jan):17.3f} {statistics.median(jan):8.3f} {sinal:13.3f} {sinal / ruido:6.2f}")
+              f"{statistics.mean(jan):17.3f} {statistics.median(jan):8.3f} {sinal:13.3f} {(sinal / ruido if ruido else float("inf")):6.2f}")
     comuns = {r["sid"]: r for r in medidas["atual"]}.keys() & {r["sid"]: r for r in medidas["continua"]}.keys()
     if comuns:
         a = {r["sid"]: abs(r["ruido_a0"]) + abs(r["ruido_00"]) for r in medidas["atual"]}
@@ -173,6 +201,23 @@ def cmd_analisar(args):
             if jan:
                 print(f"  A0 [{c}] |Δ| médio por janela: " + "  ".join(
                     f"{f}={statistics.mean(v):.3f} (n={len(v)})" for f, v in sorted(jan.items())))
+    # depois do ataque: a diferença é passageira? acompanha o intervalo variável antes da janela?
+    for c in CONFIGS:
+        pos = collections.defaultdict(list)
+        xs, ys = [], []
+        for r in medidas[c]:
+            k = 0
+            for (fase, d), g in zip(r["fases_a0"], r["gaps"]):
+                if fase == "depois":
+                    k += 1
+                    pos[k].append(d)
+                    if g is not None:
+                        xs.append(g)
+                        ys.append(d)
+        if pos:
+            print(f"  A0 [{c}] depois do ataque, |Δ| por janela: " + "  ".join(
+                f"{k}ª={statistics.mean(v):.3f}" for k, v in sorted(pos.items()) if len(v) >= 2)
+                + f"   | correlação com a diferença de intervalo antes da janela: {_spearman(xs, ys):+.2f} (n={len(xs)})")
     print("\nMeta: ruído dos gêmeos bem menor na 'continua', |Δ| média perto da mediana (sem saltos) e SNR maior.")
 
 
