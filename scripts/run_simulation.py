@@ -97,8 +97,8 @@ def main():
     )
     parser.add_argument("--gemeos-frac", type=float, default=0.0,
                         help="fração dos cenários com gêmeos de controle do 00 e do A0 (padrão 0 = nenhum)")
-    parser.add_argument("--refazer-cpu-max", type=int, default=0,
-                        help="refaz até N vezes o run com a CPU estourada em muitas janelas (padrão 0 = nunca)")
+    parser.add_argument("--refazer-cpu-max", type=int, default=1,
+                        help="refaz até N vezes o run com a CPU estourada em muitas janelas (padrão 1; 0 = nunca)")
     parser.add_argument("--refazer-cpu-limite", type=float, default=0.2,
                         help="fração de janelas com carga > núcleos acima da qual o run é refeito (padrão 0,2)")
     parser.add_argument("--gemeos-output", type=Path, default=None,

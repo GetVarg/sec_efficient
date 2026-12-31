@@ -80,7 +80,7 @@ def start_job(args, index, num, worker):
     ]
     if getattr(args, "gemeos_frac", 0):
         cmd += ["--gemeos-frac", str(args.gemeos_frac)]
-    if getattr(args, "refazer_cpu_max", 0):
+    if getattr(args, "refazer_cpu_max", None) is not None:
         cmd += ["--refazer-cpu-max", str(args.refazer_cpu_max),
                 "--refazer-cpu-limite", str(getattr(args, "refazer_cpu_limite", 0.2))]
     return subprocess.Popen(cmd)
@@ -232,7 +232,7 @@ def main():
                         help="pasta da fila na central (padrão queue_v2; a coleta v3 usa queue_v3)")
     parser.add_argument("--gemeos-frac", type=float, default=0.0,
                         help="repassado ao run_simulation: fração dos cenários com gêmeos de controle")
-    parser.add_argument("--refazer-cpu-max", type=int, default=0,
+    parser.add_argument("--refazer-cpu-max", type=int, default=None,
                         help="repassado ao run_simulation: refaz até N vezes runs com a CPU estourada")
     parser.add_argument("--refazer-cpu-limite", type=float, default=0.2)
     parser.add_argument("--gemeos-iniciais", type=int, default=0,

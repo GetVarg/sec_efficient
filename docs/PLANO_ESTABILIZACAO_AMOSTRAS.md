@@ -305,6 +305,6 @@ inicial, desmontagem); `scripts/tempo_runs.py` resume.
 Inspirado no Mininet-HiFi (isolamento + monitor que invalida execuções fora das condições): se mais de
 20% das janelas de um run tiveram carga (média de 1 min) acima do nº de núcleos, o run é guardado em
 `<raiz>_descartados_cpu/` e refeito com a mesma semente, depois de esperar a carga baixar (até 2 min).
-Máximo de 1 refação (`coleta_v3.refazer`; 0 desliga); a última tentativa fica e leva `refeito_cpu.json`.
+Máximo de 1 refação (padrão do run_simulation; `coleta_v3.refazer` = 0 desliga); a última tentativa fica e leva `refeito_cpu.json`.
 O monitor mostra quantos runs foram refeitos por máquina. Custo: na mint35, se a própria simulação
 estourar a CPU, cada run pode rodar duas vezes — acompanhar a coluna `refeitos`.
