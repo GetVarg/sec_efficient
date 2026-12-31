@@ -204,3 +204,21 @@ def test_orfaos_so_pega_filhos_do_init_antigos_da_simulacao():
  888888       1    900 hping3 --flood 10.254.0.2
  999999       1    900 /usr/bin/python3 meu_script.py"""
     assert schedule.orfaos(ps) == [563225, 3868313, 888888]
+
+
+def test_reabrir_devolve_concluidos_so_para_a_maquina_que_os_fez(tmp_path, monkeypatch):
+    repo = tmp_path / "repo"
+    (repo / "scripts").mkdir(parents=True)
+    with queue_v2.locked(repo / "queue_v2" / "queue.json") as state:
+        state.update(queue_v2.init_state({0: 10, 1: 10, 2: 10}))
+        _, a = queue_v2.claim(state, "A", 10 ** 6, **PARAMS)
+        queue_v2.finish(state, a, ok=True)
+        _, b = queue_v2.claim(state, "B", 10 ** 6, **PARAMS)
+        queue_v2.finish(state, b, ok=True)
+    with contextlib.redirect_stdout(io.StringIO()) as out:
+        queue_v2.main(["reabrir", "--dir", str(repo / "queue_v2")])
+    assert "reabertos 2" in out.getvalue()
+    with queue_v2.locked(repo / "queue_v2" / "queue.json") as state:
+        assert queue_v2.counts(state) == {"failed": 2, "pending": 1}
+        pegos_b = {queue_v2.claim(state, "B", 10 ** 6, **PARAMS)[1] for _ in range(3)}
+        assert a not in pegos_b and b in pegos_b             # o de A só volta para A

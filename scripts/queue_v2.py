@@ -14,6 +14,7 @@ Regras:
 Comandos (rode na central, na raiz do repo):
     python -m scripts.queue_v2 init --scenarios configs/scenarios_v2.yaml [--first 120] [--roots runs_v2]
     python -m scripts.queue_v2 extend --scenarios configs/scenarios_v2.yaml --first 1008   # só acrescenta, não zera
+    python -m scripts.queue_v2 reabrir     # concluídos voltam para a máquina que os fez (p.ex. +1 rep do AD)
     python -m scripts.queue_v2 status
     python -m scripts.queue_v2 claim --worker W --budget MB --base 250 --per-host 21 --safety 200
     python -m scripts.queue_v2 done IDX | fail IDX | release --worker W
@@ -112,7 +113,7 @@ def completed_ids(roots):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
-    parser.add_argument("command", choices=("init", "extend", "status", "claim", "done", "fail", "release"))
+    parser.add_argument("command", choices=("init", "extend", "reabrir", "status", "claim", "done", "fail", "release"))
     parser.add_argument("index", nargs="?", type=int)
     parser.add_argument("--dir", type=Path, default=Path("queue_v2"))
     parser.add_argument("--scenarios", type=Path)
@@ -156,6 +157,16 @@ def main(argv=None):
             done = {i for i, s in enumerate(scenarios) if i in novos and s["id"] in ready}
             state["jobs"].update(init_state(novos, done)["jobs"])
             print(f"fila ampliada: +{len(novos)} cenários (total {len(state['jobs'])}), {len(done)} já concluídos")
+        elif args.command == "reabrir":
+            # cenários concluídos voltam para a MESMA máquina que os fez (estado 'failed' com tentativas
+            # zeradas: só o próprio worker o pega), p.ex. para rodar mais uma repetição do AD — o
+            # run_simulation pula os runs que já existem naquela máquina
+            n = 0
+            for j in state["jobs"].values():
+                if j["state"] == "done" and j["by"]:
+                    j.update(state="failed", tries=0)
+                    n += 1
+            print(f"reabertos {n} cenários (cada um volta para a máquina que o fez)")
         elif args.command == "claim":
             result, index = claim(state, args.worker, args.budget, args.base, args.per_host,
                                    args.safety, args.prefer)
