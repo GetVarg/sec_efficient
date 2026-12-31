@@ -247,6 +247,9 @@ pareada com controle "sem ação", 2 A0 por cenário) ou registrada como limita�
 - **Gêmeos de controle:** em ~5% dos cenários, **sorteados pelo id** (sha256, antes de qualquer
   resultado — não dependem do comportamento do cenário), o 00 e o A0 rodam de novo logo em seguida,
   idênticos (`runs_v3_gemeos/`, `run_simulation --gemeos-frac 0.05`). Medem o ruído durante a coleta.
+  Com só 5%, o primeiro julgamento (≥ 6 gêmeos) viria perto do cenário 120; por isso os **4 primeiros
+  cenários de cada máquina** também ganham gêmeos (`schedule --gemeos-iniciais 4`, ~12 pares, < 1% do
+  custo). Assim o efeito de 2 simulações por máquina aparece nas primeiras horas.
 - **Paralelismo:** 2 simulações na BOOK e na pc4, 1 na mint35. `scripts/monitor_coleta.py` compara o
   ruído dos gêmeos com o piloto (A0 0,529) e com a coleta antiga (0,665): **ALERTA** (pior que a antiga)
   → BOOK e pc4 voltam a 1 simulação (`echo 1 > coleta_v3.slots` e reiniciar a sessão `coleta`).

@@ -126,6 +126,9 @@ def run_queue(args, scenarios, total, budget):
             "--prefer", getattr(args, "claim_order", "large")]
     free_ids = list(range(args.id_base, args.id_base + args.max_slots))
     running, committed, failures, errors, waits, exhausted = [], 0, 0, 0, 0, False
+    # gêmeos iniciais: os primeiros cenários desta máquina ganham gêmeos de controle (alarme cedo de ruído)
+    iniciais = getattr(args, "gemeos_iniciais", 0) or 0
+    feitos = len(list(Path(args.output).parent.glob(f"{Path(args.output).name}_gemeos/w*/*-A0-*-r0/pronto")))
     while running or not exhausted:
         for record in running[:]:
             if record["proc"].poll() is None:
@@ -165,7 +168,12 @@ def run_queue(args, scenarios, total, budget):
                 reserve = estimate_mb(hosts, args.ram_base, args.ram_per_host, args.safety)
                 worker = free_ids.pop(0)
                 _cleanup_interfaces(worker)
-                running.append({"proc": start_job(args, index, num, worker), "worker": worker,
+                job_args = args
+                if feitos < iniciais:
+                    feitos += 1
+                    job_args = argparse.Namespace(**{**vars(args), "gemeos_frac": 1.0})
+                    print(f"[gêmeos] cenário {index} com gêmeos de controle ({feitos}/{iniciais} iniciais)")
+                running.append({"proc": start_job(job_args, index, num, worker), "worker": worker,
                                 "reserve": reserve, "index": index})
                 committed += reserve
                 launched = True
@@ -221,6 +229,8 @@ def main():
                         help="pasta da fila na central (padrão queue_v2; a coleta v3 usa queue_v3)")
     parser.add_argument("--gemeos-frac", type=float, default=0.0,
                         help="repassado ao run_simulation: fração dos cenários com gêmeos de controle")
+    parser.add_argument("--gemeos-iniciais", type=int, default=0,
+                        help="os N primeiros cenários desta máquina ganham gêmeos de controle (alarme cedo)")
     parser.add_argument(
         "--first", type=int, default=None,
         help="só os N primeiros cenários do banco (p.ex. o piloto do v2: --first 120)",

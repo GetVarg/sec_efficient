@@ -3,7 +3,8 @@
 #
 # Os 500 primeiros cenários do banco (configs/scenarios_v2.yaml), na fila `queue_v3` da mint35.
 # Por cenário: 00 ×1, A0 ×1, AD (mixture) ×3 em runs_v3/; em ~5% dos cenários, sorteados pelo id,
-# gêmeos de controle do 00 e do A0 em runs_v3_gemeos/ (medem o ruído durante a coleta).
+# gêmeos de controle do 00 e do A0 em runs_v3_gemeos/ (medem o ruído durante a coleta); os 4
+# primeiros cenários de cada máquina também ganham gêmeos, para o alarme de ruído sair cedo.
 #
 # A MESMA linha serve nas três máquinas: o script descobre em qual está pelo hostname.
 #   bash scripts/coleta_v3.sh --checar                       # só confere (como pedro, sem sudo)
@@ -69,7 +70,7 @@ for i in $(seq 1 50); do
   echo "== início $i em $(date) | $MAQ | $S simulação(ões) ==" >> coleta_v3.log
   .venv/bin/python -m scripts.schedule --queue "$FILA" --queue-dir queue_v3 --worker-name "$MAQ" \
       --max-slots "$S" --claim-order "$ORDEM" --scenarios configs/scenarios_v2.yaml --timing "$TIMING" \
-      --cfg "$CFG" --output "$OUT" --repetitions 3 --gemeos-frac "$GEMEOS" >> coleta_v3.log 2>&1
+      --cfg "$CFG" --output "$OUT" --repetitions 3 --gemeos-frac "$GEMEOS" --gemeos-iniciais 4 >> coleta_v3.log 2>&1
   c=$?
   echo "== saiu com codigo $c em $(date) ==" >> coleta_v3.log
   [ "$c" -eq 0 ] && break

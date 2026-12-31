@@ -171,3 +171,23 @@ def test_start_job_repassa_gemeos(monkeypatch):
     schedule.start_job(argparse.Namespace(**base, gemeos_frac=0.05), 7, 500, 1)
     schedule.start_job(argparse.Namespace(**base, gemeos_frac=0.0), 7, 500, 1)
     assert cmds[0][-2:] == ["--gemeos-frac", "0.05"] and "--gemeos-frac" not in cmds[1]
+
+
+def test_gemeos_iniciais_nos_primeiros_cenarios(tmp_path, monkeypatch):
+    repo = tmp_path / "repo"
+    (repo / "scripts").mkdir(parents=True)
+    with queue_v2.locked(repo / "queue_v2" / "queue.json") as state:
+        state.update(queue_v2.init_state({i: 10 for i in range(5)}))
+    fracs = []
+    monkeypatch.setattr(schedule, "start_job", lambda a, i, n, w: fracs.append(a.gemeos_frac) or Fast())
+    monkeypatch.setattr(schedule, "_cleanup_interfaces", lambda w: None)
+    monkeypatch.setattr(schedule, "mem_available_mb", lambda: 10 ** 6)
+    monkeypatch.setattr(schedule.RemoteQueue, "call", lambda self, *w: queue_v2_call(repo, *w))
+    feito = tmp_path / "runs_v3_gemeos" / "w0" / "s9-A0-nothing-r0" / "pronto"
+    feito.mkdir(parents=True)                                   # 1 gêmeo já feito antes de reiniciar
+    args = argparse.Namespace(queue=f"local:{repo}", worker_name="t", ram_base=250, ram_per_host=21.0,
+                              safety=200, id_base=0, max_slots=1, poll=0.0, budget_frac=0.8,
+                              scenarios=Path("x"), timing=Path("y"), cfg="c", output=tmp_path / "runs_v3",
+                              repetitions=3, gemeos_frac=0.05, gemeos_iniciais=3)
+    schedule.run_queue(args, [{"topology": {"h": {}}}] * 5, total=10 ** 6, budget=10 ** 6)
+    assert fracs == [1.0, 1.0, 0.05, 0.05, 0.05]
