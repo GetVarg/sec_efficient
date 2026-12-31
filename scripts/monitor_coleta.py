@@ -195,7 +195,7 @@ def julgar(gemeos):
 
 CONSELHO = {
     "POUCOS": f"ainda poucos gêmeos (precisa de {MIN_GEMEOS}) — só acompanhe",
-    "OK": "ruído no nível do piloto — pode manter 2 simulações por máquina",
+    "OK": "ruído típico no nível do piloto (ou abaixo)",
     "ATENÇÃO": "ruído típico um pouco acima do piloto — acompanhe",
     "ALERTA": "ruído típico 1,5× o do piloto — veja --detalhe e as causas (carga, atraso do ritmo, tamanho)",
 }
