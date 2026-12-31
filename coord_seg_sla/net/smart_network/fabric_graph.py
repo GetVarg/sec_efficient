@@ -81,10 +81,14 @@ class FabricV2(Fabric):
             self.join(host, self.sw[node["entry"]])
             self.atk_hosts.append(host)
         self.atk_by_name = {f"k{a}": h for a, h in enumerate(self.atk_hosts)}
+        self.marca("montagem_nos_enlaces")
         self.net.build()
+        self.marca("montagem_net_build")
         self.net.start()
+        self.marca("montagem_net_start")
         for name in self.link_names:
             self.shape(name, self.bandwidth[name], verify_first=True)
+        self.marca("montagem_banda_tc")
         self.attackers = {g: self.atk_hosts[0] for g in self.groups}       # representante p/ o step()
         self.attacker_ips = {g: self.atk_hosts[0].IP() for g in self.groups}
         self.all_attacker_ips = [h.IP() for h in self.atk_hosts]           # todos, p/ a contagem de pacotes
@@ -103,6 +107,7 @@ class FabricV2(Fabric):
             self.receivers.append(svc.pool[0].popen(["ITGRecv"], stdout=subprocess.DEVNULL))
             of(edge, "add-flow", f"priority=90,ip,nw_dst={svc.vip},actions=output:{svc.ports[0]}")
             self.route(group, 0)
+        self.marca("montagem_servicos_arp_rotas")
         # atacante: rota fixa (árvore de caminhos mínimos a partir da entrada), fora da observação
         flows = []
         for a, node in enumerate(spec["attacker"]["nodes"]):
@@ -115,6 +120,7 @@ class FabricV2(Fabric):
                 flows += forward_flows(path, node["ip"], svc.vip)
                 flows += reverse_flows(path, node["ip"], f"k{a}")
         self.install(flows)
+        self.marca("montagem_atacante")
 
     def _tc(self, name, mbps):
         return dict(bw=mbps, delay=f"{self.delay[name]}ms", max_queue_size=100)

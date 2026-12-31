@@ -42,7 +42,9 @@ class SmartEnv(EntityEnv):
     def close(self):
         self.undo_history.clear()
         if self.fabric:
-            self.fabric.__exit__(None, None, None)
+            fabric = self.fabric
+            fabric.__exit__(None, None, None)
+            self.tempos = dict(getattr(fabric, "tempos", {}) or {})
             self.fabric = None
 
     def make_fabric(self):
@@ -87,7 +89,10 @@ class SmartEnv(EntityEnv):
                     list(fabric.groups),
                     Random(derive_seed(realization, "attack")),
                 )
+            t0 = time.monotonic()
             obs = self.measure(self.timing["capture_window_s"], "initial")[0]
+            if isinstance(getattr(self.fabric, "tempos", None), dict):   # inclui aquecimento e sondas
+                self.fabric.tempos["medida_inicial"] = round(time.monotonic() - t0, 3)
             self.last_obs = obs
             return obs
         except BaseException:

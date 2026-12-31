@@ -18,3 +18,11 @@ def test_separa_episodio_de_montagem(tmp_path):
     _run(tmp_path, "s1-A0-nothing-r0", 1000 + 180, 2.5)     # 3 min no total, 21 s de episódio
     t = tempos([tmp_path])
     assert len(t) == 1 and t[0]["total"] == 180 and t[0]["episodio"] == 21.0 and t[0]["hosts"] == 50
+
+
+def test_etapas_do_manifest(tmp_path):
+    from scripts.tempo_runs import etapas
+    p = tmp_path / "w0" / "s1-00-nothing-r0" / "pronto"
+    p.mkdir(parents=True)
+    (p / "manifest.json").write_text(json.dumps(dict(tempos=dict(montagem_net_build=12.5, run_total=150.0))))
+    assert etapas([tmp_path]) == {"montagem_net_build": [12.5], "run_total": [150.0]}

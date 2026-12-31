@@ -289,3 +289,14 @@ BOOK e pc4 voltaram a 1 simulação. Cada janela agora grava `resources.load1` (
 `resources.cpus`; o monitor mostra carga/núcleo e a fração de janelas com carga > núcleos por máquina.
 Próximo passo, com esses dados: admitir a 2ª simulação só quando a carga estimada couber com folga
 (admissão por CPU no escalonador, além da RAM), calibrada pela carga medida por tamanho de topologia.
+
+### 8.2 Tempo por run (31/12, 15h45)
+Mediana ~2,7 min por run: ~1,2 min de episódio (6 janelas; a maior parte é o processamento entre janelas)
+e ~1,5 min de montagem/desmontagem da rede. **Reaproveitar a rede entre runs** cortaria até ~50%, mas exige
+"zerar" o estado (restos do flood, conexões no servidor, filas, mudanças das ações) e pode criar viés
+sistemático entre 00/A0/AD que os gêmeos não detectam — só com piloto A/B (rede nova × reaproveitada).
+**Acelerar o processamento entre janelas** muda o intervalo real entre as janelas (o ataque continua
+correndo) — muda o experimento, não é só velocidade. **Seguro:** acelerar etapas de montagem/desmontagem
+que deixam a rede idêntica no início do episódio. Para escolher, cada run grava agora no manifest o tempo de
+cada etapa (`tempos`: nós/enlaces, net.build, net.start, banda, serviços/ARP/rotas, atacante, medida
+inicial, desmontagem); `scripts/tempo_runs.py` resume.

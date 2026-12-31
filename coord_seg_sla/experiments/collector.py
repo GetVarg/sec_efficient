@@ -1,6 +1,7 @@
 import json
 import socket
 import subprocess
+import time
 from random import Random
 from statistics import median
 from coord_seg_sla import ROOT
@@ -74,6 +75,7 @@ def collect(root, instance, scenario, timing, cfg, name, repetition=0, *, attack
     if existing:
         return existing[0]  # já concluído (em qualquer worker): retoma sem refazer
     destination = root / f"w{instance.worker_id}" / run / "pronto"
+    inicio = time.monotonic()
     with atomic_folder(destination) as stage:
         if variant == "00" and "class_names" in scenario:
             # A política inativa só precisa do formato da observação antes da medição.
@@ -130,6 +132,8 @@ def collect(root, instance, scenario, timing, cfg, name, repetition=0, *, attack
             timing=timing,
             commit=head.stdout.strip() or None,
             sha256=digest(stage / "steps.csv"),
+            # quanto tempo cada etapa levou (montagem, desmontagem, run inteiro): só registro
+            tempos=dict(getattr(env, "tempos", None) or {}, run_total=round(time.monotonic() - inicio, 1)),
         )
         if scenario.get("schema") == 2:
             metadata["detector"] = GRAPH_DETECTOR

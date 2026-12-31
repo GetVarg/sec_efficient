@@ -36,6 +36,20 @@ def tempos(raizes, folga_max=1800):
     return out
 
 
+def etapas(raizes):
+    """{etapa: [segundos]} dos manifests que gravam `tempos` (coleta v3 depois de 31/12 16h)."""
+    out = {}
+    for raiz in map(Path, raizes):
+        for m in raiz.glob("w*/*/pronto/manifest.json"):
+            try:
+                t = json.loads(m.read_text()).get("tempos") or {}
+            except (OSError, ValueError):
+                continue
+            for k, v in t.items():
+                out.setdefault(k, []).append(float(v))
+    return out
+
+
 def faixa(h):
     return "<=10" if h <= 10 else "11-25" if h <= 25 else "26-40" if h <= 40 else ">40"
 
@@ -56,6 +70,15 @@ def main(argv=None):
         tot = statistics.median(x["total"] for x in g) / 60
         ep = statistics.median(x["episodio"] for x in g) / 60
         print(f"{f:<7} {len(g):>5} {tot:>11.1f} {ep:>14.1f} {tot - ep:>11.1f} {(tot - ep) / tot:>8.0%}")
+    e = etapas(args.raizes)
+    if e:
+        print()
+        print(f"ETAPAS (mediana em segundos, {len(e.get('run_total', []))} runs com registro)")
+        total = statistics.median(e["run_total"]) if e.get("run_total") else None
+        for k in sorted(e, key=lambda k: -statistics.median(e[k])):
+            m = statistics.median(e[k])
+            parte = f"{m / total:6.0%}" if total and k != "run_total" else ""
+            print(f"  {k:<32} {m:7.1f} s {parte}")
 
 
 if __name__ == "__main__":

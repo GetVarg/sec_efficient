@@ -64,6 +64,8 @@ class Fabric:
         self.attackers = {}        # grupo -> host atacante
         self.attacker_ips = {}     # grupo -> IP do atacante
         self._floods = {}          # grupo -> processo de inundação em curso
+        self.tempos = {}           # segundos gastos em cada etapa de montagem/desmontagem (só registro)
+        self._t = None
         self.net = Mininet(
             controller=None,
             switch=OVSSwitch,
@@ -92,6 +94,13 @@ class Fabric:
     def port(self, a, b):
         return a.ports[self.links[a, b]]
 
+    def marca(self, nome):
+        """Registra o tempo desde a marca anterior em `tempos[nome]` (não muda nada na rede)."""
+        agora = time.monotonic()
+        if self._t is not None:
+            self.tempos[nome] = round(self.tempos.get(nome, 0.0) + agora - self._t, 3)
+        self._t = agora
+
     def __enter__(self):
         self.instance.tmp.mkdir(parents=True, exist_ok=True)
         self.lock = (self.instance.tmp / "worker.lock").open("a")
@@ -102,7 +111,9 @@ class Fabric:
             raise
         try:
             with _build_lock():
+                self._t = time.monotonic()
                 self.build()
+                self.marca("montagem_resto")
         except BaseException:
             self.__exit__(None, None, None)
             raise
@@ -514,6 +525,7 @@ class Fabric:
                 proc.wait()
 
     def __exit__(self, *args):
+        self._t = time.monotonic()
         try:
             self._stop_persistent_probes()
             self._stop_continuous_traffic()
@@ -523,9 +535,11 @@ class Fabric:
                 proc.wait()
             for svc in self.services.values():
                 svc.stop(svc.processes)
+            self.marca("desmontagem_processos")
         finally:
             try:
                 with _build_lock():
                     self.net.stop()
+                self.marca("desmontagem_net_stop")
             finally:
                 self.lock.close()
