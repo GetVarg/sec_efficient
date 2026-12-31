@@ -78,6 +78,8 @@ def start_job(args, index, num, worker):
         "--output", str(args.output),
         "--repetitions", str(args.repetitions),
     ]
+    if getattr(args, "gemeos_frac", 0):
+        cmd += ["--gemeos-frac", str(args.gemeos_frac)]
     return subprocess.Popen(cmd)
 
 
@@ -92,13 +94,14 @@ class RemoteQueue:
     e é dono do `queue.json`. O SSH precisa ser sem senha (chave sem passphrase).
     """
 
-    def __init__(self, spec):
+    def __init__(self, spec, queue_dir="queue_v2"):
         self.target, _, self.repo = spec.partition(":")
+        self.queue_dir = str(queue_dir)
         user = os.environ.get("SUDO_USER") if os.geteuid() == 0 else None
         self.drop = ["sudo", "-u", user] if user else []
 
     def call(self, *words):
-        words = [str(word) for word in words]
+        words = [str(word) for word in words] + ["--dir", self.queue_dir]
         if self.target == "local":
             cmd = self.drop + [sys.executable, "-m", "scripts.queue_v2", *words]
             result = subprocess.run(cmd, cwd=self.repo, capture_output=True, text=True)
@@ -114,7 +117,7 @@ class RemoteQueue:
 
 def run_queue(args, scenarios, total, budget):
     """Modo fila: pega o próximo cenário que cabe sempre que há vaga. Devolve nº de falhas."""
-    queue = RemoteQueue(args.queue)
+    queue = RemoteQueue(args.queue, getattr(args, "queue_dir", "queue_v2"))
     name = args.worker_name or socket.gethostname()
     num = len(scenarios)
     print(f"RAM total={total}MB | orçamento p/ jobs={budget}MB | fila {args.queue} | máquina {name}")
@@ -214,6 +217,10 @@ def main():
              "ignora --shard/--of/--first/--scenario-list",
     )
     parser.add_argument("--worker-name", default=None, help="nome desta máquina na fila (padrão: hostname)")
+    parser.add_argument("--queue-dir", default="queue_v2",
+                        help="pasta da fila na central (padrão queue_v2; a coleta v3 usa queue_v3)")
+    parser.add_argument("--gemeos-frac", type=float, default=0.0,
+                        help="repassado ao run_simulation: fração dos cenários com gêmeos de controle")
     parser.add_argument(
         "--first", type=int, default=None,
         help="só os N primeiros cenários do banco (p.ex. o piloto do v2: --first 120)",

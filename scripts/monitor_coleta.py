@@ -1,0 +1,198 @@
+"""Acompanhamento da coleta v3: progresso por máquina e ruído dos gêmeos de controle.
+
+A coleta v3 (config 'trafego') roda, em ~5% dos cenários sorteados pelo id, um segundo 00 e um
+segundo A0 idênticos (gêmeos de controle, em `runs_v3_gemeos`). A diferença entre o run principal
+e o gêmeo mede o ruído da medição DURANTE a coleta, com as máquinas carregadas como estão — é o
+alarme de que 2 simulações por máquina estão atrapalhando.
+
+Duas etapas:
+  medir   — roda em cada máquina (lê só as pastas locais) e imprime um JSON pequeno;
+  juntar  — roda na BOOK com os JSONs das três máquinas (+ status da fila) e imprime a tabela.
+
+Uso (o `ver_coleta` do ~/.bashrc da BOOK faz tudo):
+    .venv/bin/python -m scripts.monitor_coleta medir --maquina book > /tmp/coleta_book.json
+    .venv/bin/python -m scripts.monitor_coleta juntar /tmp/coleta_*.json --fila /tmp/fila_v3.json
+"""
+import argparse
+import json
+import re
+import socket
+import statistics
+import sys
+import time
+from pathlib import Path
+
+RUN = re.compile(r"^(?P<sid>[^-/]+)-(?P<variant>00|A0|AD)-(?P<name>[^/]+)-r(?P<rep>\d+)$")
+
+# Referência: piloto de gêmeos com a config 'trafego' (8 cenários, 1 simulação por máquina).
+# dp do ruído do episódio (B − A) e |Δ| médio por janela do A0 por fase.
+REF = dict(a0=0.529, c00=0.352, durante=0.092, depois=0.105)
+ANTIGA_A0 = 0.665          # mesma medida na coleta antiga ('atual'): passar disso é piorar o que já tínhamos
+MIN_GEMEOS = 6             # abaixo disso só mostra, não julga
+
+
+# ---------------------------------------------------------------- medir (em cada máquina)
+def _prontos(raiz):
+    """{(sid, variante, rep): pasta pronto/} dos runs terminados em <raiz>/w*/."""
+    out = {}
+    for pronto in Path(raiz).glob("w*/*/pronto"):
+        m = RUN.match(pronto.parent.name)
+        if m:
+            out[(m["sid"], m["variant"], int(m["rep"]))] = pronto
+    return out
+
+
+def _sla_e_fases(cenario, pasta):
+    from coord_seg_sla.learning.reward import RewardConfig, episode_rewards, load_run
+    _, rows = load_run(pasta)
+    sla = episode_rewards(cenario, rows, RewardConfig(lam_op=0.15, rollback_bonus=0.05))["sla"]
+    fases = [(r.get("resources") or {}).get("phase") or "?" for r in rows[1:]]
+    return sla, fases
+
+
+def medir(raiz_principal, raiz_gemeos, reps=3, agora=None):
+    agora = agora or time.time()
+    runs = _prontos(raiz_principal)
+    sids = {s for s, _, _ in runs}
+    completos = [s for s in sids if (s, "00", 0) in runs and (s, "A0", 0) in runs
+                 and all((s, "AD", r) in runs for r in range(reps))]
+    fim = sorted(runs[(s, "AD", reps - 1)].stat().st_mtime for s in completos)
+    gemeos = []
+    runs_g = _prontos(raiz_gemeos)
+    for (sid, variante, rep), pasta_g in sorted(runs_g.items()):
+        if variante != "A0" or (sid, "A0", 0) not in runs or (sid, "00", 0) not in runs \
+                or (sid, "00", 0) not in runs_g:
+            continue
+        cen = json.loads((runs[(sid, "A0", 0)] / "manifest.json").read_text())["scenario"]
+        a0a, fases = _sla_e_fases(cen, runs[(sid, "A0", 0)])          # limites do run principal nos quatro
+        a0b, _ = _sla_e_fases(cen, pasta_g)
+        c0a, _ = _sla_e_fases(cen, runs[(sid, "00", 0)])
+        c0b, _ = _sla_e_fases(cen, runs_g[(sid, "00", 0)])
+        if len(a0a) != len(a0b) or len(c0a) != len(c0b):
+            continue
+        st = cen.get("strata") or {}
+        por_fase = {}
+        for f, x, y in zip(fases, a0a, a0b):
+            por_fase.setdefault(f, []).append(abs(x - y))
+        gemeos.append(dict(sid=sid, tipo=st.get("attack_type"), perfil=st.get("profile"),
+                           ruido_a0=sum(a0b) - sum(a0a), ruido_00=sum(c0b) - sum(c0a),
+                           sinal=sum(c0a) - sum(a0a),
+                           fases={f: statistics.mean(v) for f, v in por_fase.items()},
+                           t=pasta_g.stat().st_mtime))
+    return dict(cenarios_completos=len(completos), cenarios_iniciados=len(sids), runs=len(runs),
+                por_hora=sum(t > agora - 3 * 3600 for t in fim) / 3.0,
+                ultimo_min=round((agora - max([p.stat().st_mtime for p in runs.values()] or [agora])) / 60, 1),
+                gemeos=gemeos)
+
+
+# ---------------------------------------------------------------- juntar (na BOOK)
+def _dp(v):
+    return statistics.pstdev(v) if len(v) > 1 else float("nan")
+
+
+def _fase(gemeos, nome):
+    v = [g["fases"][nome] for g in gemeos if nome in g["fases"]]
+    return statistics.mean(v) if v else float("nan")
+
+
+def julgar(gemeos):
+    """'OK' | 'ATENÇÃO' | 'ALERTA' | 'POUCOS' pelo dp do ruído do A0 frente ao piloto e à coleta antiga."""
+    if len(gemeos) < MIN_GEMEOS:
+        return "POUCOS"
+    dp = _dp([g["ruido_a0"] for g in gemeos])
+    if dp > ANTIGA_A0:
+        return "ALERTA"
+    if dp > 1.15 * REF["a0"]:
+        return "ATENÇÃO"
+    return "OK"
+
+
+CONSELHO = {
+    "POUCOS": f"ainda poucos gêmeos (precisa de {MIN_GEMEOS}) — só acompanhe",
+    "OK": "ruído no nível do piloto — pode manter 2 simulações por máquina",
+    "ATENÇÃO": "ruído um pouco acima do piloto — acompanhe; se subir mais, passe para 1 simulação",
+    "ALERTA": "ruído pior que o da coleta antiga — passe BOOK e pc4 para 1 simulação (--max-slots 1)",
+}
+
+
+def tabela(medidas, fila=None, total=500):
+    linhas = []
+    por_maq = (fila or {}).get("por_maquina") or {}
+    linhas.append(f"{'máquina':<8} {'completos':>9} {'iniciados':>9} {'/hora':>6} {'último run':>11} "
+                  f"{'na fila':>8} {'gêmeos':>6} {'dp A0':>6} {'dp 00':>6}")
+    todos = []
+    soma_c = soma_h = 0
+    for nome, m in sorted(medidas.items()):
+        g = m["gemeos"]
+        todos += g
+        soma_c += m["cenarios_completos"]
+        soma_h += m["por_hora"]
+        fila_m = por_maq.get(nome) or {}
+        linhas.append(f"{nome:<8} {m['cenarios_completos']:>9} {m['cenarios_iniciados']:>9} {m['por_hora']:>6.1f} "
+                      f"{str(m['ultimo_min']) + ' min':>11} {fila_m.get('done', '-')!s:>8} {len(g):>6} "
+                      f"{_dp([x['ruido_a0'] for x in g]):>6.3f} {_dp([x['ruido_00'] for x in g]):>6.3f}")
+    linhas.append(f"{'TOTAL':<8} {soma_c:>9} {'':>9} {soma_h:>6.1f}")
+    if fila:
+        t = fila.get("total") or {}
+        linhas.append("fila v3: " + ", ".join(f"{k}={v}" for k, v in sorted(t.items())))
+        falta = total - t.get("done", 0)
+        if soma_h > 0:
+            linhas.append(f"faltam {falta} cenários — no ritmo das últimas 3 h, ~{falta / soma_h:.1f} h")
+    linhas.append("")
+    linhas.append(f"RUÍDO DOS GÊMEOS DE CONTROLE (n={len(todos)})      agora   piloto  coleta antiga")
+    linhas.append(f"  dp ruído A0 (episódio)                    {_dp([g['ruido_a0'] for g in todos]):6.3f}   "
+                  f"{REF['a0']:.3f}   {ANTIGA_A0:.3f}")
+    linhas.append(f"  dp ruído 00 (episódio)                    {_dp([g['ruido_00'] for g in todos]):6.3f}   "
+                  f"{REF['c00']:.3f}")
+    linhas.append(f"  |Δ| por janela durante o ataque           {_fase(todos, 'durante'):6.3f}   {REF['durante']:.3f}")
+    linhas.append(f"  |Δ| por janela depois do ataque           {_fase(todos, 'depois'):6.3f}   {REF['depois']:.3f}")
+    sinais = [g["sinal"] for g in todos]
+    if sinais:
+        linhas.append(f"  sinal do ataque (00 − A0), mediana        {statistics.median(sinais):6.3f}")
+    veredito = julgar(todos)
+    linhas.append(f"VEREDITO: {veredito} — {CONSELHO[veredito]}")
+    for nome, m in sorted(medidas.items()):
+        v = julgar(m["gemeos"])
+        if v in ("ATENÇÃO", "ALERTA"):
+            linhas.append(f"  {nome}: {v} sozinha (dp A0 {_dp([x['ruido_a0'] for x in m['gemeos']]):.3f})")
+    return "\n".join(linhas)
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = p.add_subparsers(dest="cmd", required=True)
+    a = sub.add_parser("medir")
+    a.add_argument("--raiz", type=Path, default=Path("runs_v3"))
+    a.add_argument("--gemeos", type=Path, default=None, help="padrão: <raiz>_gemeos")
+    a.add_argument("--maquina", default=socket.gethostname())
+    a.add_argument("--repeticoes", type=int, default=3)
+    b = sub.add_parser("juntar")
+    b.add_argument("jsons", nargs="+", type=Path)
+    b.add_argument("--fila", type=Path, default=None, help="saída de `queue_v2 status --dir queue_v3`")
+    b.add_argument("--total", type=int, default=500)
+    args = p.parse_args(argv)
+    if args.cmd == "medir":
+        gem = args.gemeos or args.raiz.parent / f"{args.raiz.name}_gemeos"
+        out = medir(args.raiz, gem, args.repeticoes)
+        out["maquina"] = args.maquina
+        json.dump(out, sys.stdout)
+        print()
+        return
+    medidas = {}
+    for caminho in args.jsons:
+        try:
+            m = json.loads(caminho.read_text())
+            medidas[m["maquina"]] = m
+        except (OSError, ValueError, KeyError) as erro:
+            print(f"aviso: não li {caminho} ({erro}) — máquina inacessível?")
+    fila = None
+    if args.fila:
+        try:
+            fila = json.loads(args.fila.read_text())
+        except (OSError, ValueError):
+            print("aviso: status da fila ilegível")
+    print(tabela(medidas, fila, args.total))
+
+
+if __name__ == "__main__":
+    main()

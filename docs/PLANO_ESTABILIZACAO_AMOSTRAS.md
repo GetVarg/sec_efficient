@@ -218,3 +218,41 @@ pareada com controle "sem ação", 2 A0 por cenário) ou registrada como limita�
   SNR ≥ 1,5× V0 (IC inferior > 1), Spearman ≥ 0,8 com a V0 (mede o mesmo fenômeno) e menos saltos;
   senão fica a V0 e a coleta segue com a sonda contínua + estatística. Mudar a fórmula muda o objetivo
   otimizado: só se adota com justificativa conceitual (violação medida de forma graduada), registrada aqui.
+
+### 7.5 Resultados finais do piloto e decisão (31/12, noite)
+- **Fórmula:** nenhuma versão bateu a V0 (C_dur suave: SNR 0,87–0,90× da V0; peso 0,25: 1,00×). Pela
+  regra fixada, **a fórmula da recompensa fica como está (V0)**.
+- **Config de rede, com 8 cenários completos** (a leitura de 7.4 foi feita com poucos cenários e um
+  run da `continua` à tarde fora da curva):
+
+  | gêmeos (dp do ruído do episódio / |Δ| por janela) | atual | continua | trafego |
+  |---|---|---|---|
+  | A0, episódio | 0,665 | 0,865 | **0,529** |
+  | 00, episódio | 0,358 | 0,869* | **0,352** |
+  | A0 depois do ataque, por janela | — | 0,256 | **0,105** |
+  | A0 durante o ataque, por janela | — | 0,075 | 0,092 |
+
+  \* inflado por um run da tarde. Gêmeos mais parecidos na `trafego` em **8 de 8** cenários.
+- **Critério que ficou no limite:** C3 "durante" deu 1,22× a `continua` (limite 1,2; IC 0,44–4,84,
+  inclui 1; em valor absoluto 0,092 contra 0,075). Formalmente FALHA por 0,02 com 8/10 cenários (com 7
+  dava VAI). **Decisão do autor:** seguir com a `trafego`, porque ela é melhor no episódio inteiro (que é
+  o que entra no rótulo) e em todos os cenários; o "durante" fica registrado como limitação e é
+  vigiado na coleta pelos gêmeos de controle.
+
+## 8. Coleta v3 (dataset novo, do zero)
+- **O quê:** os **500 primeiros cenários do banco**, na ordem (`configs/scenarios_v2.yaml`, `--first 500`);
+  por cenário 00 ×1, A0 ×1, AD mixture ×3 (`runs_v3/`). O split treino/validação/teste é refeito
+  depois, sobre o v3 — nada do v2 entra misturado.
+- **Config:** `configs/step_timing_trafego.yaml` (sonda contínua + tráfego legítimo contínuo, sem ritmo fixo).
+- **Gêmeos de controle:** em ~5% dos cenários, **sorteados pelo id** (sha256, antes de qualquer
+  resultado — não dependem do comportamento do cenário), o 00 e o A0 rodam de novo logo em seguida,
+  idênticos (`runs_v3_gemeos/`, `run_simulation --gemeos-frac 0.05`). Medem o ruído durante a coleta.
+- **Paralelismo:** 2 simulações na BOOK e na pc4, 1 na mint35. `scripts/monitor_coleta.py` compara o
+  ruído dos gêmeos com o piloto (A0 0,529) e com a coleta antiga (0,665): **ALERTA** (pior que a antiga)
+  → BOOK e pc4 voltam a 1 simulação (`echo 1 > coleta_v3.slots` e reiniciar a sessão `coleta`).
+- **Fila:** `queue_v3/` na mint35 (`schedule --queue-dir queue_v3`), separada da `queue_v2`.
+- **Disparo:** a mesma linha nas três máquinas — `scripts/coleta_v3.sh` descobre a máquina pelo hostname,
+  confere tudo (`--checar`) e reinicia sozinho se cair (retoma do último run terminado).
+- **Depois da coleta:** split novo (teste maior, para poder estatístico), treino sem best-of-N, peso de
+  cenário por visibilidade do ataque estimada por categoria (tipo × intensidade × faixa de carga — não
+  por cenário, para não cair em regressão à média), avaliação pareada com controle "sem ação".

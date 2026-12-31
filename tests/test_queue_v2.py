@@ -124,7 +124,8 @@ def test_cliente_roda_como_usuario_original_e_monta_o_ssh(monkeypatch):
     cmd = calls[0][0]
     assert out == "ok 7" and cmd[:3] == ["sudo", "-u", "pedro"] and cmd[3] == "ssh"
     assert "BatchMode=yes" in cmd and "pedro@192.168.0.35" in cmd
-    assert cmd[-1] == "cd '/home/pedro/coord seg v2' && .venv/bin/python -m scripts.queue_v2 claim --worker 'w 1'"
+    assert cmd[-1] == ("cd '/home/pedro/coord seg v2' && .venv/bin/python -m scripts.queue_v2 "
+                       "claim --worker 'w 1' --dir queue_v2")
     monkeypatch.setattr(schedule.os, "geteuid", lambda: 1000)
     schedule.RemoteQueue("local:/r").call("status")
     assert calls[1][0][0] != "sudo" and calls[1][1]["cwd"] == "/r"
@@ -152,3 +153,21 @@ def test_claim_prefer_small_pega_o_menor_que_cabe():
     assert queue_v2.claim(state, "A", 10 ** 6, prefer="small", **PARAMS) == ("ok", 4)  # 70
     state = queue_v2.init_state(COSTS)
     assert queue_v2.claim(state, "B", 10 ** 6, **PARAMS) == ("ok", 2)                  # 'large' (padrão): maior, menor índice
+
+
+def test_fila_separada_por_pasta(monkeypatch):
+    calls = []
+    monkeypatch.setattr(schedule.subprocess, "run",
+                        lambda cmd, **kw: calls.append(cmd) or type("R", (), dict(returncode=0, stdout="", stderr=""))())
+    monkeypatch.setattr(schedule.os, "geteuid", lambda: 1000)
+    schedule.RemoteQueue("pedro@h:/repo", "queue_v3").call("status")
+    assert calls[0][-1].endswith("scripts.queue_v2 status --dir queue_v3")
+
+
+def test_start_job_repassa_gemeos(monkeypatch):
+    cmds = []
+    monkeypatch.setattr(schedule.subprocess, "Popen", lambda cmd: cmds.append(cmd))
+    base = dict(scenarios=Path("s"), timing=Path("t"), cfg="c", output=Path("runs_v3"), repetitions=3)
+    schedule.start_job(argparse.Namespace(**base, gemeos_frac=0.05), 7, 500, 1)
+    schedule.start_job(argparse.Namespace(**base, gemeos_frac=0.0), 7, 500, 1)
+    assert cmds[0][-2:] == ["--gemeos-frac", "0.05"] and "--gemeos-frac" not in cmds[1]
