@@ -6,8 +6,12 @@ separada (<output>_gemeos). A diferença entre os gêmeos mede o ruído da medi�
 """
 
 import argparse
+import csv
 import hashlib
+import json
 import os
+import shutil
+import time
 from pathlib import Path
 
 import yaml
@@ -17,6 +21,56 @@ from coord_seg_sla import ROOT
 from coord_seg_sla.experiments.collector import clean_reference, collect
 from coord_seg_sla.experiments.scenarios import bank
 from coord_seg_sla.net.instance import Instance
+
+def sobrecarga(pronto):
+    """Fração das janelas medidas com carga da máquina (média de 1 min) acima do nº de núcleos.
+
+    None se o run não gravou a carga (runs antigos)."""
+    try:
+        with (Path(pronto) / "steps.csv").open(encoding="utf8", newline="") as f:
+            res = [json.loads(r["resources"]) for r in csv.DictReader(f)]
+    except (OSError, ValueError, KeyError):
+        return None
+    v = [r["load1"] / r["cpus"] for r in res if r.get("load1") is not None and r.get("cpus")]
+    return sum(x > 1 for x in v) / len(v) if v else None
+
+
+def esperar_carga(frac=0.8, max_s=120, dormir=time.sleep, carga=None, nucleos=None):
+    """Antes de refazer, espera a carga da máquina baixar (até `max_s`): a média de 1 min demora a cair."""
+    carga = carga or (lambda: os.getloadavg()[0])
+    nucleos = nucleos or os.cpu_count() or 1
+    inicio = time.monotonic()
+    while carga() > frac * nucleos and time.monotonic() - inicio < max_s:
+        dormir(5)
+
+
+def com_cpu_ok(executar, raiz, limite, maximo, log=print, esperar=esperar_carga):
+    """Roda `executar` (um run); se mais de `limite` das janelas tiveram a CPU estourada, guarda o run
+    em <raiz>_descartados_cpu/ e refaz (mesma semente), até `maximo` vezes. A última tentativa fica,
+    mesmo estourada (a carga continua gravada em cada janela para a análise)."""
+    if maximo <= 0:                       # desligado: exatamente como antes
+        return executar()
+    raiz = Path(raiz)
+    for tentativa in range(maximo + 1):
+        res = executar()
+        if res is None:
+            return res
+        pronto = Path(res[0] if isinstance(res, tuple) else res)
+        frac = sobrecarga(pronto)
+        if frac is None or frac <= limite or tentativa == maximo:
+            if tentativa:
+                (pronto.parent / "refeito_cpu.json").write_text(json.dumps(dict(
+                    tentativas=tentativa + 1, sobrecarga_final=frac)))
+            return res
+        destino = raiz.parent / f"{raiz.name}_descartados_cpu" / f"{pronto.parent.name}-t{tentativa}"
+        destino.parent.mkdir(parents=True, exist_ok=True)
+        if destino.exists():
+            shutil.rmtree(destino)
+        shutil.move(str(pronto.parent), str(destino))
+        log(f"[cpu] {pronto.parent.name}: {frac:.0%} das janelas com CPU estourada — refazendo "
+            f"({tentativa + 1}/{maximo})", flush=True)
+        esperar()
+
 
 def is_controle(sid, frac):
     """Sorteio determinístico pelo id: ~frac dos cenários, independente do comportamento deles."""
@@ -43,6 +97,10 @@ def main():
     )
     parser.add_argument("--gemeos-frac", type=float, default=0.0,
                         help="fração dos cenários com gêmeos de controle do 00 e do A0 (padrão 0 = nenhum)")
+    parser.add_argument("--refazer-cpu-max", type=int, default=0,
+                        help="refaz até N vezes o run com a CPU estourada em muitas janelas (padrão 0 = nunca)")
+    parser.add_argument("--refazer-cpu-limite", type=float, default=0.2,
+                        help="fração de janelas com carga > núcleos acima da qual o run é refeito (padrão 0,2)")
     parser.add_argument("--gemeos-output", type=Path, default=None,
                         help="raiz dos gêmeos de controle (padrão: <output>_gemeos)")
     args = parser.parse_args()
@@ -54,6 +112,10 @@ def main():
 
     timing = yaml.safe_load(args.timing.read_text())
     instance = Instance(args.instance)
+
+    def cpu(raiz, executar):
+        return com_cpu_ok(executar, raiz, args.refazer_cpu_limite, args.refazer_cpu_max)
+
     processed = 0
     for index, scenario in enumerate(bank(args.scenarios)):
         if index % args.num_workers_global != args.worker_global_id:
@@ -64,25 +126,27 @@ def main():
         published = []
         # 00 (controle limpo) e A0 (ataque sem defesa) rodam UMA vez (rep 0):
         # a politica "nothing" nao decide, entao repetir so captura ruido de ambiente.
-        clean, calibrated = clean_reference(
+        clean, calibrated = cpu(args.output, lambda: clean_reference(
             args.output, instance, scenario, timing, args.cfg, 0
-        )
+        ))
         published.append(clean)
         print(clean)
-        folder = collect(args.output, instance, calibrated, timing, args.cfg,
-                         "nothing", 0, attack=True)
+        folder = cpu(args.output, lambda: collect(args.output, instance, calibrated, timing, args.cfg,
+                                                  "nothing", 0, attack=True))
         published.append(folder)
         print(folder)
         # gêmeos de controle: o mesmo 00 e o mesmo A0 de novo, logo em seguida (mesma máquina, mesma hora)
         if is_controle(scenario["id"], args.gemeos_frac):
-            g_clean, g_cal = clean_reference(gemeos_root, instance, scenario, timing, args.cfg, 0)
+            g_clean, g_cal = cpu(gemeos_root, lambda: clean_reference(gemeos_root, instance, scenario, timing,
+                                                                      args.cfg, 0))
             print(g_clean)
-            print(collect(gemeos_root, instance, g_cal, timing, args.cfg, "nothing", 0, attack=True))
+            print(cpu(gemeos_root, lambda: collect(gemeos_root, instance, g_cal, timing, args.cfg, "nothing", 0,
+                                                   attack=True)))
         # AD (mixture) roda --repetitions vezes: cada run decide diferente
         # (o seed da politica inclui a repeticao), logo sao trajetorias distintas.
         for repetition in range(args.repetitions):
-            folder = collect(args.output, instance, calibrated, timing, args.cfg,
-                             "mixture", repetition, attack=True)
+            folder = cpu(args.output, lambda: collect(args.output, instance, calibrated, timing, args.cfg,
+                                                      "mixture", repetition, attack=True))
             published.append(folder)
             print(folder)
         if args.results_destination:
