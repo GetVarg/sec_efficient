@@ -378,3 +378,11 @@ janela nos cenários grandes, por dissecar ~9 mil pacotes TCP por janela com o s
 Passo seguinte: `Quadro` — pacote leve que expõe só os campos que a calculadora do SMART e o `read_kpis` usam,
 tirados dos bytes (quadros fora do caso simples continuam com o scapy); 9 mil pacotes TCP: 0,79 s → 0,011 s.
 Validar de novo nas MESMAS capturas guardadas antes de usar; depois escolher o período pelo atraso medido (p90).
+
+### 8.10 Pacote leve validado; coleta passa a 500 × 3 (31/12, 20h30)
+Pacote leve: 14/14 janelas iguais nas capturas guardadas da BOOK (00 e A0), 537 s → 5 s (106×; ~0,4 s por janela).
+Decisão do autor: coletar os 500 primeiros cenários com 3 ADs cada (em vez de 350 × 2). Fila ampliada para 500
+(`extend`) e os 76 cenários já concluídos reabertos para a máquina que os fez (`queue_v2 reabrir`), que roda só o
+3º AD. Ressalva registrada: os cenários feitos antes do pacote leve tiveram o ritmo de 5 s estourado em 64–100%
+das janelas; os seguintes devem cumpri-lo melhor — o atraso de cada janela fica gravado (`cadence_late_s`) para
+comparar/filtrar os dois regimes na análise.
