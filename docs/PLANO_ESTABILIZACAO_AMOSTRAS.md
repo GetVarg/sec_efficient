@@ -315,3 +315,11 @@ A mint35 tinha a CPU estourada em 86% das janelas com 1 simulação de 5 hosts. 
 girando CPU sem rede. O escalonador agora encerra esses órfãos (pai = 1, mais de 2 min, comando de
 simulação: sonda, ITGSend/ITGRecv, hping3, ab, snort) antes de lançar cada cenário; os processos de uma
 simulação viva nunca têm pai 1. Runs medidos com órfãos ficam identificáveis pela carga gravada por janela.
+
+### 8.5 Montagem em lote do OVS (opcional, desligada)
+Achado da comunidade: no Mininet ≥ 2.2.1, `OVSSwitch(batch=True)` agrupa os comandos `ovs-vsctl` (cada
+um relê o banco inteiro do OVS, ficando mais lento com mais switches/portas); na API de baixo nível, que é
+a nossa, o padrão é `batch=False`. Opção `ovs_batch: true` no step_timing (padrão desligado = como sempre).
+Antes de ligar: `scripts/testar_ovs_batch.py` monta a rede de 3 cenários nos dois modos (instância w9, sem
+episódio) e compara portas, regras OpenFlow e filas/banda (tc) — só liga se a rede sair idêntica — e
+mostra o tempo de cada etapa nos dois modos.

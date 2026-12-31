@@ -76,6 +76,7 @@ class SmartEnv(EntityEnv):
         )
         self.schedule = list(windows(phases, self.timing["capture_window_s"]))
         fabric = self.make_fabric()
+        fabric.ovs_batch = bool(self.timing.get("ovs_batch", False))   # padrão: como sempre foi
         self.fabric = fabric.__enter__()
         # modo da sonda de SLA e do tráfego legítimo (configs/step_timing*.yaml); sem a chave = como sempre foi
         self.fabric.probe_mode = self.timing.get("probe_mode", "spawn")

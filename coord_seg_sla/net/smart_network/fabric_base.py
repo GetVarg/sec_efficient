@@ -76,11 +76,13 @@ class Fabric:
         )
 
     def switch(self, name):
+        extra = {"batch": True} if getattr(self, "ovs_batch", False) else {}
         return self.net.addSwitch(
             self.instance.name(name),
             dpid=f"{len(self.net.switches) + 1:016x}",
             protocols="OpenFlow13",
             failMode="secure",
+            **extra,   # ovs_batch: o Mininet cria/apaga os switches em comandos ovs-vsctl agrupados (mesma rede)
         )
 
     def join(self, a, b, **kwargs):
