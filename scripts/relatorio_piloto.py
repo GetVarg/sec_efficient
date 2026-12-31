@@ -190,7 +190,7 @@ def gerar(medidas, duracoes, n_cenarios_500=500, reps_por_cenario=6, maquinas=3)
         "diferença média por janela entre os gêmeos do A0.")
     R.p("\n| config | cenários | ruído 00 (dp) | ruído A0 (dp) | Δ por janela 00 | antes | durante | depois |")
     R.p("|---|---|---|---|---|---|---|---|")
-    for c in (ORIGINAL, BASE, NOVA):
+    for c in (ORIGINAL, "continua_manha", BASE, NOVA):
         m = [r for r in medidas.get(c, []) if r["sid"] in comuns]
         if not m:
             continue
@@ -209,6 +209,9 @@ def gerar(medidas, duracoes, n_cenarios_500=500, reps_por_cenario=6, maquinas=3)
     melhores = sum(abs(pn[s]["ruido_00"]) + abs(pn[s]["ruido_a0"]) < abs(pb[s]["ruido_00"]) + abs(pb[s]["ruido_a0"])
                    for s in comuns)
     R.p(f"\nGêmeos mais parecidos na 'estavel' em **{melhores}/{len(comuns)}** cenários.")
+    if medidas.get("continua_manha"):
+        R.p("\n'continua_manha' = a mesma config 'continua' rodada de manhã; a diferença entre ela e a "
+            "'continua' (rodada agora, intercalada com a 'estavel') mostra quanto o horário/estado da máquina pesa.")
     for chave, rotulo in (("tamanho", "tamanho da rede"), ("tipo", "tipo de ataque"), ("maquina", "máquina")):
         grupos = collections.defaultdict(list)
         for s in comuns:

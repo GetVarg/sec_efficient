@@ -32,6 +32,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 CONFIGS = {"atual": "configs/step_timing.yaml", "continua": "configs/step_timing_persistente.yaml",
            "estavel": "configs/step_timing_estavel.yaml"}
+# pastas guardadas de rodadas anteriores (não são rodadas de novo; entram só na análise)
+ARQUIVADAS = ("continua_manha",)
 
 
 # ---------------------------------------------------------------- escolher
@@ -146,7 +148,7 @@ def coletar(roots):
     for root in map(Path, roots):
         for pronto in root.glob("*/*/*/*-nothing-r0/pronto"):
             config, gemeo = pronto.parents[3].name, pronto.parents[2].name
-            if config not in CONFIGS or gemeo not in ("A", "B"):
+            if (config not in CONFIGS and config not in ARQUIVADAS) or gemeo not in ("A", "B"):
                 continue
             sid, variante = pronto.parent.name.split("-")[:2]
             out[config][sid][(gemeo, variante)] = pronto
