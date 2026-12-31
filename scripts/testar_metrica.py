@@ -12,7 +12,7 @@ SLA de runs JÁ COLETADOS com versões da fórmula — a magnitude não muda —
     V4  C_dur suave, τ = 0,25, peso 0,25
 
 Parte 1 — QUAL FÓRMULA (gêmeos da validação: A0 × run que não agiu, mesma semente, + o 00):
-    SNR = sinal do ataque (mediana de 00 − A0) / ruído dos gêmeos (dp); IC bootstrap por cenário da
+    SNR = sinal do ataque (média de 00 − A0) / ruído dos gêmeos (dp); IC bootstrap por cenário da
     razão SNR(Vk)/SNR(V0); "saltos" = fração do ruído por janela que cai nos 10% maiores saltos;
     validade = correlação de Spearman entre os danos do ataque por cenário em Vk e em V0.
     Regra (fixada antes): escolher a de maior SNR que tenha SNR ≥ 1,5× V0 com IC inferior > 1,
@@ -100,16 +100,22 @@ def medir(dados, cfg):
 
 
 def snr(med, sids):
+    """Sinal médio do ataque ÷ ruído dos gêmeos. Média (e não mediana): ~1/4 dos cenários têm sinal 0
+    (o ataque não estraga nada mensurável) e a mediana pode cair em 0 numa reamostragem."""
     difs = [d for s in sids for d in med[s]["difs"]]
     ruido = statistics.pstdev(difs) if len(difs) > 1 else float("nan")
-    sinal = statistics.median(med[s]["sinal"] for s in sids)
+    sinal = statistics.mean(med[s]["sinal"] for s in sids)
     return sinal / ruido if ruido else float("nan")
+
+
+def _div(a, b):
+    return a / b if b and b == b and a == a else float("nan")
 
 
 def saltos(med):
     """Diferença média por janela entre gêmeos, relativa ao sinal do ataque (sem escala: compara fórmulas)."""
     v = [x for m in med.values() for x in m["jan"]]
-    sinal = statistics.median(m["sinal"] for m in med.values())
+    sinal = statistics.mean(m["sinal"] for m in med.values())
     return statistics.mean(v) / sinal if v and sinal > 0 else float("nan")
 
 
@@ -139,13 +145,13 @@ def parte1(dados, reps=2000, seed=0):
     sinal0 = [meds["V0"][s]["sinal"] for s in sids]
     for v in VERSOES:
         val = snr(meds[v], sids)
-        razoes = sorted(r for r in (snr(meds[v], a) / snr(meds["V0"], a) for a in amostras) if r == r)
+        razoes = sorted(r for r in (_div(snr(meds[v], a), snr(meds["V0"], a)) for a in amostras) if r == r)
         ic = (razoes[int(0.025 * len(razoes))], razoes[int(0.975 * len(razoes)) - 1]) if razoes else (float("nan"),) * 2
         sp = spearman(sinal0, [meds[v][s]["sinal"] for s in sids])
-        resultado[v] = dict(snr=val, razao=val / base if base else float("nan"), ic=ic, spearman=sp,
+        resultado[v] = dict(snr=val, razao=_div(val, base), ic=ic, spearman=sp,
                             saltos=saltos(meds[v]),
                             ruido=statistics.pstdev([d for s in sids for d in meds[v][s]["difs"]]),
-                            sinal=statistics.median(meds[v][s]["sinal"] for s in sids))
+                            sinal=statistics.mean(meds[v][s]["sinal"] for s in sids))
     return resultado, len(sids), sum(len(dados[s]["gemeos"]) for s in sids)
 
 

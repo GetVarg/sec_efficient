@@ -48,3 +48,15 @@ def test_parte2_com_piloto(tmp_path):
     assert "Parte 2" in texto and "Fórmula V0 — 'trafego' contra a 'continua'" in texto
     assert "Fórmula V1 — 'trafego'" in texto and "CRITÉRIOS" in texto
     assert rp.CFG is antes                    # não deixa a fórmula trocada para quem usar depois
+
+
+def test_sinal_zero_em_metade_dos_cenarios_nao_quebra(tmp_path):
+    """Muitos cenários sem dano do ataque (sinal 0) não podem derrubar o bootstrap."""
+    _validacao(tmp_path / "w0", n=4)
+    for k in range(4, 10):                     # ataque que não estraga nada: A0 = 00
+        sid = f"z{k}"
+        _run(tmp_path / "w0", sid, "00", "nothing", LIMPO)
+        _run(tmp_path / "w0", sid, "A0", "nothing", LIMPO)
+        _run(tmp_path / "w0", sid, "AD", "dt_iter2", LIMPO)
+    res, n_cen, _ = parte1(carregar_validacao([tmp_path]), reps=300)
+    assert n_cen == 10 and all(r["snr"] == r["snr"] for r in res.values())
