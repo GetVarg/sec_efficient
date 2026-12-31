@@ -1,0 +1,166 @@
+# Plano de estabilização das amostras (medição de SLA)
+
+**Projeto:** coord-seg-sla · **Data:** 31/12/2026 · **Status:** plano (nada implementado)
+
+## 1. Por que este plano existe
+
+A validação pareada do ciclo (50 cenários de teste; `scripts/comparar_pareado.py`) deu empate
+entre todas as políticas — `dt_best2`, `dt_iter2`, `dt_iter2_top3` e a mixture (AD original) —
+e nenhuma supera o A0 em SLA. O `scripts/ruido.py` mostrou o motivo de fundo:
+
+| Medida | Validação | Ciclo |
+|---|---|---|
+| Run **sem nenhuma ação**, mesma semente do A0 (= o A0 rodado de novo): dp do ΔSLA | **0,279** (p5..p95 = ±0,45) | 0,305 |
+| idem, semente de tráfego diferente (rep ≥ 1) | — | 0,367 |
+| Runs que agiram: dp do ΔSLA | 0,390 | 0,463 |
+| Razão ruído / efeito | **0,71** | 0,66 |
+| \|ρ\| mediano de um run que não fez nada | 0,40 | 0,38 |
+
+Ou seja: **o mesmo experimento, repetido, muda o SLA quase tanto quanto qualquer defesa.**
+Consequências já observadas:
+
+- a seleção "melhor-2-de-4" do ciclo escolheu sorte: a média das 2 melhores de 4 amostras com
+  dp ≈ 0,3 fica ≈ 0,66 dp acima da mediana por acaso (≈ +0,2) — o mesmo ρ +0,22 visto na
+  colheita, que não reapareceu no teste;
+- os rótulos de treino (retorno relativo a **um** A0) carregam esse ruído;
+- a validação com 1 rep por cenário não separa políticas.
+
+Repetir o A0 e tirar média **não resolve**: o AD continua sendo uma amostra igualmente
+ruidosa. O objetivo é que **cada run, sozinho, meça de forma estável**. Repetir o mesmo run
+serve só como *termômetro* para provar que uma correção funcionou.
+
+## 2. Onde está a fragilidade (código atual)
+
+| Item | Valor atual | Onde |
+|---|---|---|
+| Janela de medição | 2,5 s | `configs/step_timing.yaml` (`capture_window_s`) |
+| Episódio | 6 janelas = **15 s** no total, ~5 decisões | `configs/scenarios_v2.yaml` (`phase_plan`) |
+| Sonda de SLA | HTTP **serial** por host: requisição → resposta (servidor espera 0,2 s) → pausa de 0,2 s no cliente | `coord_seg_sla/net/probe.py` (`measure`) |
+| Amostras por host por janela | ≤ ~5–6 (≥ 0,4 s por ciclo) | idem |
+| Timeout por requisição | 2 s (uma requisição presa come quase a janela inteira) | idem |
+| SLA do grupo | **p95** das latências de todos os hosts do grupo; jitter = p95 das diferenças consecutivas | `coord_seg_sla/core/percentiles.py` |
+| Janela sem amostra | latência = **2,0 s** (violação grave); jitter = 0 | `sla_value` em `percentiles.py` |
+| Peso no dano | os piores grupos, ponderados pelo nº de hosts | `reward.window_terms` |
+
+Leitura: um grupo com 1–3 hosts tem 5–15 amostras por janela, e o p95 delas é praticamente o
+**máximo**. Uma única requisição lenta (escalonamento do Mininet/OVS, CPU da máquina) decide a
+janela; se nenhuma completa, a janela vira "dano máximo". Com só ~5 decisões por episódio,
+poucas janelas assim mudam o episódio inteiro.
+
+## 3. Restrições (o que NÃO muda)
+
+- **Ataque:** tipo, intensidade, perfil, duração, alvo — nada (decisão do autor).
+- **Serviço vítima:** a espera de 0,2 s do servidor (`Handler.do_GET`) e o backlog (32) fazem
+  parte de como o serviço sofre o ataque; mexer neles muda o efeito do ataque. Ficam como estão.
+- **Divisão treino/validação/teste:** congelada (treino `b7b5f3d6e5c7`, validação
+  `7be4662e14bb`, teste `d6fc356ce29f`).
+- Toda mudança entra **configurável, com o valor atual como padrão**, gravada no manifesto de
+  cada run. Dados de configurações de medição diferentes **não se misturam** no treino.
+
+## 4. Fases
+
+### Fase 0 — Diagnóstico com os dados que já existem (offline; ~1–2 h de trabalho, 0 de máquina)
+Responder, a partir de `~/val_junto` e `~/ciclo_junto` (o `n` de amostras por grupo e janela
+já está gravado em `sla_percentiles` da observação):
+
+1. **Amostras por janela:** distribuição de `n` por grupo; fração de janelas com `n = 0`
+   (latência forçada a 2,0 s), no 00, no A0 e nos runs sem ação.
+2. **Onde os gêmeos divergem:** nos pares A0 × run-sem-ação (mesma semente), quanto da
+   diferença vem de (a) janelas com `n = 0` em um e não no outro, (b) janelas com `n` pequeno
+   (p95 ≈ máximo), (c) janelas bem amostradas.
+3. **Por métrica e fase:** latência × jitter × perda; antes × durante × depois do ataque.
+4. **Por máquina e tamanho:** ruído na BOOK × mint35 × pc4 (hipótese: CPU/escalonamento) e
+   em redes pequenas × grandes (mais hosts = mais processos competindo, mas mais amostras).
+
+**Entrega:** tabela "quanto do ruído vem de cada fonte". Ela decide quais alavancas da fase 2
+testar primeiro e pode descartar algumas.
+
+### Fase 1 — Instrumentação e alavancas configuráveis (offline; ~meio dia de trabalho)
+Nada muda por padrão; tudo testado com `pytest -m "not vm"`.
+
+- **Registro por janela:** tentativas, sucessos, falhas/timeouts da sonda; duração real da
+  janela (atraso de relógio); carga da máquina (load average) e nº de instâncias simultâneas.
+- **Alavancas de medição** (em `step_timing.yaml`, padrão = atual):
+
+  | Alavanca | Padrão | Ideia |
+  |---|---|---|
+  | `probe_pause_s` | 0,2 | menos pausa → mais amostras por janela |
+  | `probe_concurrency` | 1 | 2–4 requisições em paralelo por host → mais amostras sem alongar a janela |
+  | `probe_timeout_s` | 2,0 | uma requisição presa ocupa menos a janela |
+  | `sla_stat` | p95 | p95 só quando houver amostras suficientes (ex.: `n ≥ 20`), senão mediana/p90 |
+  | `empty_window` | 2,0 s | tratar cada requisição que falhou como uma amostra ruim, em vez de condenar a janela inteira |
+  | `sla_smoothing` | 1 janela | SLA calculado sobre as últimas *k* janelas (ex.: 4 = 10 s), sem mudar o nº de decisões |
+
+- **Termômetro:** `scripts/gemeos.py` roda o mesmo cenário/variante duas vezes com a mesma
+  semente e reporta a divergência (ΔSLA, \|ρ\|, janelas que mudam de classe).
+- **Manifesto:** a configuração de medição (com hash) vai em cada run; `discover()` recusa
+  misturar hashes diferentes.
+
+**Sobre alongar a janela:** mudar `capture_window_s` com o `phase_plan` atual (15 s) parte as
+fases em janelas desiguais e muda o nº de passos — é outro conjunto de dados. Alongar o
+episódio exige mudar o `phase_plan`, o que **muda os ids dos cenários** (o id é hash do
+cenário) e o banco inteiro. Por isso a ordem de preferência é: mais amostras dentro da mesma
+janela → suavização entre janelas → só então mexer na duração.
+
+### Fase 2 — Piloto nas máquinas (~3–4 h de máquina)
+- **Cenários:** 12, estratificados (tamanho pequeno/grande, famílias, tipos de ataque), tirados
+  do **treino** (o teste fica intocado).
+- **Configurações** (cada uma com gêmeos A0 + gêmeos 00):
+  - C0 — atual (referência);
+  - C1 — mais amostras: `probe_pause_s` baixo + `probe_concurrency` 2–4;
+  - C2 — C1 + `sla_stat` robusto + `empty_window` por requisição;
+  - C3 — C2 + `sla_smoothing` 4.
+- **Execução:** uma instância por máquina, máquina sem outras cargas (sem coleta em paralelo).
+- **Medidas:** dispersão dos gêmeos (dp do ΔSLA, \|ρ\|); amostras por janela; fração de janelas
+  vazias; **sensibilidade** = dano(A0) − dano(00), que precisa continuar alto (estabilidade não
+  pode vir de deixar a medição cega ao ataque); carga extra da sonda nos enlaces.
+
+### Fase 3 — Decisão
+**Critério de sucesso** (para a configuração escolhida):
+- dp do ΔSLA entre gêmeos **≤ 0,10** (hoje 0,28–0,31);
+- janelas vazias **< 5 %**;
+- relação sinal/ruído — (dano A0 − dano 00) / ruído dos gêmeos — **pelo menos 3× a atual**;
+- carga da sonda **< 2 %** da capacidade do enlace mais fraco do caminho;
+- custo de tempo por episódio aceitável (≤ 1,5× o atual).
+
+**Se nenhuma configuração atingir:** investigar o ambiente de execução (fixar CPUs, prioridade
+dos processos de rede, desligar ambiente gráfico na mint35, `tc` / relógio do Mininet). Se
+ainda assim não atingir, documentar como limitação: neste ambiente emulado o ruído de medição é
+da ordem do efeito das contramedidas — resultado metodológico, já medido e reproduzível.
+
+### Fase 4 — Recoleta com a medição estável (só se a fase 3 passar)
+- Mesmos ids de treino (356), validação (40) e teste (50); 00 + A0 + AD (mixture).
+- Com a medição estável, **1–2 reps por cenário** devem bastar (hoje 3); confirmar com o
+  `ruido.py` nos primeiros 30 cenários antes de seguir.
+- Estimativa: ~2.000–2.300 runs; nas 3 máquinas, ~4–6 dias (depende do custo extra da sonda).
+- Depois: treino do DT sem seleção "melhor-de-N" (que, mesmo com medição estável, só deve ser
+  usada quando a diferença entre reps superar o ruído medido), e validação pareada com ≥ 2 reps
+  por modelo (`comparar_pareado.py` + `ruido.py`).
+
+### Fase 5 — Documentação
+Resultados de cada fase neste documento e no relatório; o v2 atual fica registrado como linha de
+base (incluindo a análise de ruído que motivou este plano).
+
+## 5. Cronograma e custo
+
+| Fase | Trabalho (Claude) | Máquina | Depende de |
+|---|---|---|---|
+| 0 Diagnóstico | 1–2 h | — | — |
+| 1 Instrumentação | ~meio dia | — | 0 |
+| 2 Piloto | — | 3–4 h | 1 |
+| 3 Decisão | 1 h | — | 2 |
+| 4 Recoleta | — | 4–6 dias | 3 aprovado |
+
+Até a decisão (fases 0–3): **~1 dia de calendário, ~4 h de máquina.** A parte cara (fase 4) só
+começa se o piloto mostrar que a estabilização funciona.
+
+## 6. Riscos
+
+- **Mais sondas = mais tráfego:** pode alterar o próprio cenário. Mitigação: medir a carga
+  (critério < 2 %) e comparar o 00 de C0 × C1.
+- **Suavização atrasa o sinal:** SLA sobre 4 janelas reage mais devagar à defesa; verificar se a
+  resposta às ações continua visível.
+- **Incompatibilidade com os dados atuais:** a recoleta gera um conjunto novo (v3); modelos e
+  resultados do v2 não se comparam diretamente com os do v3 — o v2 fica como linha de base.
+- **O ruído pode não ser da medição** (ex.: CPU/escalonamento): a fase 0 e os gêmeos do piloto
+  separam isso antes de qualquer recoleta.
