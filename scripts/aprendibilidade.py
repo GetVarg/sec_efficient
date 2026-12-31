@@ -31,6 +31,7 @@ coleta v3): --so-sorteadas testa só as decisões do modo 'random' (as das regra
 Uso (na BOOK):
     PYTHONPATH="$PWD" .venv/bin/python scripts/aprendibilidade.py ~/val_junto/* --politica mixture
     PYTHONPATH="$PWD" .venv/bin/python scripts/aprendibilidade.py runs_v3 --gemeos runs_v3_gemeos
+    (várias máquinas: as pastas runs_v3 de cada uma como roots e as runs_v3_gemeos depois de --gemeos)
 """
 import argparse
 import collections
@@ -99,13 +100,16 @@ def carregar(roots, politicas=None, cfg=CFG, so_sorteadas=False):
 
 
 def ruido_gemeos(principal, gemeos, cfg=CFG):
-    """ΔSLA do A0 gêmeo − A0 principal (mesma semente), com os limites do principal."""
-    def a0s(raiz):
+    """ΔSLA do A0 gêmeo − A0 principal (mesma semente), com os limites do principal.
+
+    `principal` e `gemeos` podem ser uma raiz ou uma lista de raízes (uma por máquina)."""
+    def a0s(raizes):
         out = {}
-        for pronto in Path(raiz).glob("**/pronto"):
-            info = _parse(pronto.parent.name)
-            if info and info[1] == "A0" and info[3] == "r0":
-                out[info[0]] = pronto
+        for raiz in ([raizes] if isinstance(raizes, (str, Path)) else raizes):
+            for pronto in Path(raiz).glob("**/pronto"):
+                info = _parse(pronto.parent.name)
+                if info and info[1] == "A0" and info[3] == "r0":
+                    out[info[0]] = pronto
         return out
     p, g = a0s(principal), a0s(gemeos)
     difs = []
@@ -322,7 +326,8 @@ def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("roots", nargs="+", type=Path)
     p.add_argument("--politica", nargs="*", default=None, help="só estas políticas (recomendado: mixture)")
-    p.add_argument("--gemeos", type=Path, default=None, help="raiz dos gêmeos de controle (runs_v3_gemeos)")
+    p.add_argument("--gemeos", type=Path, nargs="*", default=None,
+                   help="raízes dos gêmeos de controle (runs_v3_gemeos de cada máquina); NÃO as passe como roots")
     p.add_argument("--perms", type=int, default=200)
     p.add_argument("--so-sorteadas", action="store_true",
                    help="opcional: testa só as ações do modo 'random' da mixture (precisa do modo gravado, v3)")
@@ -340,7 +345,7 @@ def main(argv=None):
           "(obs.: 70% das ações da mixture vêm de regras que reagem ao estado; o teste não vê o estado, o DT vê)")
     print(f"poder: com {len({r['sid'] for r in analise})} cenários só efeitos grandes aparecem "
           "(~150 cenários para um efeito do tamanho do ruído; ~400 para metade)")
-    gemeos = ruido_gemeos(args.roots[0], args.gemeos) if args.gemeos else []
+    gemeos = ruido_gemeos(args.roots, args.gemeos) if args.gemeos else []
     m = analisar(runs, gemeos, args.perms)
     print(relatorio(runs, m))
 
