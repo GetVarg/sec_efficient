@@ -350,3 +350,9 @@ Muda o tempo real de ataque entre janelas nas topologias grandes (de ~85 s para 
 `trafego` já medida, com critérios FIXADOS AGORA (modo "não piorar" do `relatorio_piloto.py --nova rapido`):
 C1 ruído 00 ≤ 1,2×, C1b ruído A0 ≤ 1,2×, C2 depois ≤ 1,2×, C3 antes/durante ≤ 1,2×, C4 sinal ≥ 0,7×,
 C5 fidelidade, C6 ritmo de 10 s estourado em < 10% das janelas.
+
+**Decisão do autor (31/12, 17h):** ritmo fixo de **5 s por passo** (2,5 s de captura + 2,5 s de folga), não
+10 s; episódio mantém **6 janelas** (o plano de fases e os ids dos cenários não mudam).
+`configs/step_timing_rapido.yaml` atualizado. Atenção ao C6: os 2,5 s de folga incluem fechar/abrir as
+capturas (dumpcap, que demora mais com muitas interfaces), processar, decidir e aplicar a ação; se o ritmo
+estourar em ≥ 10% das janelas nos cenários grandes, a folga sobe (p.ex. 3 s) — registrado aqui antes de ver.
