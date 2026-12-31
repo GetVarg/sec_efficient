@@ -79,8 +79,12 @@ def medir(raiz_principal, raiz_gemeos, reps=3, agora=None):
                            sinal=sum(c0a) - sum(a0a),
                            fases={f: statistics.mean(v) for f, v in por_fase.items()},
                            t=pasta_g.stat().st_mtime))
+    # ritmo: cenários completos na janela das últimas 3 h — ou desde o primeiro run, se a coleta é mais nova
+    primeiro = min([p.stat().st_mtime for p in runs.values()] or [agora])
+    janela_h = min(3.0, (agora - primeiro) / 3600)
     return dict(cenarios_completos=len(completos), cenarios_iniciados=len(sids), runs=len(runs),
-                por_hora=sum(t > agora - 3 * 3600 for t in fim) / 3.0,
+                janela_h=round(janela_h, 2),
+                por_hora=sum(t >= agora - janela_h * 3600 for t in fim) / janela_h if janela_h >= 0.5 else None,
                 ultimo_min=round((agora - max([p.stat().st_mtime for p in runs.values()] or [agora])) / 60, 1),
                 gemeos=gemeos)
 
@@ -115,7 +119,7 @@ CONSELHO = {
 }
 
 
-def tabela(medidas, fila=None, total=500):
+def tabela(medidas, fila=None, total=500, detalhe=False):
     linhas = []
     por_maq = (fila or {}).get("por_maquina") or {}
     linhas.append(f"{'máquina':<8} {'completos':>9} {'iniciados':>9} {'/hora':>6} {'último run':>11} "
@@ -126,9 +130,10 @@ def tabela(medidas, fila=None, total=500):
         g = m["gemeos"]
         todos += g
         soma_c += m["cenarios_completos"]
-        soma_h += m["por_hora"]
+        soma_h += m["por_hora"] or 0.0
         fila_m = por_maq.get(nome) or {}
-        linhas.append(f"{nome:<8} {m['cenarios_completos']:>9} {m['cenarios_iniciados']:>9} {m['por_hora']:>6.1f} "
+        ritmo = f"{m['por_hora']:.1f}" if m.get("por_hora") is not None else "cedo"
+        linhas.append(f"{nome:<8} {m['cenarios_completos']:>9} {m['cenarios_iniciados']:>9} {ritmo:>6} "
                       f"{str(m['ultimo_min']) + ' min':>11} {fila_m.get('done', '-')!s:>8} {len(g):>6} "
                       f"{_dp([x['ruido_a0'] for x in g]):>6.3f} {_dp([x['ruido_00'] for x in g]):>6.3f}")
     linhas.append(f"{'TOTAL':<8} {soma_c:>9} {'':>9} {soma_h:>6.1f}")
@@ -136,8 +141,13 @@ def tabela(medidas, fila=None, total=500):
         t = fila.get("total") or {}
         linhas.append("fila v3: " + ", ".join(f"{k}={v}" for k, v in sorted(t.items())))
         falta = total - t.get("done", 0)
-        if soma_h > 0:
-            linhas.append(f"faltam {falta} cenários — no ritmo das últimas 3 h, ~{falta / soma_h:.1f} h")
+        janela = max((m.get("janela_h") or 0) for m in medidas.values()) if medidas else 0
+        if janela < 0.5 or soma_h <= 0:
+            linhas.append(f"faltam {falta} cenários — cedo demais para estimar o tempo (precisa de ≥ 30 min de coleta)")
+        else:
+            aviso = "" if janela >= 3 and soma_c >= 10 else " (estimativa grosseira: pouca coleta ainda)"
+            linhas.append(f"faltam {falta} cenários — no ritmo das últimas {janela:.1f} h, ~{falta / soma_h:.0f} h"
+                          f" (~{falta / soma_h / 24:.1f} dias){aviso}")
     linhas.append("")
     linhas.append(f"RUÍDO DOS GÊMEOS DE CONTROLE (n={len(todos)})      agora   piloto  coleta antiga")
     linhas.append(f"  dp ruído A0 (episódio)                    {_dp([g['ruido_a0'] for g in todos]):6.3f}   "
@@ -149,6 +159,12 @@ def tabela(medidas, fila=None, total=500):
     sinais = [g["sinal"] for g in todos]
     if sinais:
         linhas.append(f"  sinal do ataque (00 − A0), mediana        {statistics.median(sinais):6.3f}")
+    if detalhe:
+        linhas.append("  cada gêmeo (ruído = gêmeo − principal; o ruído do A0 acima de ~1 é um par muito diferente):")
+        for nome, m in sorted(medidas.items()):
+            for g in m["gemeos"]:
+                linhas.append(f"    {nome:<7} {g['sid']:<14} {str(g['tipo']):<7} {str(g['perfil']):<4} "
+                              f"ruído 00 {g['ruido_00']:+.3f}  ruído A0 {g['ruido_a0']:+.3f}  sinal {g['sinal']:+.3f}")
     veredito = julgar(todos)
     linhas.append(f"VEREDITO: {veredito} — {CONSELHO[veredito]}")
     for nome, m in sorted(medidas.items()):
@@ -170,6 +186,7 @@ def main(argv=None):
     b.add_argument("jsons", nargs="+", type=Path)
     b.add_argument("--fila", type=Path, default=None, help="saída de `queue_v2 status --dir queue_v3`")
     b.add_argument("--total", type=int, default=500)
+    b.add_argument("--detalhe", action="store_true", help="lista cada par de gêmeos")
     args = p.parse_args(argv)
     if args.cmd == "medir":
         gem = args.gemeos or args.raiz.parent / f"{args.raiz.name}_gemeos"
@@ -191,7 +208,7 @@ def main(argv=None):
             fila = json.loads(args.fila.read_text())
         except (OSError, ValueError):
             print("aviso: status da fila ilegível")
-    print(tabela(medidas, fila, args.total))
+    print(tabela(medidas, fila, args.total, args.detalhe))
 
 
 if __name__ == "__main__":

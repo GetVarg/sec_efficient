@@ -46,3 +46,15 @@ def test_julgar_compara_com_piloto_e_coleta_antiga():
     assert julgar(g([0.65, -0.65] * 3)) == "ATENÇÃO"     # dp 0,65
     assert julgar(g([0.9, -0.9] * 3)) == "ALERTA"        # dp 0,90 > coleta antiga
     assert julgar(g([5.0])) == "POUCOS"
+
+
+def test_ritmo_usa_so_o_tempo_que_a_coleta_ja_rodou(tmp_path):
+    import os, time
+    _cenario(tmp_path, "s1", None)
+    agora = time.time()
+    for pronto in (tmp_path / "runs_v3").glob("w0/*/pronto"):
+        os.utime(pronto, (agora - 3600, agora - 3600))          # tudo terminou há 1 h
+    m = medir(tmp_path / "runs_v3", tmp_path / "runs_v3_gemeos", agora=agora)
+    assert m["janela_h"] == 1.0 and m["por_hora"] == 1.0        # 1 cenário em 1 h, não 1 em 3 h
+    m = medir(tmp_path / "runs_v3", tmp_path / "runs_v3_gemeos", agora=agora - 3000)
+    assert m["por_hora"] is None                                 # < 30 min de coleta: cedo
