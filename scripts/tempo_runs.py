@@ -1,0 +1,62 @@
+"""Para onde vai o tempo de um run: medição (as 6 janelas) × montagem/desmontagem da rede.
+
+Para cada run terminado: tempo total = intervalo desde o run anterior do mesmo worker (pastas
+`pronto`, na ordem em que terminaram); tempo do episódio = Σ(duration_s + processing_s) das janelas.
+O resto é montagem da topologia, Snort, aquecimento, limpeza. Agrupa por tamanho da topologia.
+
+Uso (em cada máquina, ou na BOOK sobre as pastas dela):
+    PYTHONPATH="$PWD" .venv/bin/python scripts/tempo_runs.py runs_v3 runs_v3_gemeos
+"""
+import argparse
+import csv
+import json
+import statistics
+from pathlib import Path
+
+
+def tempos(raizes, folga_max=1800):
+    por_worker = {}
+    for raiz in map(Path, raizes):
+        for pronto in raiz.glob("w*/*/pronto"):
+            por_worker.setdefault(pronto.parent.parent.name, []).append(pronto)
+    out = []
+    for prontos in por_worker.values():
+        prontos.sort(key=lambda p: p.stat().st_mtime)
+        for antes, p in zip(prontos, prontos[1:]):
+            total = p.stat().st_mtime - antes.stat().st_mtime
+            if not 0 < total < folga_max:          # pausa/reinício no meio: ignora
+                continue
+            try:
+                hosts = len(json.loads((p / "manifest.json").read_text())["scenario"].get("topology") or {})
+                with (p / "steps.csv").open(encoding="utf8", newline="") as f:
+                    ep = sum(float(r.get("duration_s") or 0) + float(r.get("processing_s") or 0) for r in csv.DictReader(f))
+            except (OSError, ValueError, KeyError):
+                continue
+            out.append(dict(hosts=hosts, total=total, episodio=ep, variante=p.parent.name.split("-")[1]))
+    return out
+
+
+def faixa(h):
+    return "<=10" if h <= 10 else "11-25" if h <= 25 else "26-40" if h <= 40 else ">40"
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("raizes", nargs="+")
+    args = p.parse_args(argv)
+    t = tempos(args.raizes)
+    if not t:
+        print("nenhum par de runs consecutivos ainda")
+        return
+    print(f"{'hosts':<7} {'runs':>5} {'total (min)':>11} {'episódio (min)':>14} {'resto (min)':>11} {'resto %':>8}")
+    for f in ("<=10", "11-25", "26-40", ">40", "todos"):
+        g = [x for x in t if f == "todos" or faixa(x["hosts"]) == f]
+        if not g:
+            continue
+        tot = statistics.median(x["total"] for x in g) / 60
+        ep = statistics.median(x["episodio"] for x in g) / 60
+        print(f"{f:<7} {len(g):>5} {tot:>11.1f} {ep:>14.1f} {tot - ep:>11.1f} {(tot - ep) / tot:>8.0%}")
+
+
+if __name__ == "__main__":
+    main()
