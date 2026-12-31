@@ -65,12 +65,15 @@ def processamento(raizes):
     return out
 
 
-def ritmo(raizes):
-    """{faixa de hosts: [atraso do ritmo fixo por janela (s)]} de `resources.cadence_late_s`."""
+def ritmo(raizes, desde=None):
+    """{faixa de hosts: [atraso do ritmo fixo por janela (s)]} de `resources.cadence_late_s`
+    (só runs terminados depois do instante `desde`, se dado)."""
     out = {}
     for raiz in map(Path, raizes):
         for st in raiz.glob("w*/*/pronto/steps.csv"):
             try:
+                if desde is not None and st.parent.stat().st_mtime < desde:
+                    continue
                 hosts = len(json.loads((st.parent / "manifest.json").read_text())["scenario"].get("topology") or {})
                 with st.open(encoding="utf8", newline="") as f:
                     for r in csv.DictReader(f):
@@ -94,6 +97,8 @@ def faixa(h):
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("raizes", nargs="+")
+    p.add_argument("--desde-min", type=float, default=None,
+                   help="ritmo só dos runs terminados nos últimos N minutos (p.ex. depois de uma mudança)")
     args = p.parse_args(argv)
     t = tempos(args.raizes)
     if not t:
@@ -116,10 +121,12 @@ def main(argv=None):
             m = statistics.median(e[k])
             parte = f"{m / total:6.0%}" if total and k != "run_total" else ""
             print(f"  {k:<32} {m:7.1f} s {parte}")
-    rt = ritmo(args.raizes)
+    import time as _time
+    rt = ritmo(args.raizes, None if args.desde_min is None else _time.time() - 60 * args.desde_min)
     if rt:
         print()
-        print("RITMO FIXO: atraso de cada janela sobre o período configurado (s)")
+        extra = f", só runs dos últimos {args.desde_min:g} min" if args.desde_min else ""
+        print(f"RITMO FIXO: atraso de cada janela sobre o período configurado (s{extra})")
         print(f"  {'hosts':<7} {'janelas':>7} {'no prazo':>8} {'mediana':>8} {'p90':>6} {'máx':>6}")
         for f in ("<=10", "11-25", "26-40", ">40"):
             if f in rt:
