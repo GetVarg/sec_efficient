@@ -85,6 +85,12 @@ def _sla(scenario, pasta):
     return episode_rewards(scenario, rows, RewardConfig(lam_op=0.15, rollback_bonus=0.05))["sla"]
 
 
+def _fases(pasta):
+    from coord_seg_sla.learning.reward import load_run
+    _, rows = load_run(pasta)
+    return [(r.get("resources") or {}).get("phase") or "?" for r in rows[1:]]
+
+
 def coletar(roots):
     """{config: {sid: {(gemeo, variante): pasta}}}"""
     out = collections.defaultdict(lambda: collections.defaultdict(dict))
@@ -109,7 +115,10 @@ def medir(por_sid):
         c0a, c0b = _sla(cen, p[("A", "00")]), _sla(cen, p[("B", "00")])
         if len(a0a) != len(a0b) or len(c0a) != len(c0b):
             continue
-        res.append(dict(sid=sid, ruido_a0=sum(a0b) - sum(a0a), ruido_00=sum(c0b) - sum(c0a),
+        st = cen.get("strata") or {}
+        res.append(dict(sid=sid, tipo=st.get("attack_type"), tamanho=st.get("size"), perfil=st.get("profile"),
+                        fases_a0=list(zip(_fases(p[("A", "A0")]), [abs(x - y) for x, y in zip(a0a, a0b)])),
+                        ruido_a0=sum(a0b) - sum(a0a), ruido_00=sum(c0b) - sum(c0a),
                         janelas=[abs(x - y) for x, y in zip(a0a, a0b)] + [abs(x - y) for x, y in zip(c0a, c0b)],
                         sinal=sum(c0a) - sum(a0a)))
     return res
@@ -144,6 +153,26 @@ def cmd_analisar(args):
         c = {r["sid"]: abs(r["ruido_a0"]) + abs(r["ruido_00"]) for r in medidas["continua"]}
         melhor = sum(c[s] < a[s] for s in comuns)
         print(f"\nmesmos cenários: a sonda contínua teve gêmeos mais parecidos em {melhor}/{len(comuns)}")
+    # por cenário: onde sobra o ruído com ataque
+    por = {c: {r["sid"]: r for r in m} for c, m in medidas.items()}
+    sids = sorted(set(por["atual"]) | set(por["continua"]))
+    if sids:
+        print(f"\npor cenário — |ruído| entre gêmeos (atual → contínua)")
+        print(f"  {'cenário':10s} {'ataque':7s} {'perfil':6s} {'rede':6s} {'sem ataque (00)':>17s} {'com ataque (A0)':>17s}")
+        for sid in sids:
+            a, c = por["atual"].get(sid), por["continua"].get(sid)
+            ref = a or c
+            fmt = lambda r, k: f"{abs(r[k]):.2f}" if r else "  - "
+            print(f"  {sid[:8]:10s} {str(ref['tipo']):7s} {str(ref['perfil']):6s} {str(ref['tamanho']):6s} "
+                  f"{fmt(a, 'ruido_00'):>7s} → {fmt(c, 'ruido_00'):5s} {fmt(a, 'ruido_a0'):>9s} → {fmt(c, 'ruido_a0'):5s}")
+        for c in CONFIGS:
+            jan = collections.defaultdict(list)
+            for r in medidas[c]:
+                for fase, d in r["fases_a0"]:
+                    jan[fase].append(d)
+            if jan:
+                print(f"  A0 [{c}] |Δ| médio por janela: " + "  ".join(
+                    f"{f}={statistics.mean(v):.3f} (n={len(v)})" for f, v in sorted(jan.items())))
     print("\nMeta: ruído dos gêmeos bem menor na 'continua', |Δ| média perto da mediana (sem saltos) e SNR maior.")
 
 
