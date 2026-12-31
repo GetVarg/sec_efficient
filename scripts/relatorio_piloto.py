@@ -318,15 +318,45 @@ def gerar(medidas, duracoes, n_cenarios_500=500, reps_por_cenario=6, maquinas=3)
     return R
 
 
+def resumir(linhas):
+    """Versão curta para acompanhar: cabeçalho, tabela de ruído por config, critérios e veredito."""
+    out, dentro = [], None
+    for bruto in linhas:
+        l = bruto.lstrip("\n")
+        if l.startswith("# ") or l.startswith("Cenários completos") or l.startswith("Comparações") \
+                or "Poucos cenários" in l:
+            out.append(l)
+        elif l.startswith("## 1."):
+            dentro = "ruido"
+            out.append("\nRUÍDO ENTRE GÊMEOS (menor = mais estável)")
+        elif l.startswith("### ") or l.startswith("## 2.") or l.startswith("## 3.") or l.startswith("## 4."):
+            dentro = None
+        elif l.startswith("## Critérios"):
+            dentro = "crit"
+            out.append("\nCRITÉRIOS")
+        elif "## Veredito" in l:
+            out.append(l.replace("## ", "").replace("**", ""))
+            dentro = None
+        elif dentro == "ruido" and l.startswith("|"):
+            out.append(l)
+        elif dentro == "crit" and l.startswith("| C"):
+            out.append(l)
+        elif l.startswith("Gêmeos mais parecidos"):
+            out.append(l.replace("**", ""))
+    return "\n".join(out)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("roots", nargs="+")
     ap.add_argument("--saida", default="relatorio_piloto.md")
+    ap.add_argument("--resumo", action="store_true",
+                    help="na tela, só a tabela de ruído, os critérios e o veredito (o arquivo sai completo)")
     args = ap.parse_args(argv)
     medidas, duracoes = carregar(args.roots)
     rel = gerar(medidas, duracoes)
     texto = "\n".join(rel.linhas)
-    print(texto)
+    print(resumir(rel.linhas) if args.resumo else texto)
     Path(args.saida).write_text(texto + "\n", encoding="utf8")
     print(f"\n(gravado em {args.saida})")
 

@@ -61,3 +61,11 @@ def test_poucos_cenarios_nao_decide(tmp_path):
     _piloto(tmp_path / "runs_piloto", n=2)
     rel = gerar(*carregar([tmp_path / "runs_piloto"]))
     assert any("Poucos cenários" in l for l in rel.linhas) and not rel.criterios
+
+
+def test_resumo_curto(tmp_path, capsys):
+    _piloto(tmp_path / "runs_piloto", n=4)
+    main([str(tmp_path / "runs_piloto"), "--saida", str(tmp_path / "r.md"), "--resumo"])
+    out = capsys.readouterr().out
+    assert "RUÍDO ENTRE GÊMEOS" in out and "CRITÉRIOS" in out and "Veredito" in out
+    assert "## 3. Fidelidade" not in out and "## 3. Fidelidade" in (tmp_path / "r.md").read_text()
