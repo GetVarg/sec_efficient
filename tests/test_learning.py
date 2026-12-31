@@ -112,3 +112,24 @@ def test_return_scale_and_invalid_values():
     for invalid in (float("nan"), float("inf")):
         with pytest.raises(ValueError, match="finitos"):
             model([frame], [(0, None, None)], torch.tensor([invalid]))
+
+
+def test_c_dur_suave_sem_salto_no_limite():
+    """dur_soft=0 reproduz o C_dur binário; dur_soft=τ conta min(1, u/τ) por grupo, contínuo no limite."""
+    from coord_seg_sla.learning.reward import RewardConfig, window_terms
+    classes = {n: dict(tolerable_latency_s=0.1, tolerable_jitter_s=0.1, tolerable_loss=0.1, sla_class="padrao")
+               for n in ("a", "b")}
+    cen = dict(classes=classes, topology={"h0": dict(default_path_switch="a"), "h1": dict(default_path_switch="b")},
+               reserve=2)
+    res = dict(replicas={"a": 1, "b": 1})
+
+    def termos(excesso_a, cfg):
+        obs = dict(sla=[[0, -excesso_a, 0.05, 0.05], [0, 0.05, 0.05, 0.05]])
+        return window_terms(cen, obs, res, cfg)
+
+    binario, suave = RewardConfig(), RewardConfig(dur_soft=0.25)
+    assert termos(1e-6, binario)[1] == 0.5          # 1 μs acima do limite: o grupo conta INTEIRO
+    assert termos(1e-6, suave)[1] < 1e-4            # suave: quase nada
+    assert termos(0.5, suave)[1] == 0.5             # bem acima do limite: conta inteiro também
+    assert termos(-0.01, binario)[1] == termos(-0.01, suave)[1] == 0.0
+    assert termos(0.02, binario)[0] == termos(0.02, suave)[0]    # a magnitude não muda

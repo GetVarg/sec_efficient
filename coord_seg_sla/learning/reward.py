@@ -36,12 +36,15 @@ class RewardConfig:
     top_fraction: float = 0.3   # fração dos grupos mais degradados em C_mag
     tolerance: float = 0.0      # ε de C_dur (ε = 0 fechado: tolerância não ajudou)
     rollback_bonus: float = 0.05
+    # C_dur suave: 0 = como sempre foi (grupo "violado ou não", u > ε); τ > 0 = cada grupo conta
+    # min(1, u/τ) — quem mal passou do limite conta pouco, quem passou muito conta inteiro (sem salto)
+    dur_soft: float = 0.0
 
     def __post_init__(self):
         cap = self.lam_op * self.w_act
         if not 0 <= self.rollback_bonus <= cap + 1e-12:
             raise ValueError(f"O bônus de rollback deve ficar em [0, {cap}] (custo máximo de uma intervenção)")
-        if not 0 < self.top_fraction <= 1 or self.tolerance < 0:
+        if not 0 < self.top_fraction <= 1 or self.tolerance < 0 or self.dur_soft < 0:
             raise ValueError("Parâmetros de agregação inválidos")
 
 
@@ -91,7 +94,10 @@ def window_terms(scenario, observation, resources, config=RewardConfig()):
     worst = sorted(range(len(names)), key=lambda g: -damage[g])[:k]
     weight = sum(hosts[names[g]] for g in worst)
     c_mag = sum(hosts[names[g]] * damage[g] for g in worst) / weight if weight else 0.0
-    c_dur = sum(u > config.tolerance for u in damage) / len(names)
+    if config.dur_soft > 0:
+        c_dur = sum(min(1.0, u / config.dur_soft) for u in damage) / len(names)
+    else:
+        c_dur = sum(u > config.tolerance for u in damage) / len(names)
     pool = 1 + scenario["reserve"]
     c_rep = (sum(max(0, resources["replicas"][n] - 1) / (pool - 1) for n in names) / len(names)
              if pool > 1 else 0.0)
