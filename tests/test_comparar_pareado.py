@@ -73,7 +73,7 @@ def test_min_sinal_filtra_cenarios_com_ataque_visivel(tmp_path, capsys):
     from scripts.comparar_pareado import main, sinais_ataque
     import sys
     raiz = tmp_path / "w0"
-    for sid, dano in (("forte", 3), ("fraco", 0.05)):
+    for sid, dano in (("forte", 3), ("fraco", 0)):
         _run(raiz, sid, "00", [0, 0, 0, 0], "nothing")
         _run(raiz, sid, "A0", [0, dano, dano, dano], "nothing")
         _run(raiz, sid, "AD", [0, 1, 1, 1], "dt_iter2")
