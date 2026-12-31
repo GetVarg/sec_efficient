@@ -35,3 +35,14 @@ def test_processamento_por_janela(tmp_path):
     res = json.dumps(dict(processamento=dict(leitura_pcap=40.0, snort=3.0))).replace('"', '""')
     (p / "steps.csv").write_text(f'step,resources\n0,"{res}"\n')
     assert processamento([tmp_path]) == {"leitura_pcap": [40.0], "snort": [3.0]}
+
+
+def test_ritmo_por_tamanho(tmp_path):
+    from scripts.tempo_runs import ritmo
+    p = tmp_path / "w0" / "s1-A0-nothing-r0" / "pronto"
+    p.mkdir(parents=True)
+    (p / "manifest.json").write_text(json.dumps(dict(scenario=dict(topology={f"h{i}": {} for i in range(50)}))))
+    linhas = "".join('{},"{}"\n'.format(i, json.dumps(dict(cadence_late_s=x)).replace('"', '""'))
+                     for i, x in enumerate([0.0, 1.2, 2.0]))
+    (p / "steps.csv").write_text("step,resources\n" + linhas)
+    assert ritmo([tmp_path]) == {">40": [0.0, 1.2, 2.0]}

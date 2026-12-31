@@ -65,6 +65,28 @@ def processamento(raizes):
     return out
 
 
+def ritmo(raizes):
+    """{faixa de hosts: [atraso do ritmo fixo por janela (s)]} de `resources.cadence_late_s`."""
+    out = {}
+    for raiz in map(Path, raizes):
+        for st in raiz.glob("w*/*/pronto/steps.csv"):
+            try:
+                hosts = len(json.loads((st.parent / "manifest.json").read_text())["scenario"].get("topology") or {})
+                with st.open(encoding="utf8", newline="") as f:
+                    for r in csv.DictReader(f):
+                        v = json.loads(r["resources"]).get("cadence_late_s")
+                        if v is not None:
+                            out.setdefault(faixa(hosts), []).append(float(v))
+            except (OSError, ValueError, KeyError):
+                continue
+    return out
+
+
+def _q(v, q):
+    v = sorted(v)
+    return v[min(len(v) - 1, int(q * len(v)))]
+
+
 def faixa(h):
     return "<=10" if h <= 10 else "11-25" if h <= 25 else "26-40" if h <= 40 else ">40"
 
@@ -94,6 +116,16 @@ def main(argv=None):
             m = statistics.median(e[k])
             parte = f"{m / total:6.0%}" if total and k != "run_total" else ""
             print(f"  {k:<32} {m:7.1f} s {parte}")
+    rt = ritmo(args.raizes)
+    if rt:
+        print()
+        print("RITMO FIXO: atraso de cada janela sobre o período configurado (s)")
+        print(f"  {'hosts':<7} {'janelas':>7} {'no prazo':>8} {'mediana':>8} {'p90':>6} {'máx':>6}")
+        for f in ("<=10", "11-25", "26-40", ">40"):
+            if f in rt:
+                v = rt[f]
+                print(f"  {f:<7} {len(v):>7} {sum(x <= 0.05 for x in v) / len(v):>8.0%} {statistics.median(v):>8.2f}"
+                      f" {_q(v, 0.9):>6.2f} {max(v):>6.2f}")
     pr = processamento(args.raizes)
     if pr:
         print()
