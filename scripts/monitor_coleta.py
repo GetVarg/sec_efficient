@@ -162,6 +162,7 @@ def tabela(medidas, fila=None, total=500, detalhe=False):
     if fila:
         t = fila.get("total") or {}
         linhas.append("fila v3: " + ", ".join(f"{k}={v}" for k, v in sorted(t.items())))
+        total = sum(t.values()) or total
         falta = total - t.get("done", 0)
         janela = max((m.get("janela_h") or 0) for m in medidas.values()) if medidas else 0
         if janela < 0.5 or soma_h <= 0:
@@ -210,7 +211,8 @@ def main(argv=None):
     a.add_argument("--raiz", type=Path, default=Path("runs_v3"))
     a.add_argument("--gemeos", type=Path, default=None, help="padrão: <raiz>_gemeos")
     a.add_argument("--maquina", default=socket.gethostname())
-    a.add_argument("--repeticoes", type=int, default=3)
+    a.add_argument("--repeticoes", type=int, default=int((Path("coleta_v3.reps").read_text().strip()
+                                                         if Path("coleta_v3.reps").exists() else 3)))
     b = sub.add_parser("juntar")
     b.add_argument("jsons", nargs="+", type=Path)
     b.add_argument("--fila", type=Path, default=None, help="saída de `queue_v2 status --dir queue_v3`")

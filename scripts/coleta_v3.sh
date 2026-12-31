@@ -47,7 +47,8 @@ fila_status() {
 
 ok=1
 check() { if eval "$2"; then echo "OK      $1"; else echo "FALHOU  $1"; ok=0; fi; }
-echo "máquina: $MAQ | simulações em paralelo: $(cat coleta_v3.slots 2>/dev/null || echo $SLOTS) | fila: $FILA"
+REPS="$(cat coleta_v3.reps 2>/dev/null || echo 3)"   # reps do AD por cenário (echo 2 > coleta_v3.reps)
+echo "máquina: $MAQ | simulações em paralelo: $(cat coleta_v3.slots 2>/dev/null || echo $SLOTS) | reps AD: $REPS | fila: $FILA"
 check "venv do repo"                          '[ -x .venv/bin/python ]'
 check "config trafego ($TIMING)"              'grep -q "traffic_mode: continuous" $TIMING && grep -q "probe_mode: persistent" $TIMING'
 check "run_simulation com gêmeos de controle" 'grep -q -- "--gemeos-frac" scripts/run_simulation.py'
@@ -60,7 +61,7 @@ check "snort.lua"                             '[ -f $CFG ]'
 check "piloto parado"                         '! pgrep -f "[p]iloto_gemeos" >/dev/null'
 check "nenhuma outra coleta rodando"          '! pgrep -f "[s]cripts.schedule --queue" >/dev/null'
 FS="$(fila_status 2>&1)"
-check "fila queue_v3 acessível com 500 cenários" 'echo "$FS" | python3 -c "import json,sys; t=json.load(sys.stdin)[\"total\"]; sys.exit(sum(t.values())!=500)" 2>/dev/null'
+check "fila queue_v3 acessível" 'echo "$FS" | python3 -c "import json,sys; t=json.load(sys.stdin)[\"total\"]; print(\"        fila com\", sum(t.values()), \"cenários\"); sys.exit(sum(t.values())==0)"'
 [ "$ok" = 1 ] || { echo "PARE: corrija o que FALHOU antes de rodar"; echo "$FS" | tail -n 3; exit 1; }
 [ "$CHECAR" = 1 ] && { echo "tudo certo — pode disparar"; exit 0; }
 
@@ -72,7 +73,7 @@ for i in $(seq 1 50); do
   echo "== início $i em $(date) | $MAQ | $S simulação(ões) ==" >> coleta_v3.log
   .venv/bin/python -m scripts.schedule --queue "$FILA" --queue-dir queue_v3 --worker-name "$MAQ" \
       --max-slots "$S" --claim-order "$ORDEM" --scenarios configs/scenarios_v2.yaml --timing "$TIMING" \
-      --cfg "$CFG" --output "$OUT" --repetitions 3 --gemeos-frac "$GEMEOS" --gemeos-iniciais 4 >> coleta_v3.log 2>&1
+      --cfg "$CFG" --output "$OUT" --repetitions "$REPS" --gemeos-frac "$GEMEOS" --gemeos-iniciais 4 >> coleta_v3.log 2>&1
   c=$?
   echo "== saiu com codigo $c em $(date) ==" >> coleta_v3.log
   [ "$c" -eq 0 ] && break
