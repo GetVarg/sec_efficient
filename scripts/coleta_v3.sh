@@ -20,7 +20,7 @@ if [ "${1:-}" = "--checar" ]; then CHECAR=1; fi
 CENTRAL=192.168.0.35
 REPO_CENTRAL=/home/pedro/coord-seg-sla-v2
 CFG=/usr/local/etc/snort/snort.lua
-TIMING=configs/step_timing_trafego.yaml
+TIMING="$(cat coleta_v3.timing 2>/dev/null || echo configs/step_timing_trafego.yaml)"   # echo configs/step_timing_rapido.yaml > coleta_v3.timing
 OUT=runs_v3
 GEMEOS=0.05
 
@@ -49,6 +49,7 @@ ok=1
 check() { if eval "$2"; then echo "OK      $1"; else echo "FALHOU  $1"; ok=0; fi; }
 REPS="$(cat coleta_v3.reps 2>/dev/null || echo 3)"   # reps do AD por cenário (echo 2 > coleta_v3.reps)
 REFAZER="$(cat coleta_v3.refazer 2>/dev/null || echo 1)"   # refazer runs com CPU estourada (echo 0 > coleta_v3.refazer desliga)
+echo "config: $TIMING"
 echo "máquina: $MAQ | simulações em paralelo: $(cat coleta_v3.slots 2>/dev/null || echo $SLOTS) | reps AD: $REPS | refazer se CPU estourar: $REFAZER | fila: $FILA"
 check "venv do repo"                          '[ -x .venv/bin/python ]'
 check "config trafego ($TIMING)"              'grep -q "traffic_mode: continuous" $TIMING && grep -q "probe_mode: persistent" $TIMING'
@@ -58,6 +59,7 @@ check "sonda contínua instalada"              'grep -q "def stream" coord_seg_s
 check "tráfego contínuo instalado"            'grep -q "_start_continuous_traffic" coord_seg_sla/net/smart_network/fabric_base.py'
 check "modo da mixture gravado por passo"     'grep -q "policy_mode" coord_seg_sla/experiments/collector.py && grep -q "last_mode" coord_seg_sla/experiments/policies.py'
 check "refazer por CPU instalado"             'grep -q -- "--refazer-cpu-max" scripts/run_simulation.py && grep -q -- "--refazer-cpu-max" scripts/schedule.py'
+check "processamento rápido (se a config pedir)"  '! grep -q "processing: rapido" $TIMING || [ -f coord_seg_sla/net/smart_network/pcap_rapido.py ]'
 check "código importa"                        '.venv/bin/python -c "import scripts.run_simulation, scripts.schedule, scripts.monitor_coleta" 2>/dev/null'
 check "snort.lua"                             '[ -f $CFG ]'
 check "piloto parado"                         '! pgrep -f "[p]iloto_gemeos" >/dev/null'

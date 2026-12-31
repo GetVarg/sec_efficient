@@ -82,7 +82,7 @@ def medir(raiz_principal, raiz_gemeos, reps=3, agora=None):
                            t=pasta_g.stat().st_mtime))
     # carga da CPU nas janelas medidas (runs das últimas 3 h): carga/núcleos e fração de janelas com carga > núcleos
     from coord_seg_sla.learning.reward import load_run
-    razoes = []
+    razoes, atrasos = [], []
     for pasta in runs.values():
         if pasta.stat().st_mtime < agora - 3 * 3600:
             continue
@@ -94,6 +94,8 @@ def medir(raiz_principal, raiz_gemeos, reps=3, agora=None):
             res = r.get("resources") or {}
             if res.get("load1") is not None and res.get("cpus"):
                 razoes.append(res["load1"] / res["cpus"])
+            if res.get("cadence_late_s") is not None:       # só nas configs com ritmo fixo
+                atrasos.append(float(res["cadence_late_s"]))
         # ritmo: cenários completos na janela das últimas 3 h — ou desde o primeiro run, se a coleta é mais nova
     primeiro = min([p.stat().st_mtime for p in runs.values()] or [agora])
     janela_h = min(3.0, (agora - primeiro) / 3600)
@@ -101,6 +103,7 @@ def medir(raiz_principal, raiz_gemeos, reps=3, agora=None):
                       for _ in Path(r).parent.glob(f"{Path(r).name}_descartados_cpu/*"))
     return dict(cenarios_completos=len(completos), cenarios_iniciados=len(sids), runs=len(runs),
                 janela_h=round(janela_h, 2), refeitos_cpu=descartados,
+                ritmo_estourado=round(sum(a > 0.05 for a in atrasos) / len(atrasos), 2) if atrasos else None,
                 carga=round(statistics.mean(razoes), 2) if razoes else None,
                 sobrecarga=round(sum(x > 1 for x in razoes) / len(razoes), 2) if razoes else None,
                 por_hora=sum(t >= agora - janela_h * 3600 for t in fim) / janela_h if janela_h >= 0.5 else None,
@@ -146,7 +149,7 @@ def tabela(medidas, fila=None, total=500, detalhe=False):
     linhas = []
     por_maq = (fila or {}).get("por_maquina") or {}
     linhas.append(f"{'máquina':<8} {'completos':>9} {'iniciados':>9} {'/hora':>6} {'último run':>11} "
-                  f"{'na fila':>8} {'gêmeos':>6} {'dp A0':>6} {'dp 00':>6} {'carga/núcleo':>12} {'jan>100%':>8} {'refeitos':>8}")
+                  f"{'na fila':>8} {'gêmeos':>6} {'dp A0':>6} {'dp 00':>6} {'carga/núcleo':>12} {'jan>100%':>8} {'refeitos':>8} {'ritmo>5s':>8}")
     todos = []
     soma_c = soma_h = 0
     for nome, m in sorted(medidas.items()):
@@ -160,7 +163,7 @@ def tabela(medidas, fila=None, total=500, detalhe=False):
                       f"{str(m['ultimo_min']) + ' min':>11} {fila_m.get('done', '-')!s:>8} {len(g):>6} "
                       f"{_dp([x['ruido_a0'] for x in g]):>6.3f} {_dp([x['ruido_00'] for x in g]):>6.3f} "
                       f"{_fmt(m.get('carga'), '.2f'):>12} {_fmt(m.get('sobrecarga'), '.0%'):>8} "
-                      f"{m.get('refeitos_cpu', 0):>8}")
+                      f"{m.get('refeitos_cpu', 0):>8} {_fmt(m.get('ritmo_estourado'), '.0%'):>8}")
     linhas.append(f"{'TOTAL':<8} {soma_c:>9} {'':>9} {soma_h:>6.1f}")
     if fila:
         t = fila.get("total") or {}
@@ -196,6 +199,10 @@ def tabela(medidas, fila=None, total=500, detalhe=False):
                               f"ruído 00 {g['ruido_00']:+.3f}  ruído A0 {g['ruido_a0']:+.3f}  sinal {g['sinal']:+.3f}")
     veredito = julgar(todos)
     linhas.append(f"VEREDITO: {veredito} — {CONSELHO[veredito]}")
+    for nome, m in sorted(medidas.items()):
+        if (m.get("ritmo_estourado") or 0) >= 0.10:
+            linhas.append(f"  {nome}: ritmo fixo estourado em {m['ritmo_estourado']:.0%} das janelas (limite: < 10%)"
+                          " — pela regra fixada, subir a folga (processing_budget_s) para 3 s")
     for nome, m in sorted(medidas.items()):
         if (m.get("sobrecarga") or 0) > 0.10:
             linhas.append(f"  {nome}: CPU disputada em {m['sobrecarga']:.0%} das janelas medidas (carga > núcleos)"
