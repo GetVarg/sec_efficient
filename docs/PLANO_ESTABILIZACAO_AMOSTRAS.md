@@ -259,3 +259,17 @@ pareada com controle "sem ação", 2 A0 por cenário) ou registrada como limita�
 - **Depois da coleta:** split novo (teste maior, para poder estatístico), treino sem best-of-N, peso de
   cenário por visibilidade do ataque estimada por categoria (tipo × intensidade × faixa de carga — não
   por cenário, para não cair em regressão à média), avaliação pareada com controle "sem ação".
+
+## 9. Teste de aprendibilidade (as ações superam a instabilidade?)
+`scripts/aprendibilidade.py`. Unidade: run AD contra o A0 do mesmo cenário, y = ΣSLA(AD) − ΣSLA(A0).
+1. **Teto pelo ruído:** 1 − var(ruído)/var(y | contexto); ruído = runs AD que não agiram (+ gêmeos).
+2. **R² das ações em cenários novos:** regressão de y nas contagens de cada tipo de ação por tipo de
+   ataque, validação cruzada de 5 folds **por cenário**, incremental sobre o modelo "só contexto";
+   p por permutação das ações entre runs do mesmo tipo de ataque.
+3. **Ganho da regra aprendida em cenários novos:** melhor ação dominante por tipo de ataque escolhida
+   no treino; no teste, y(seguiu) − y(não seguiu) dentro do ataque; em SLA e em múltiplos do ruído; p por permutação.
+
+**Critério fixado antes:** APRENDÍVEL se R² > 0 e ganho > 0, ambos com p < 0,05; FRACO se só um; NÃO se nenhum.
+Só com política que escolhe ao acaso (`--politica mixture`): com o DT a ação fica confundida com a gravidade.
+**Poder (simulado):** um efeito do tamanho do ruído (~0,3), concentrado numa ação e em metade dos
+ataques, é detectado com ~150 cenários; metade do ruído (~0,15) pede ~400. Com 50 cenários, só efeitos grandes.
