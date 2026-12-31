@@ -92,6 +92,7 @@ def test_laco_do_escalonador_em_modo_fila(tmp_path, monkeypatch):
     started = []
     monkeypatch.setattr(schedule, "start_job", lambda a, i, n, w: started.append(i) or Fast(ok=i != 3))
     monkeypatch.setattr(schedule, "_cleanup_interfaces", lambda w: None)
+    monkeypatch.setattr(schedule, "_matar_orfaos", lambda: None)
     monkeypatch.setattr(schedule, "mem_available_mb", lambda: 10 ** 6)
     monkeypatch.setattr(schedule.RemoteQueue, "call", lambda self, *w: queue_v2_call(repo, *w))
     args = argparse.Namespace(queue=f"local:{repo}", worker_name="teste", ram_base=250, ram_per_host=21.0,
@@ -181,6 +182,7 @@ def test_gemeos_iniciais_nos_primeiros_cenarios(tmp_path, monkeypatch):
     fracs = []
     monkeypatch.setattr(schedule, "start_job", lambda a, i, n, w: fracs.append(a.gemeos_frac) or Fast())
     monkeypatch.setattr(schedule, "_cleanup_interfaces", lambda w: None)
+    monkeypatch.setattr(schedule, "_matar_orfaos", lambda: None)
     monkeypatch.setattr(schedule, "mem_available_mb", lambda: 10 ** 6)
     monkeypatch.setattr(schedule.RemoteQueue, "call", lambda self, *w: queue_v2_call(repo, *w))
     feito = tmp_path / "runs_v3_gemeos" / "w0" / "s9-A0-nothing-r0" / "pronto"
@@ -191,3 +193,14 @@ def test_gemeos_iniciais_nos_primeiros_cenarios(tmp_path, monkeypatch):
                               repetitions=3, gemeos_frac=0.05, gemeos_iniciais=3)
     schedule.run_queue(args, [{"topology": {"h": {}}}] * 5, total=10 ** 6, budget=10 ** 6)
     assert fracs == [1.0, 1.0, 0.05, 0.05, 0.05]
+
+
+def test_orfaos_so_pega_filhos_do_init_antigos_da_simulacao():
+    ps = """ 563225       1   1700 /home/p/.venv/bin/python /home/p/coord_seg_sla/net/probe.py server 10.254.0.1
+ 2169700 2168270     90 ITGSend -a 10.254.0.1 -T UDP -C 1519
+ 3868313       1   3643 ITGSend -a 10.254.0.4 -T UDP -C 1280
+     914       1 186000 ovs-vswitchd unix:/var/run/openvswitch/db.sock
+ 777777       1     30 ITGSend -a 10.254.0.9
+ 888888       1    900 hping3 --flood 10.254.0.2
+ 999999       1    900 /usr/bin/python3 meu_script.py"""
+    assert schedule.orfaos(ps) == [563225, 3868313, 888888]

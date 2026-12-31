@@ -308,3 +308,10 @@ Inspirado no Mininet-HiFi (isolamento + monitor que invalida execuções fora da
 Máximo de 1 refação (padrão do run_simulation; `coleta_v3.refazer` = 0 desliga); a última tentativa fica e leva `refeito_cpu.json`.
 O monitor mostra quantos runs foram refeitos por máquina. Custo: na mint35, se a própria simulação
 estourar a CPU, cada run pode rodar duas vezes — acompanhar a coluna `refeitos`.
+
+### 8.4 Processos órfãos (31/12, 16h15)
+A mint35 tinha a CPU estourada em 86% das janelas com 1 simulação de 5 hosts. Causa: processos órfãos
+(pai = 1) de simulações derrubadas nos reinícios — servidores da sonda e ITGSend vivos há 28–60 min,
+girando CPU sem rede. O escalonador agora encerra esses órfãos (pai = 1, mais de 2 min, comando de
+simulação: sonda, ITGSend/ITGRecv, hping3, ab, snort) antes de lançar cada cenário; os processos de uma
+simulação viva nunca têm pai 1. Runs medidos com órfãos ficam identificáveis pela carga gravada por janela.

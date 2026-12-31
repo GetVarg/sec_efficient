@@ -20,6 +20,7 @@ Rode sob sudo (o Mininet precisa de root); os filhos herdam root sem sudo:
 
 import argparse
 import os
+import re
 import shlex
 import socket
 import subprocess
@@ -63,6 +64,36 @@ def _cleanup_interfaces(worker_id):
         shell=True,
         stderr=subprocess.DEVNULL,
     )
+
+
+ORFAOS = re.compile(r"coord_seg_sla/net/probe\.py|\bITGSend\b|\bITGRecv\b|\bhping3\b|\bab -q\b|\bsnort\b")
+
+
+def orfaos(ps_saida, idade_min=120):
+    """PIDs de processos de simulação ÓRFÃOS (pai = 1) com mais de `idade_min` s: sobram quando uma
+    simulação é derrubada no meio (o gerador de tráfego/ataque e a sonda continuam girando a CPU).
+    Os processos de uma simulação viva têm como pai o run_simulation ou o shell do host, nunca o 1."""
+    out = []
+    for linha in ps_saida.splitlines():
+        partes = linha.split(None, 3)
+        if len(partes) < 4 or not partes[0].isdigit():
+            continue
+        pid, ppid, idade, cmd = partes
+        if ppid == "1" and idade.isdigit() and int(idade) > idade_min and ORFAOS.search(cmd):
+            out.append(int(pid))
+    return out
+
+
+def _matar_orfaos():
+    r = subprocess.run(["ps", "-eo", "pid=,ppid=,etimes=,args="], capture_output=True, text=True)
+    pids = orfaos(r.stdout)
+    for pid in pids:
+        try:
+            os.kill(pid, 9)
+        except OSError:
+            pass
+    if pids:
+        print(f"[limpeza] {len(pids)} processo(s) órfão(s) de simulações derrubadas encerrado(s)", flush=True)
 
 
 def start_job(args, index, num, worker):
@@ -171,6 +202,7 @@ def run_queue(args, scenarios, total, budget):
                 reserve = estimate_mb(hosts, args.ram_base, args.ram_per_host, args.safety)
                 worker = free_ids.pop(0)
                 _cleanup_interfaces(worker)
+                _matar_orfaos()
                 job_args = args
                 if feitos < iniciais:
                     feitos += 1
@@ -316,7 +348,8 @@ def main():
             fits_live = mem_available_mb() - job["reserve"] >= total - int(args.budget_frac * total)
             if fits_budget and fits_live:
                 worker = free_ids.pop(0)
-                _cleanup_interfaces(worker)  # remove resíduo de run anterior antes de reusar o id
+                _cleanup_interfaces(worker)
+                _matar_orfaos()  # remove resíduo de run anterior antes de reusar o id
                 proc = start_job(args, job["index"], num, worker)
                 running.append({"proc": proc, "worker": worker, "reserve": job["reserve"], "index": job["index"]})
                 committed += job["reserve"]
