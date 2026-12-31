@@ -386,3 +386,12 @@ Decisão do autor: coletar os 500 primeiros cenários com 3 ADs cada (em vez de 
 3º AD. Ressalva registrada: os cenários feitos antes do pacote leve tiveram o ritmo de 5 s estourado em 64–100%
 das janelas; os seguintes devem cumpri-lo melhor — o atraso de cada janela fica gravado (`cadence_late_s`) para
 comparar/filtrar os dois regimes na análise.
+
+### 8.11 O monitor não deve se apoiar na carga da CPU (31/12, 20h40)
+A medida de instabilidade é a dos **gêmeos** (mesmo cenário, mesma semente, rodado duas vezes); a carga da CPU,
+o atraso do ritmo e o tamanho da topologia são só **suspeitos de causa**. Mudanças no monitor: (1) o veredito
+passa a usar a mediana de |ruído do A0| contra a do piloto (0,452) — com 15 pares, o dp era decidido por 1–2 pares
+fora da curva (o dp continua no relatório); (2) cada par mostra a carga e o atraso dos dois A0; (3) "o que
+acompanha o ruído": correlação de postos de |ruído A0| com carga, atraso e nº de hosts (n ≥ 8) — se a carga não
+acompanhar o ruído, ela não é a explicação e a refação por CPU é só seguro; (4) `--desde` separa os gêmeos do
+regime novo (pacote leve, a partir de 31/12 20h30) dos anteriores.

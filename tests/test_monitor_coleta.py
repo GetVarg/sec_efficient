@@ -40,12 +40,21 @@ def test_juntar_imprime_tabela_e_veredito(tmp_path, capsys):
     assert "book" in out and "fila v3: done=1, pending=499" in out and "VEREDITO: POUCOS" in out
 
 
-def test_julgar_compara_com_piloto_e_coleta_antiga():
+def test_julgar_pela_mediana_robusta():
     g = lambda r: [dict(ruido_a0=x) for x in r]
-    assert julgar(g([0.5, -0.5] * 3)) == "OK"            # dp 0,50
-    assert julgar(g([0.65, -0.65] * 3)) == "ATENÇÃO"     # dp 0,65
-    assert julgar(g([0.9, -0.9] * 3)) == "ALERTA"        # dp 0,90 > coleta antiga
+    assert julgar(g([0.4, -0.4] * 3)) == "OK"                       # mediana 0,40 ≤ 1,15 × 0,452
+    assert julgar(g([0.6, -0.6] * 3)) == "ATENÇÃO"                  # 0,60
+    assert julgar(g([0.9, -0.9] * 3)) == "ALERTA"                   # 0,90 > 1,5 × 0,452
+    assert julgar(g([0.3, -0.3, 0.3, -0.3, 3.0, -3.0])) == "OK"     # dois pares fora da curva não mandam
     assert julgar(g([5.0])) == "POUCOS"
+
+
+def test_causas_mostra_correlacao():
+    from scripts.monitor_coleta import causas, spearman
+    assert round(spearman([1, 2, 3, 4], [10, 20, 30, 40]), 6) == 1.0
+    g = [dict(ruido_a0=i / 10, carga=i / 20, atraso=0.5, hosts=10) for i in range(10)]
+    linhas = "\n".join(causas(g))
+    assert "carga da CPU" in linhas and "ρ = +1.00 (forte" in linhas
 
 
 def test_ritmo_usa_so_o_tempo_que_a_coleta_ja_rodou(tmp_path):

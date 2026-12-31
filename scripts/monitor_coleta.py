@@ -50,6 +50,16 @@ def _sla_e_fases(cenario, pasta):
     return sla, fases
 
 
+def _condicoes(pasta):
+    """Carga média por núcleo e atraso médio do ritmo nas janelas de um run (None se não gravado)."""
+    from coord_seg_sla.learning.reward import load_run
+    _, rows = load_run(pasta)
+    res = [r.get("resources") or {} for r in rows]
+    carga = [x["load1"] / x["cpus"] for x in res if x.get("load1") is not None and x.get("cpus")]
+    atraso = [float(x["cadence_late_s"]) for x in res if x.get("cadence_late_s") is not None]
+    return (statistics.mean(carga) if carga else None, statistics.mean(atraso) if atraso else None)
+
+
 def medir(raiz_principal, raiz_gemeos, reps=3, agora=None):
     agora = agora or time.time()
     runs = _prontos(raiz_principal)
@@ -71,6 +81,9 @@ def medir(raiz_principal, raiz_gemeos, reps=3, agora=None):
         if len(a0a) != len(a0b) or len(c0a) != len(c0b):
             continue
         st = cen.get("strata") or {}
+        cond = [_condicoes(runs[(sid, "A0", 0)]), _condicoes(pasta_g)]
+        cargas = [c[0] for c in cond if c[0] is not None]
+        atrasos = [c[1] for c in cond if c[1] is not None]
         por_fase = {}
         for f, x, y in zip(fases, a0a, a0b):
             por_fase.setdefault(f, []).append(abs(x - y))
@@ -78,6 +91,7 @@ def medir(raiz_principal, raiz_gemeos, reps=3, agora=None):
                            hosts=len(cen.get("topology") or {}), tamanho=st.get("size"),
                            ruido_a0=sum(a0b) - sum(a0a), ruido_00=sum(c0b) - sum(c0a),
                            sinal=sum(c0a) - sum(a0a),
+                           carga=max(cargas) if cargas else None, atraso=max(atrasos) if atrasos else None,
                            fases={f: statistics.mean(v) for f, v in por_fase.items()},
                            t=pasta_g.stat().st_mtime))
     # carga da CPU nas janelas medidas (runs das últimas 3 h): carga/núcleos e fração de janelas com carga > núcleos
@@ -125,14 +139,56 @@ def _fmt(v, f):
     return "-" if v is None else format(v, f)
 
 
+def _postos(v):
+    ordem = sorted(range(len(v)), key=lambda i: v[i])
+    r = [0.0] * len(v)
+    i = 0
+    while i < len(v):
+        j = i
+        while j + 1 < len(v) and v[ordem[j + 1]] == v[ordem[i]]:
+            j += 1
+        for k in range(i, j + 1):
+            r[ordem[k]] = (i + j) / 2
+        i = j + 1
+    return r
+
+
+def spearman(x, y):
+    if len(x) < 3:
+        return float("nan")
+    rx, ry = _postos(x), _postos(y)
+    mx, my = statistics.mean(rx), statistics.mean(ry)
+    num = sum((a - mx) * (b - my) for a, b in zip(rx, ry))
+    den = (sum((a - mx) ** 2 for a in rx) * sum((b - my) ** 2 for b in ry)) ** 0.5
+    return num / den if den else float("nan")
+
+
+def causas(gemeos, minimo=8):
+    """O que acompanha os pares mais diferentes? Correlação de postos de |ruído A0| com a carga da CPU, o
+    atraso do ritmo e o tamanho da topologia. Correlação ≠ causa, mas separa o que importa do que não."""
+    linhas = []
+    for nome, chave in (("carga da CPU", "carga"), ("atraso do ritmo", "atraso"), ("nº de hosts", "hosts")):
+        pares = [(abs(g["ruido_a0"]), g[chave]) for g in gemeos if g.get(chave) is not None]
+        if len(pares) >= minimo:
+            r = spearman([a for a, _ in pares], [b for _, b in pares])
+            leitura = "forte" if abs(r) >= 0.5 else "moderada" if abs(r) >= 0.3 else "fraca/nenhuma"
+            linhas.append(f"  |ruído A0| × {nome:<16} ρ = {r:+.2f} ({leitura}; n={len(pares)})")
+    if linhas:
+        linhas.insert(0, "  O QUE ACOMPANHA O RUÍDO (correlação de postos com |ruído A0| por par):")
+    return linhas
+
+
 def julgar(gemeos):
-    """'OK' | 'ATENÇÃO' | 'ALERTA' | 'POUCOS' pelo dp do ruído do A0 frente ao piloto e à coleta antiga."""
+    """'OK' | 'ATENÇÃO' | 'ALERTA' | 'POUCOS' pela MEDIANA de |ruído do A0| frente à do piloto.
+
+    A mediana não é puxada por um ou dois pares fora da curva (o dp é: com 15 pares, um par de 1,2 muda
+    tudo). O dp continua no relatório como segunda leitura."""
     if len(gemeos) < MIN_GEMEOS:
         return "POUCOS"
-    dp = _dp([g["ruido_a0"] for g in gemeos])
-    if dp > ANTIGA_A0:
+    med = statistics.median(abs(g["ruido_a0"]) for g in gemeos)
+    if med > 1.5 * REF["mediana_a0"]:
         return "ALERTA"
-    if dp > 1.15 * REF["a0"]:
+    if med > 1.15 * REF["mediana_a0"]:
         return "ATENÇÃO"
     return "OK"
 
@@ -140,8 +196,8 @@ def julgar(gemeos):
 CONSELHO = {
     "POUCOS": f"ainda poucos gêmeos (precisa de {MIN_GEMEOS}) — só acompanhe",
     "OK": "ruído no nível do piloto — pode manter 2 simulações por máquina",
-    "ATENÇÃO": "ruído um pouco acima do piloto — acompanhe; se subir mais, passe para 1 simulação",
-    "ALERTA": "ruído acima do da config antiga no piloto — veja --detalhe (tamanho da topologia, máquina, CPU)",
+    "ATENÇÃO": "ruído típico um pouco acima do piloto — acompanhe",
+    "ALERTA": "ruído típico 1,5× o do piloto — veja --detalhe e as causas (carga, atraso do ritmo, tamanho)",
 }
 
 
@@ -196,7 +252,9 @@ def tabela(medidas, fila=None, total=500, detalhe=False):
             for g in m["gemeos"]:
                 linhas.append(f"    {nome:<7} {g['sid']:<14} {str(g['tipo']):<7} {str(g['perfil']):<4} "
                               f"{str(g.get('hosts', '?')):>3} hosts "
-                              f"ruído 00 {g['ruido_00']:+.3f}  ruído A0 {g['ruido_a0']:+.3f}  sinal {g['sinal']:+.3f}")
+                              f"ruído 00 {g['ruido_00']:+.3f}  ruído A0 {g['ruido_a0']:+.3f}  sinal {g['sinal']:+.3f}"
+                              f"  carga {_fmt(g.get('carga'), '.2f')}  atraso {_fmt(g.get('atraso'), '.1f')}s")
+    linhas += causas(todos)
     veredito = julgar(todos)
     linhas.append(f"VEREDITO: {veredito} — {CONSELHO[veredito]}")
     for nome, m in sorted(medidas.items()):
@@ -228,6 +286,8 @@ def main(argv=None):
     b.add_argument("--fila", type=Path, default=None, help="saída de `queue_v2 status --dir queue_v3`")
     b.add_argument("--total", type=int, default=500)
     b.add_argument("--detalhe", action="store_true", help="lista cada par de gêmeos")
+    b.add_argument("--desde", default=None,
+                   help="só gêmeos terminados a partir de 'AAAA-MM-DD HH:MM' (p.ex. depois de uma mudança)")
     args = p.parse_args(argv)
     if args.cmd == "medir":
         gem = args.gemeos or args.raiz.parent / f"{args.raiz.name}_gemeos"
@@ -249,6 +309,12 @@ def main(argv=None):
             fila = json.loads(args.fila.read_text())
         except (OSError, ValueError):
             print("aviso: status da fila ilegível")
+    if args.desde:
+        import datetime
+        t0 = datetime.datetime.strptime(args.desde, "%Y-%m-%d %H:%M").timestamp()
+        for m in medidas.values():
+            m["gemeos"] = [g for g in m["gemeos"] if g.get("t", 0) >= t0]
+        print(f"(gêmeos só a partir de {args.desde})")
     print(tabela(medidas, fila, args.total, args.detalhe))
 
 
