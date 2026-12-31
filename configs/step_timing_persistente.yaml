@@ -1,0 +1,5 @@
+capture_window_s: 2.5
+processing_budget_s: 5
+save_step_pcap: false
+# sonda de SLA aberta uma vez por episódio (mesmo padrão de pedidos); ver coord_seg_sla/net/probe.py
+probe_mode: persistent

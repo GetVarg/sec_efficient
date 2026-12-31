@@ -65,6 +65,8 @@ class SmartEnv(EntityEnv):
         self.schedule = list(windows(phases, self.timing["capture_window_s"]))
         fabric = self.make_fabric()
         self.fabric = fabric.__enter__()
+        # modo da sonda de SLA (configs/step_timing*.yaml); sem a chave = como sempre foi
+        self.fabric.probe_mode = self.timing.get("probe_mode", "spawn")
         try:
             if self.attack_on:
                 self.selector = TargetSelector(

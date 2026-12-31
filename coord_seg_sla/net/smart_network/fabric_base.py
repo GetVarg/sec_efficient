@@ -2,8 +2,10 @@ import fcntl
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import time
 from tempfile import TemporaryFile
 from collections import defaultdict
 from contextlib import contextmanager
@@ -12,6 +14,9 @@ from mininet.net import Mininet
 from mininet.node import OVSSwitch
 from mininet.link import TCLink
 from ..defenses_remtd import Service, PROBE, of
+from ..probe import ler_log, pendentes, resumir_janela
+
+PROBE_MODES = ("spawn", "persistent")
 
 
 @contextmanager
@@ -265,7 +270,86 @@ class Fabric:
         """Argumentos do D-ITG do fluxo legítimo do grupo (v1: 2 pacotes/s de 128 B)."""
         return ["-C", "2", "-c", "128"]
 
+    # "spawn" (padrão, como sempre foi): um processo de sonda por host a CADA janela.
+    # "persistent": um processo por host no episódio inteiro, ligado só durante as janelas —
+    # mesmo padrão de pedidos, sem abrir dezenas de processos a cada 2,5 s (ver probe.stream).
+    probe_mode = "spawn"
+
+    def _ctl(self, name, texto):
+        """Escreve o arquivo de controle da sonda de forma atômica (nunca é lido pela metade)."""
+        alvo = self._probe_dir / f"{name}.ctl"
+        tmp = alvo.with_suffix(".tmp")
+        tmp.write_text(texto, encoding="utf8")
+        os.replace(tmp, alvo)
+
+    def _start_persistent_probes(self, prazo=30.0):
+        if getattr(self, "_probe_procs", None) is not None:
+            return
+        d = Path(self.instance.tmp) / f"sondas-{os.getpid()}-{id(self)}"
+        shutil.rmtree(d, ignore_errors=True)
+        d.mkdir(parents=True)
+        self._probe_dir, self._probe_procs = d, {}
+        for names in self.groups.values():
+            for name in names:
+                self._ctl(name, "")
+                (d / f"{name}.log").write_text("", encoding="utf8")
+                self._probe_procs[name] = self.clients[name].popen(
+                    [sys.executable, PROBE, "stream", str(d / f"{name}.ctl"), str(d / f"{name}.log")],
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                )
+        # espera todas subirem ANTES da primeira janela (o custo de abrir fica fora da medição)
+        limite = time.monotonic() + prazo
+        while True:
+            prontas = [n for n in self._probe_procs
+                       if '"ready"' in (d / f"{n}.log").read_text(encoding="utf8")]
+            if len(prontas) == len(self._probe_procs):
+                return
+            mortas = [n for n, p in self._probe_procs.items() if p.poll() is not None]
+            if mortas or time.monotonic() > limite:
+                raise RuntimeError(f"Sondas contínuas não subiram: {mortas or 'timeout'}")
+            time.sleep(0.05)
+
+    def _stop_persistent_probes(self):
+        procs = getattr(self, "_probe_procs", None)
+        if not procs:
+            return
+        for name in procs:
+            (self._probe_dir / f"{name}.ctl").unlink(missing_ok=True)   # a sonda sai sozinha
+        for proc in procs.values():
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait()
+        shutil.rmtree(self._probe_dir, ignore_errors=True)
+        self._probe_procs = None
+
+    def _sample_persistent(self, seconds, folga=3.0):
+        self._start_persistent_probes()
+        vip = {name: self.services[g].vip for g, names in self.groups.items() for name in names}
+        t0 = time.monotonic()
+        for name, ip in vip.items():
+            self._ctl(name, ip)
+        time.sleep(max(0.0, t0 + seconds - time.monotonic()))
+        t1 = t0 + seconds
+        for name in vip:
+            self._ctl(name, "")
+        # pedidos começados na janela terminam (≤ timeout de 2 s), como na sonda por janela
+        limite = time.monotonic() + folga
+        while True:
+            logs = {n: ler_log((self._probe_dir / f"{n}.log").read_text(encoding="utf8")) for n in vip}
+            if all(not pendentes(*logs[n], t0, t1) for n in vip) or time.monotonic() > limite:
+                break
+            time.sleep(0.05)
+        mortas = [n for n, p in self._probe_procs.items() if p.poll() is not None]
+        if mortas:
+            raise RuntimeError(f"Sonda contínua morreu: {mortas}")
+        return {n: resumir_janela(*logs[n], t0, t1, seconds) for n in vip}
+
     def sample(self, seconds):
+        if self.probe_mode not in PROBE_MODES:
+            raise ValueError(f"probe_mode deve ser um de {PROBE_MODES}")
+        persistent = self.probe_mode == "persistent"
         procs = {}
         senders = []
         diagnostics = []
@@ -289,7 +373,7 @@ class Fabric:
                         stdout=log, stderr=subprocess.STDOUT,
                     )
                 )
-                for name in names:
+                for name in ([] if persistent else names):
                     procs[name] = self.clients[name].popen(
                         [
                             sys.executable,
@@ -300,7 +384,7 @@ class Fabric:
                         ],
                         stdout=subprocess.PIPE,
                     )
-            samples = {}
+            samples = self._sample_persistent(seconds) if persistent else {}
             for name, proc in procs.items():
                 output, _ = proc.communicate(timeout=seconds + 30)
                 if proc.returncode:
@@ -394,6 +478,7 @@ class Fabric:
 
     def __exit__(self, *args):
         try:
+            self._stop_persistent_probes()
             self.stop_attack()
             for proc in self.receivers:
                 proc.kill()
