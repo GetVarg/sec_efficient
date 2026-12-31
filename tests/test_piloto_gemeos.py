@@ -29,7 +29,7 @@ def test_analisar_compara_as_sondas(tmp_path, capsys):
     out = capsys.readouterr().out
     linhas = {l.split()[0]: l.split() for l in out.splitlines() if l.startswith(("atual", "continua"))}
     assert float(linhas["continua"][4]) == 0.0 < float(linhas["atual"][4])   # |Δ| por janela
-    assert "gêmeos mais parecidos em 1/1" in out
+    assert "gêmeos mais parecidos com 'continua' do que com 'atual': 1/1" in out
 
 
 def test_rodar_faz_quatro_gemeos_por_cenario(tmp_path, monkeypatch):
@@ -43,6 +43,10 @@ def test_rodar_faz_quatro_gemeos_por_cenario(tmp_path, monkeypatch):
     ids = tmp_path / "ids.json"
     ids.write_text(json.dumps({"test_ids": [sid]}))
     main(["rodar", "--ids", str(ids), "--cfg", "x", "--output", str(tmp_path / "out")])
-    assert len(chamadas) == 8
+    assert len(chamadas) == 12
     assert {(c[1].parent.name, c[1].name, c[2]) for c in chamadas} == {
-        ("atual", "A", None), ("atual", "B", None), ("continua", "A", "persistent"), ("continua", "B", "persistent")}
+        ("atual", "A", None), ("atual", "B", None), ("continua", "A", "persistent"), ("continua", "B", "persistent"),
+        ("estavel", "A", "persistent"), ("estavel", "B", "persistent")}
+    chamadas.clear()
+    main(["rodar", "--ids", str(ids), "--cfg", "x", "--output", str(tmp_path / "out"), "--configs", "estavel"])
+    assert len(chamadas) == 4 and {c[1].parent.name for c in chamadas} == {"estavel"}

@@ -8,6 +8,15 @@ from coord_seg_sla.core.interface import EntityEnv
 from coord_seg_sla.core.sla import load_classes
 from coord_seg_sla.core.observation_base import observe
 from coord_seg_sla.core.reward import SmartReward
+
+
+def esperar_cadencia(inicio, periodo, agora=time.monotonic, dormir=time.sleep):
+    """Ritmo fixo: espera até `inicio + periodo`. Devolve o atraso (s) se o prazo já passou."""
+    falta = inicio + periodo - agora()
+    if falta > 0:
+        dormir(falta)
+        return 0.0
+    return -falta
 from coord_seg_sla.core.action_taxonomy import classify
 from coord_seg_sla.detection.snort import run_snort_on_pcap, alerts_to_host_flags
 from coord_seg_sla.experiments.scenarios import windows, jitter_phases
@@ -65,8 +74,11 @@ class SmartEnv(EntityEnv):
         self.schedule = list(windows(phases, self.timing["capture_window_s"]))
         fabric = self.make_fabric()
         self.fabric = fabric.__enter__()
-        # modo da sonda de SLA (configs/step_timing*.yaml); sem a chave = como sempre foi
+        # modo da sonda de SLA e do tráfego legítimo (configs/step_timing*.yaml); sem a chave = como sempre foi
         self.fabric.probe_mode = self.timing.get("probe_mode", "spawn")
+        self.fabric.traffic_mode = self.timing.get("traffic_mode", "window")
+        self.fabric.traffic_warmup_s = self.timing.get("traffic_warmup_s", self.timing["capture_window_s"])
+        self.cadence_late_s = None
         try:
             if self.attack_on:
                 self.selector = TargetSelector(
@@ -83,6 +95,7 @@ class SmartEnv(EntityEnv):
         
 
     def measure(self, duration, label):
+        self.window_start = time.monotonic()   # referência do ritmo fixo (fixed_cadence)
         net = self.fabric
         cap = self.folder / f"{label}.pcapng"
         client_cap = self.folder / f"{label}.clients.pcapng"
@@ -205,6 +218,11 @@ class SmartEnv(EntityEnv):
     def step(self, action):
         if self.index >= len(self.schedule):
             raise ValueError("Episódio encerrado")
+        if self.timing.get("fixed_cadence"):
+            # cada janela começa sempre o mesmo tempo depois da anterior (janela + folga de processamento),
+            # qualquer que tenha sido a demora do processamento e da decisão; o atraso, se houver, é gravado
+            self.cadence_late_s = esperar_cadencia(
+                self.window_start, self.timing["capture_window_s"] + self.timing["processing_budget_s"])
         net = self.fabric
         catalog = [option.catalog_entry() for option in self.valid_actions()]
         phase, duration = self.schedule[self.index]
@@ -252,6 +270,7 @@ class SmartEnv(EntityEnv):
             ports={g: s.port for g, s in net.services.items()},
             effective=action != IDLE,
             processing_over_budget=elapsed > self.timing["processing_budget_s"],
+            cadence_late_s=self.cadence_late_s,
         )
         record = StepRecord(
             self.scenario["id"],

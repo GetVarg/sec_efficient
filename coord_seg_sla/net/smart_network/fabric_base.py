@@ -17,6 +17,8 @@ from ..defenses_remtd import Service, PROBE, of
 from ..probe import ler_log, pendentes, resumir_janela
 
 PROBE_MODES = ("spawn", "persistent")
+TRAFFIC_MODES = ("window", "continuous")
+TRAFFIC_MAX_MS = 3_600_000   # tráfego contínuo: 1 h (o episódio é encerrado bem antes)
 
 
 @contextmanager
@@ -346,33 +348,66 @@ class Fabric:
             raise RuntimeError(f"Sonda contínua morreu: {mortas}")
         return {n: resumir_janela(*logs[n], t0, t1, seconds) for n in vip}
 
+    # "window" (padrão, como sempre foi): o ITGSend do tráfego legítimo é aberto e fechado a cada
+    # janela — cada janela começa com a rede vazia. "continuous": um ITGSend por grupo no episódio
+    # inteiro, aquecido antes da primeira medição (a rua não é esvaziada entre as medições).
+    traffic_mode = "window"
+    traffic_warmup_s = 2.5
+
+    def _itgsend(self, group, millis, log):
+        names = self.groups[group]
+        return self.clients[names[0]].popen(
+            ["ITGSend", "-a", self.services[group].vip, "-T", "UDP", *self.flow_args(group),
+             "-t", str(max(1, int(millis)))],
+            stdout=log, stderr=subprocess.STDOUT,
+        )
+
+    def _start_continuous_traffic(self):
+        if getattr(self, "_traffic", None) is not None:
+            return
+        self._traffic = {}
+        for group in self.groups:
+            log = TemporaryFile()
+            self._traffic[group] = (self._itgsend(group, TRAFFIC_MAX_MS, log), log)
+        time.sleep(self.traffic_warmup_s)   # aquecimento fora da medição
+
+    def _check_continuous_traffic(self):
+        for group, (proc, log) in self._traffic.items():
+            if proc.poll() is not None:
+                offset = max(0, os.fstat(log.fileno()).st_size - 4096)
+                saida = os.pread(log.fileno(), 4096, offset).decode(errors="replace").strip()
+                raise RuntimeError(f"ITGSend contínuo parou (grupo={group}, saída {proc.returncode}): "
+                                   f"{saida or '(vazia)'}")
+
+    def _stop_continuous_traffic(self):
+        trafego = getattr(self, "_traffic", None)
+        if not trafego:
+            return
+        for proc, log in trafego.values():
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait()
+            log.close()
+        self._traffic = None
+
     def sample(self, seconds):
         if self.probe_mode not in PROBE_MODES:
             raise ValueError(f"probe_mode deve ser um de {PROBE_MODES}")
+        if self.traffic_mode not in TRAFFIC_MODES:
+            raise ValueError(f"traffic_mode deve ser um de {TRAFFIC_MODES}")
         persistent = self.probe_mode == "persistent"
+        continuous = self.traffic_mode == "continuous"
+        if continuous:
+            self._start_continuous_traffic()
         procs = {}
         senders = []
         diagnostics = []
         try:
             for group, names in self.groups.items():
-                sender = self.clients[names[0]]
-                log = TemporaryFile()
-                diagnostics.append(log)
-                senders.append(
-                    sender.popen(
-                        [
-                            "ITGSend",
-                            "-a",
-                            self.services[group].vip,
-                            "-T",
-                            "UDP",
-                            *self.flow_args(group),
-                            "-t",
-                            str(max(1, int(1000 * seconds))),
-                        ],
-                        stdout=log, stderr=subprocess.STDOUT,
-                    )
-                )
+                if not continuous:
+                    log = TemporaryFile()
+                    diagnostics.append(log)
+                    senders.append(self._itgsend(group, 1000 * seconds, log))
                 for name in ([] if persistent else names):
                     procs[name] = self.clients[name].popen(
                         [
@@ -385,6 +420,8 @@ class Fabric:
                         stdout=subprocess.PIPE,
                     )
             samples = self._sample_persistent(seconds) if persistent else {}
+            if continuous:
+                self._check_continuous_traffic()
             for name, proc in procs.items():
                 output, _ = proc.communicate(timeout=seconds + 30)
                 if proc.returncode:
@@ -479,6 +516,7 @@ class Fabric:
     def __exit__(self, *args):
         try:
             self._stop_persistent_probes()
+            self._stop_continuous_traffic()
             self.stop_attack()
             for proc in self.receivers:
                 proc.kill()
