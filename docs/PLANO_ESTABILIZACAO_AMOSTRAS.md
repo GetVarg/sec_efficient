@@ -202,3 +202,19 @@ Veredito: **VAI** se tudo passa (estimativa e IC); **AMPLIAR O PILOTO** (+10 cen
 mas algo está no limite ou sem dado; **NÃO VAI** se algum critério falha — nesse caso, sem mais ajustes
 de execução: a variação restante passa a ser tratada pela estatística (muitos cenários, comparação
 pareada com controle "sem ação", 2 A0 por cenário) ou registrada como limitação.
+
+### 7.4 Resultado das configs de rede e hipótese da fórmula (31/12, tarde)
+- `estavel` e `trafego` **pioram muito a fase de ataque** (Δ por janela ~6–11× a da `continua`, IC
+  todo acima de 1). O fator comum às duas é o **tráfego contínuo**: legítimo + ataque sem pausa satura
+  os enlaces e o regime saturado não se repete. A `trafego` melhora o "depois" (0,44×) e deixa o ataque
+  mais visível, mas falha C3. Pela regra combinada, **paramos os ajustes de execução de rede**.
+- **Nova hipótese (fórmula, não rede):** o termo de duração `C_dur` é binário com tolerância zero
+  (`u > 0`) e tem o maior peso (0,5). Um grupo 1 ms acima do limite conta como violado inteiro; perto do
+  limite, gêmeos pulam de "ok" para "violado" (saltos de ~0,1–0,25 por janela). Isso casa com o padrão
+  medido: mediana da diferença por janela ≈ 0 e média alta.
+- **Teste** (`scripts/testar_metrica.py`, offline): V0 atual; V1/V2 `C_dur` suave (`dur_soft` τ = 0,10 /
+  0,25: cada grupo conta min(1, u/τ)); V3 binário com peso 0,25; V4 suave τ = 0,25 com peso 0,25. A
+  duração **não é retirada** (decisão do autor). **Regra fixada antes:** escolher a de maior SNR com
+  SNR ≥ 1,5× V0 (IC inferior > 1), Spearman ≥ 0,8 com a V0 (mede o mesmo fenômeno) e menos saltos;
+  senão fica a V0 e a coleta segue com a sonda contínua + estatística. Mudar a fórmula muda o objetivo
+  otimizado: só se adota com justificativa conceitual (violação medida de forma graduada), registrada aqui.
