@@ -122,6 +122,11 @@ def _dp(v):
 def cmd_analisar(args):
     dados = coletar(args.roots)
     medidas = {c: medir(dados.get(c, {})) for c in CONFIGS}
+    # compara as duas sondas só nos MESMOS cenários (cenários diferentes têm ataques de tamanhos diferentes)
+    comuns_ids = set.intersection(*({r["sid"] for r in m} for m in medidas.values()))
+    if comuns_ids and any(len(m) > len(comuns_ids) for m in medidas.values()):
+        medidas = {c: [r for r in m if r["sid"] in comuns_ids] for c, m in medidas.items()}
+        print(f"(usando só os {len(comuns_ids)} cenários completos nas duas sondas)\n")
     print(f"{'sonda':9s} {'cenários':>8s} {'ruído A0 dp':>12s} {'ruído 00 dp':>12s} "
           f"{'|Δ| janela média':>17s} {'mediana':>8s} {'sinal ataque':>13s} {'SNR':>6s}")
     for c, m in medidas.items():
