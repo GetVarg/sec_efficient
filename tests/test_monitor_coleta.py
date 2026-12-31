@@ -58,3 +58,23 @@ def test_ritmo_usa_so_o_tempo_que_a_coleta_ja_rodou(tmp_path):
     assert m["janela_h"] == 1.0 and m["por_hora"] == 1.0        # 1 cenário em 1 h, não 1 em 3 h
     m = medir(tmp_path / "runs_v3", tmp_path / "runs_v3_gemeos", agora=agora - 3000)
     assert m["por_hora"] is None                                 # < 30 min de coleta: cedo
+
+
+def test_carga_da_cpu_nas_janelas(tmp_path):
+    import csv, json
+    _cenario(tmp_path, "s1", None)
+    for pasta in (tmp_path / "runs_v3").glob("w0/*/pronto"):
+        linhas = list(csv.DictReader((pasta / "steps.csv").open()))
+        for l in linhas:
+            res = json.loads(l["resources"])
+            res.update(load1=12.0, cpus=8)                        # carga 1,5× os núcleos
+            l["resources"] = json.dumps(res)
+        with (pasta / "steps.csv").open("w", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=list(linhas[0]))
+            w.writeheader()
+            w.writerows(linhas)
+    m = medir(tmp_path / "runs_v3", tmp_path / "runs_v3_gemeos")
+    assert m["carga"] == 1.5 and m["sobrecarga"] == 1.0
+    from scripts.monitor_coleta import tabela
+    m["maquina"] = "pc4"
+    assert "CPU disputada em 100%" in tabela({"pc4": m})

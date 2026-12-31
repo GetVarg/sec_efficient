@@ -281,3 +281,11 @@ regras se confunde com a gravidade da situação. A partir do v3 cada passo grav
 (sem mudar nenhuma decisão: o sorteio é o mesmo). O teste de aprendibilidade continua testando **todas
 as ações** por padrão (decisão do autor: não reduzir o dado); `--so-sorteadas` fica só como verificação
 opcional (só as ações do modo 'random', as das regras como controle).
+
+### 8.1 CPU (31/12, 15h)
+Nos primeiros 30 min com 2 simulações, a carga média de 15 min passou do nº de núcleos na BOOK (24,9/22)
+e na pc4 (11,5/8) — começaram pelos cenários maiores — e o dp dos gêmeos da BOOK deu 2,30 (3 pares).
+BOOK e pc4 voltaram a 1 simulação. Cada janela agora grava `resources.load1` (carga de 1 min) e
+`resources.cpus`; o monitor mostra carga/núcleo e a fração de janelas com carga > núcleos por máquina.
+Próximo passo, com esses dados: admitir a 2ª simulação só quando a carga estimada couber com folga
+(admissão por CPU no escalonador, além da RAM), calibrada pela carga medida por tamanho de topologia.

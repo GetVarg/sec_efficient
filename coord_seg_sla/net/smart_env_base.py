@@ -1,3 +1,4 @@
+import os
 import socket
 import time
 from functools import partial
@@ -271,6 +272,10 @@ class SmartEnv(EntityEnv):
             effective=action != IDLE,
             processing_over_budget=elapsed > self.timing["processing_budget_s"],
             cadence_late_s=self.cadence_late_s,
+            # carga da máquina ao fim da janela (média de 1 min) e nº de núcleos: mostra depois se a
+            # medição foi feita com a CPU disputada (carga > núcleos), sem mudar nada no experimento
+            load1=round(os.getloadavg()[0], 2) if hasattr(os, "getloadavg") else None,
+            cpus=os.cpu_count(),
         )
         record = StepRecord(
             self.scenario["id"],
