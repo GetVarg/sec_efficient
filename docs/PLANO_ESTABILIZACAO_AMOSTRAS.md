@@ -164,3 +164,41 @@ começa se o piloto mostrar que a estabilização funciona.
   resultados do v2 não se comparam diretamente com os do v3 — o v2 fica como linha de base.
 - **O ruído pode não ser da medição** (ex.: CPU/escalonamento): a fase 0 e os gêmeos do piloto
   separam isso antes de qualquer recoleta.
+
+## 7. Andamento (31/12/2026)
+
+### 7.1 O que já foi medido
+- **Diagnóstico** (`scripts/diagnostico_ruido.py`, 79 pares de gêmeos da validação): o ruído não vem
+  da troca de alvo do ataque (78/79 pares atacaram os mesmos grupos), nem do tempo de processamento
+  entre janelas (correlação −0,04), nem de janelas sem resposta (nenhuma). Ele existe **antes** do
+  ataque tanto quanto durante e depois → é da emulação/medição, não do serviço atacado.
+- **Recálculo do SLA** sobre os dados existentes (`scripts/recalcular_sla.py`): nenhuma regra de
+  agregação (p50, média, suavização) reduz o ruído → não dá para salvar os dados atuais só no cálculo.
+- **Sonda contínua** (`probe_mode: persistent`, piloto com 7 cenários comparáveis): reduz a diferença
+  entre gêmeos **antes** (0,209 → 0,094) e **durante** o ataque (0,149 → 0,049) e torna o ataque mais
+  visível (sinal 0,26 → 0,77), mas **não** reduz o ruído do episódio: 00 0,36 → 0,40; depois do ataque
+  0,17 → 0,22. Mantida por decisão do autor.
+
+### 7.2 Hipótese em teste: config `estavel` (`configs/step_timing_estavel.yaml`)
+Sonda contínua + **tráfego legítimo contínuo** (`traffic_mode: continuous`: o D-ITG não é mais
+religado a cada janela, a rede não recomeça vazia) + **ritmo fixo entre janelas**
+(`fixed_cadence: true`: cada janela começa 2,5 + 7 s depois da anterior). Nada muda no ataque, no
+servidor nem nos cenários; tudo desligado por padrão.
+
+### 7.3 Critérios de decisão para coletar os 500 — fixados ANTES do resultado
+Avaliados automaticamente por `scripts/relatorio_piloto.py`, nos mesmos cenários, com IC 95% bootstrap
+pareado por cenário (estavel × continua, salvo indicação):
+
+| | critério | limite |
+|---|---|---|
+| C1 | ruído dos gêmeos do 00 (sem ataque) | ≤ 50% do da 'continua', IC superior < 1 |
+| C2 | diferença por janela depois do ataque | ≤ 60% da 'continua', IC superior < 1 |
+| C3 | antes e durante do ataque não pioram | ≤ 1,2× a 'continua' |
+| C4 | o ataque continua visível (00 − A0) | ≥ 70% do sinal da 'continua' |
+| C5 | fidelidade: latência e utilização de base do 00 | a ±30% da config original; < 5% de janelas sem resposta |
+| C6 | ritmo fixo cumprido | estourado em < 10% das janelas |
+
+Veredito: **VAI** se tudo passa (estimativa e IC); **AMPLIAR O PILOTO** (+10 cenários) se nada falha
+mas algo está no limite ou sem dado; **NÃO VAI** se algum critério falha — nesse caso, sem mais ajustes
+de execução: a variação restante passa a ser tratada pela estatística (muitos cenários, comparação
+pareada com controle "sem ação", 2 A0 por cenário) ou registrada como limitação.
