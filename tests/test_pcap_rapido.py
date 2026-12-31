@@ -103,3 +103,28 @@ def test_paralelo_igual_ao_sequencial(tmp_path, monkeypatch):
     seq = read_kpis_rapido(edge, cli, endpoints, 2.5, ["10.253.0.1"], paralelo=False)
     par = read_kpis_rapido(edge, cli, endpoints, 2.5, ["10.253.0.1"], paralelo=True)
     assert par == seq == (kpis.read_kpis(edge, cli, endpoints, 2.5), kpis.count_from(edge, ["10.253.0.1"]))
+
+
+def test_quadro_leve_igual_ao_scapy(tmp_path, monkeypatch):
+    monkeypatch.setattr(kpis, "calculator", _calc_falsa)
+    edge, cli = _capturas(tmp_path)
+    endpoints = {"h1": ("10.0.0.1", "10.254.0.1"), "h2": ("10.0.0.2", "10.254.0.2")}
+    leve = read_kpis_rapido(edge, cli, endpoints, 2.5, ["10.253.0.1"], paralelo=False, leve=True)
+    scapy_ = read_kpis_rapido(edge, cli, endpoints, 2.5, ["10.253.0.1"], paralelo=False, leve=False)
+    assert leve == scapy_
+
+
+def test_quadro_le_os_campos_como_o_scapy():
+    from scapy.all import raw
+    from scapy.layers.inet import IP as IPs, TCP as TCPs
+    from coord_seg_sla.net.smart_network.pcap_rapido import Quadro
+    q = raw(Ether() / IPs(src="10.0.0.1", dst="10.254.0.1") / TCPs(sport=4000, dport=80, seq=7, ack=9) / (b"x" * 3))
+    s, l = Ether(q), Quadro.de_bytes(1, q)
+    assert (TCPs in l, IPs in l, len(l)) == (TCPs in s, IPs in s, len(s))
+    assert (l[IPs].src, l[IPs].dst, l[IPs].payload.sport, l[IPs].payload.dport, l[IPs].payload.seq,
+            l[IPs].payload.ack) == (s[IPs].src, s[IPs].dst, s[IPs].payload.sport, s[IPs].payload.dport,
+                                    s[IPs].payload.seq, s[IPs].payload.ack)
+    icmp = raw(Ether() / IPs(src="10.254.0.1", dst="10.0.0.1") / ICMP(type=3) / IPs(dst="10.254.0.1") / TCPs())
+    assert (TCPs in Quadro.de_bytes(1, icmp)) == (TCPs in Ether(icmp)) is False
+    frag = raw(Ether() / IPs(src="10.0.0.1", dst="10.254.0.1", frag=5) / (b"y" * 40))
+    assert Quadro.de_bytes(1, frag) is None                           # fragmento: fica com o scapy

@@ -369,3 +369,12 @@ estourar em ≥ 10% das janelas nos cenários grandes, a folga sobe (p.ex. 3 s) 
   medido em cada janela (`cadence_late_s`, critério C6) e o ataque continuar visível é verificado (C4).
 - **Consequência:** o v3 com a `rapido` não é comparável ao v2 nem aos runs já feitos do v3 com a `trafego`;
   não se misturam. Critérios do mini-piloto fixados antes (8.7).
+
+### 8.9 Validação da leitura rápida em capturas reais com ataque e pacote leve (31/12, 20h)
+14/14 janelas iguais (00 e A0 de um cenário) em cada uma das três máquinas — BOOK 17×, mint35 32×, pc4 9× mais
+rápido. Primeiras ~2 h de coleta com a `rapido`: 28,6 cenários/h (antes ~7/h); sinal do ataque ÷ ruído dos
+gêmeos 1,36 (coleta antiga 0,76); mas o ritmo de 5 s estourou em 64–100% das janelas (processamento ~2–4 s por
+janela nos cenários grandes, por dissecar ~9 mil pacotes TCP por janela com o scapy, + abrir/fechar captura).
+Passo seguinte: `Quadro` — pacote leve que expõe só os campos que a calculadora do SMART e o `read_kpis` usam,
+tirados dos bytes (quadros fora do caso simples continuam com o scapy); 9 mil pacotes TCP: 0,79 s → 0,011 s.
+Validar de novo nas MESMAS capturas guardadas antes de usar; depois escolher o período pelo atraso medido (p90).

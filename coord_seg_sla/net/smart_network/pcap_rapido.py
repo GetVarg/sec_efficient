@@ -113,6 +113,58 @@ def varrer(caminho, ips_relevantes, ips_contar=(), protos=None):
     return total, menor, relevantes, {socket.inet_ntoa(k): v for k, v in cont.items()}
 
 
+class _TCP:
+    __slots__ = ("sport", "dport", "seq", "ack")
+
+    def __init__(self, sport, dport, seq, ack):
+        self.sport, self.dport, self.seq, self.ack = sport, dport, seq, ack
+
+
+class Quadro:
+    """Pacote leve: só o que a calculadora do SMART e o `read_kpis` leem de um pacote — `time`,
+    `IP in p`, `TCP in p`, `p[IP].src/.dst`, `p[IP].payload.sport/.dport/.seq/.ack` e `len(p)` —,
+    tirado direto dos bytes do quadro, sem dissecar com o scapy. `de_bytes` devolve None para qualquer
+    quadro fora do caso simples (aí ele é dissecado pelo scapy, como antes)."""
+    __slots__ = ("time", "_n", "src", "dst", "payload")
+
+    @classmethod
+    def de_bytes(cls, tempo, q):
+        if len(q) < 34 or q[12:14] != ETH_IPV4 or q[14] >> 4 != 4:
+            return None
+        ihl = (q[14] & 0x0F) * 4
+        ip_len = struct.unpack_from("!H", q, 16)[0]
+        if ihl < 20 or ip_len < ihl or 14 + ip_len > len(q):
+            return None
+        p = cls()
+        p.time, p._n = tempo, len(q)
+        p.src, p.dst = socket.inet_ntoa(q[26:30]), socket.inet_ntoa(q[30:34])
+        proto, frag = q[23], ((q[20] & 0x1F) << 8) | q[21]
+        p.payload = None
+        if proto == 6:
+            t = 14 + ihl
+            if frag != 0 or ip_len < ihl + 20:
+                return None                      # fragmento ou TCP truncado: deixa para o scapy
+            p.payload = _TCP(*struct.unpack_from("!HHII", q, t))
+        elif proto != 1:
+            return None
+        return p                                  # ICMP: IP sim, TCP não (o scapy usa TCPerror, que não é TCP)
+
+    def __contains__(self, camada):
+        nome = camada.__name__
+        return nome == "IP" or (nome == "TCP" and self.payload is not None)
+
+    def __getitem__(self, camada):
+        nome = camada.__name__
+        if nome == "IP":
+            return self
+        if nome == "TCP" and self.payload is not None:
+            return self.payload
+        raise IndexError(camada)
+
+    def __len__(self):
+        return self._n
+
+
 _POOL = None
 
 
@@ -143,7 +195,8 @@ def varrer_as_duas(edge_capture, client_capture, ips, atacantes, paralelo=True):
             varrer(client_capture, ips, (), PROTOS_USADOS))
 
 
-def read_kpis_rapido(edge_capture, client_capture, endpoints, duration, atacantes=(), paralelo=True):
+def read_kpis_rapido(edge_capture, client_capture, endpoints, duration, atacantes=(), paralelo=True,
+                     leve=True):
     """Mesmo resultado de `kpis.read_kpis(...)` + `kpis.count_from(edge, atacantes)`, muito mais rápido.
 
     Levanta NaoSuportado se alguma captura sair do caso simples (aí use o caminho antigo)."""
@@ -162,8 +215,10 @@ def read_kpis_rapido(edge_capture, client_capture, endpoints, duration, atacante
     origem = min(t for t in (menor_e, menor_c) if t is not None)
     pacotes = []
     for tempo, quadro in rel_e + rel_c:            # mesma ordem do original: borda, depois clientes
-        p = Ether(quadro)
-        p.time = tempo
+        p = Quadro.de_bytes(tempo, quadro) if leve else None
+        if p is None:                               # fora do caso simples: o scapy disseca, como antes
+            p = Ether(quadro)
+            p.time = tempo
         pacotes.append(p)
     pacotes.sort(key=lambda p: p.time)              # estável, como o sorted() do original
     kpis.TEMPOS.clear()
