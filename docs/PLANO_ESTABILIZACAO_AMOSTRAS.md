@@ -654,3 +654,12 @@ validação (seleção) e teste (100, uma vez). A v3 fica como linha de base.
 configs/melhor_caso2_ids.json` e `melhor_caso.sh --etapa1` (runs `atual_ph,forte_ph,atual_rd`, ordem do A0 e
 dos runs sorteada por cenário, saída `runs_mc2/`). A config `forte` é a nova (só o port hopping que remapeia).
 Decisões do autor para a etapa 2: depois do ataque ≥ 2 janelas; ataque de 3 a 6 janelas; o braço C3 entra.
+
+**Etapa 2 implementada (1/1, 20h25):** `fases_em_janelas` (scenarios.py; chave de mesmo nome na config de
+tempo): duração do ataque sorteada por CENÁRIO em [3, 6] janelas, início por REPETIÇÃO com 1–2 janelas
+cheias antes, depois = 2 + (2 − antes) ≥ 2; episódio de 7–10 janelas, todas inteiras. Configs
+`step_timing_v4_c2.yaml` (medição 2,5 s + folga 5 s) e `step_timing_v4_c3.yaml` (medição 5 s + folga 2,5 s),
+ambas com o port hopping que remapeia. `scripts/piloto_tempo.py` / `piloto_tempo.sh`: por cenário e braço,
+00, A0, A0 gêmeo e oráculo `forte_ph`, ordem sorteada. Definição fixada agora para o critério (c): o
+"ruído do episódio" é a mediana de |A0 gêmeo − A0| (como no C9 da revisão). Critério (e) acrescentado
+antes de rodar: ≤ 5% das janelas com o ritmo atrasado (a folga da c3 é menor).

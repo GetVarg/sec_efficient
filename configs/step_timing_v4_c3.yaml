@@ -1,0 +1,19 @@
+# Piloto de tempo v4 (docs/PLANO_ESTABILIZACAO_AMOSTRAS.md §12, etapa 2) — C2+C3: como a c2, mas a janela mede 5 s e a folga é 2,5 s (o passo continua 7,5 s; a medição começa ~2 s depois da ação).
+# Base: step_timing_v3.yaml (sonda e tráfego contínuos, processamento rápido, captura contínua, ritmo fixo,
+# ação imediata) + port hopping que remapeia.
+capture_window_s: 5.0
+processing_budget_s: 2.5
+save_step_pcap: false
+probe_mode: persistent
+traffic_mode: continuous
+traffic_warmup_s: 2.5
+processing: rapido
+fixed_cadence: true
+capture_mode: continuous
+action_timing: immediate
+fases_em_janelas:
+  antes: [1, 2]        # janelas cheias antes do ataque (o início do ataque varia por repetição)
+  durante: [3, 6]      # janelas de ataque (fixo por cenário)
+  depois_min: 2        # janelas cheias depois do ataque, no mínimo
+defesas:
+  port_hopping: remapear

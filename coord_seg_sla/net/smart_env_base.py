@@ -20,7 +20,7 @@ def esperar_cadencia(inicio, periodo, agora=time.monotonic, dormir=time.sleep):
     return -falta
 from coord_seg_sla.core.action_taxonomy import classify
 from coord_seg_sla.detection.snort import run_snort_on_pcap, alerts_to_host_flags
-from coord_seg_sla.experiments.scenarios import windows, jitter_phases
+from coord_seg_sla.experiments.scenarios import fases_em_janelas, windows, jitter_phases
 from coord_seg_sla.experiments.policies import IDLE
 from .smart_network.capture import capture
 from .smart_network.kpis import read_kpis
@@ -80,10 +80,17 @@ class SmartEnv(EntityEnv):
         self.selector = None
         self.last_obs = None
         # ------------------------------------------------------
-        phases = jitter_phases(
-            self.scenario["phases"], self.timing["capture_window_s"],
-            Random(derive_seed(realization, "timing")),
-        )
+        if self.timing.get("fases_em_janelas"):
+            # v4 (PLANO §12, C2): janelas inteiras, ataque do tamanho sorteado pelo cenário, início por repetição
+            phases = fases_em_janelas(
+                self.timing["fases_em_janelas"], self.timing["capture_window_s"],
+                Random(derive_seed(seed, "fases_em_janelas")), Random(derive_seed(realization, "timing")),
+            )
+        else:
+            phases = jitter_phases(
+                self.scenario["phases"], self.timing["capture_window_s"],
+                Random(derive_seed(realization, "timing")),
+            )
         self.schedule = list(windows(phases, self.timing["capture_window_s"]))
         fabric = self.make_fabric()
         fabric.ovs_batch = bool(self.timing.get("ovs_batch", False))   # padrão: como sempre foi

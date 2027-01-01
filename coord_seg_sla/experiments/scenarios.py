@@ -118,6 +118,26 @@ def windows(phases, seconds):
             remaining -= length
 
 
+def fases_em_janelas(plano, janela, rng_cenario, rng_realizacao):
+    """Fases em JANELAS INTEIRAS (config de tempo `fases_em_janelas`; PLANO §12, C2).
+
+    `plano` = {antes: [mín, máx], durante: [mín, máx], depois_min: n}. A duração do ataque (janelas de
+    'durante') é do CENÁRIO — igual em todas as repetições; o início do ataque varia por REPETIÇÃO em
+    janelas inteiras (antes sorteado em [mín, máx]); 'depois' completa o episódio, que tem sempre
+    antes_máx + durante + depois_min janelas. Garante ≥ antes_mín janela(s) cheia(s) antes do ataque e
+    ≥ depois_min depois, sem janelas fracionárias.
+    """
+    a_min, a_max = plano["antes"]
+    d_min, d_max = plano["durante"]
+    depois_min = plano["depois_min"]
+    if not (1 <= a_min <= a_max and 1 <= d_min <= d_max and depois_min >= 1 and janela > 0):
+        raise ValueError("Plano de fases em janelas inválido")
+    durante = rng_cenario.randint(d_min, d_max)
+    antes = rng_realizacao.randint(a_min, a_max)
+    depois = a_max + depois_min - antes
+    return [antes * janela, durante * janela, depois * janela]
+
+
 def jitter_phases(phases, seconds, rng):
     """Varia o INÍCIO do ataque entre repetições, sem mudar a duração nem a potência.
 
