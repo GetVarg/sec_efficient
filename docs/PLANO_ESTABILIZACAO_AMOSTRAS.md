@@ -597,3 +597,18 @@ enlace compartilhado derruba o legítimo junto — tirar do reforço); `forte_ph
 STRESS) é o único promissor; `forte_rd` < `atual_rd` (−0,26) sem o redirect ter mudado — suspeita sobre
 `replicas_todo_ip`, a conferir nos cenários em que nenhum dos dois agiu. A análise passou a separar os
 cenários em que o oráculo agiu e a medir o ruído nos runs em que ele não agiu (são o A0 de novo).
+
+**Decisão (1/1, 19h40):** o port hopping que remapeia entra na branch principal
+(`feat/v2-extracao-features-acoes`, merge de `feat/v3-defesas-reforcadas`). `configs/step_timing_v3_defesas.yaml`
+passa a ligar SÓ ele; banda (passo 25%) sai por atrapalhar, réplicas para UDP/ICMP ficam desligadas até
+conferir a suspeita. Atenção: o melhor caso de 1/1 rodou a `forte` antiga (as três mudanças); um
+melhor caso novo com esta config não é comparável linha a linha com aquele. Tudo é opcional: sem a chave
+`defesas:`, as ações são as de sempre e os dados v3 seguem válidos.
+
+### 11.1 Tempo: por que a defesa reativa não alcança o ataque (1/1, 19h40)
+`phase_plan` define as fases em segundos de captura (janelas de 2,5 s): nos 350 cenários de treino a
+fase 'durante' tem **1 janela em 159 (45%), 2 em 120 (34%), 3 em 71 (20%)**. Cada janela dura 7,5 s
+no relógio (2,5 s medidos + 5 s de folga), então o ataque dura 7,5–22,5 s. A defesa reativa só decide
+depois de ver a 1ª janela do ataque: com 1 janela, não há o que defender. Além disso só 2,5 s de cada
+7,5 s são medidos (a sonda roda o tempo todo, mas o SLA só olha a janela). Duração do ataque e fases são
+decisão do autor.

@@ -15,8 +15,8 @@ capture_mode: continuous
 action_timing: immediate
 
 # Defesas reforçadas (docs/PLANO_ESTABILIZACAO_AMOSTRAS.md, seção 11). Sem esta chave, as ações são as de sempre.
+# Decisão de 1/1 19h40 (depois do melhor caso): só o port hopping que remapeia entra. O passo de banda de 25%
+# atrapalhou (−0,62: corta o legítimo junto) e volta aos 3%; réplicas para UDP/ICMP ficam desligadas até
+# conferir se pioram sozinhas (suspeita no redirect).
 defesas:
   port_hopping: remapear     # a porta pública muda: só os clientes do grupo passam; o resto do TCP/80 cai
-  bw_passo: 0.25             # cada bw_decrease/bw_increase muda 25% da banda base (era 3%)
-  bw_teto: 1.0               # teto da banda em múltiplos da base (como antes)
-  replicas_todo_ip: true     # UDP e ICMP também balanceados entre as réplicas (antes: só TCP/80)
