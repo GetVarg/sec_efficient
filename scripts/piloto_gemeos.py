@@ -57,11 +57,44 @@ def escolher(cenarios, ids, n):
     return escolhidos
 
 
+def dividir(cenarios, escolhidos, cotas):
+    """Reparte os escolhidos entre as máquinas: a última máquina da lista (a mais fraca) fica com os
+    MENORES; o resto é distribuído em rodízio, do maior para o menor, entre as outras."""
+    tam = {c["id"]: len(c["topology"]) for c in cenarios if c["id"] in set(escolhidos)}
+    ordem = sorted(escolhidos, key=lambda i: tam.get(i, 0))
+    nomes = list(cotas)
+    fraca, fortes = nomes[-1], nomes[:-1]
+    out = {n: [] for n in nomes}
+    out[fraca] = ordem[: cotas[fraca]]
+    resto = list(reversed(ordem[cotas[fraca]:]))
+    i = 0
+    while resto:
+        n = fortes[i % len(fortes)]
+        if len(out[n]) < cotas[n]:
+            out[n].append(resto.pop(0))
+        i += 1
+        if i > 10 * len(escolhidos) + 10:
+            break
+    return out
+
+
 def cmd_escolher(args):
     from coord_seg_sla.experiments.scenarios import bank
     dados = json.loads(Path(args.ids).read_text())
     ids = dados.get("test_ids") or dados.get("train") or []
-    escolhidos = escolher(bank(Path(args.scenarios)), ids, args.n)
+    fora = set()
+    for f in args.excluir or []:
+        fora |= set(json.loads(Path(f).read_text()).get("test_ids", []))
+    cenarios = list(bank(Path(args.scenarios)))
+    escolhidos = escolher(cenarios, [i for i in ids if i not in fora], args.n)
+    if args.dividir:
+        cotas = {k: int(v) for k, v in (x.split(":") for x in args.dividir.split(","))}
+        for nome, lista in dividir(cenarios, escolhidos, cotas).items():
+            destino = Path(args.saida.replace("{m}", nome))
+            destino.parent.mkdir(parents=True, exist_ok=True)
+            destino.write_text(json.dumps({"test_ids": lista}, indent=1))
+            print(f"{nome}: {len(lista)} cenários → {destino}")
+        return
     Path(args.saida).write_text(json.dumps({"test_ids": escolhidos}, indent=1))
     print(f"{len(escolhidos)} cenários → {args.saida}")
 
@@ -271,7 +304,10 @@ def main(argv=None):
     e = sub.add_parser("escolher")
     e.add_argument("--ids", required=True)
     e.add_argument("--n", type=int, default=10)
-    e.add_argument("--saida", default="piloto_ids.json")
+    e.add_argument("--saida", default="piloto_ids.json",
+                   help="com --dividir, use {m} no nome (p.ex. piloto_ids/ids2_{m}.json)")
+    e.add_argument("--excluir", nargs="*", default=None, help="listas de ids já usados (não repete)")
+    e.add_argument("--dividir", default=None, help="cotas por máquina, a mais fraca por último: book:5,pc4:4,mint35:3")
     e.add_argument("--scenarios", default=str(ROOT / "configs/scenarios_v2.yaml"))
     r = sub.add_parser("rodar")
     r.add_argument("--ids", required=True)

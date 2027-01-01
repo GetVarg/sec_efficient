@@ -57,3 +57,11 @@ def test_rodar_faz_quatro_gemeos_por_cenario(tmp_path, monkeypatch):
     main(["rodar", "--ids", str(ids), "--cfg", "x", "--output", str(tmp_path / "out"), "--configs", "continua", "trafego"])
     ordem = [c[1].parent.name for c in chamadas]
     assert ordem == ["continua"] * 4 + ["trafego"] * 4        # intercaladas no mesmo cenário
+
+
+def test_dividir_da_os_menores_para_a_maquina_fraca():
+    from scripts.piloto_gemeos import dividir
+    cen = [dict(id=f"s{i}", topology={f"h{j}": {} for j in range(i + 1)}) for i in range(8)]
+    out = dividir(cen, [c["id"] for c in cen], {"book": 3, "pc4": 3, "mint35": 2})
+    assert out["mint35"] == ["s0", "s1"] and sorted(out["book"] + out["pc4"]) == [f"s{i}" for i in range(2, 8)]
+    assert len(out["book"]) == len(out["pc4"]) == 3
