@@ -507,9 +507,15 @@ Custo: 8 runs por cenário, 400 no total, ~3,5 h com as três máquinas.
 ### 10.5 Três custos de ação (1/1, 15h55 — decidido ANTES de ver resultado da validação)
 O λ_op = 0,15 é provisório (spec_ciclo_iterativo, seção 9.2) e, com a mixture agindo muito, a nota dos
 episódios fica dominada pelo custo (p50 = −0,39): o DT tende a aprender "agir menos". O autor decidiu
-treinar **um DT por λ_op** (0,15, um valor intermediário/alto e 0) e validá-los lado a lado, contra o
+treinar **um DT por λ_op** (0,15; 0,1; 0,05; 0) e validá-los lado a lado, contra o
 mesmo 00/A0/mixture. Cada modelo roda com RTG = p90 e p95 dos seus retornos de treino; o bônus de
 rollback segue o máximo que o λ_op permite, min(0,05; 0,5·λ_op). A validação que tinha começado com
 um só modelo (dt75/dt90/dt95, λ_op = 0,15) foi parada no 1º cenário; o 00 e o A0 dele são reaproveitados.
 A regra de 10.3 não muda: ΔSLA (que não depende do λ_op) contra a mixture decide qual modelo e RTG vão
 ao teste; o custo de agir (ΔOP) e as ações por episódio são reportados ao lado.
+
+**Comparações múltiplas (1/1, 16h02, antes dos resultados):** com 4 λ_op × 2 RTG = 8 variantes do DT contra
+a mixture, a chance de alguma dar p < 0,05 só por acaso é ~1/3. Por isso a validação é **só seleção**:
+escolhe o modelo e o RTG de maior diferença média de ΔSLA contra a mixture (regra de 10.3). A afirmação
+"o DT supera a mixture" só é feita no **teste** (100 cenários, uma comparação, rodado uma vez). Na
+validação, os p-valores são descritivos. Custo: 13 runs por cenário, ~650 runs, ~6 h.
