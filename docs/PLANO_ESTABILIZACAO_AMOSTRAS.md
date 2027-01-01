@@ -421,3 +421,14 @@ modo de captura e o tamanho REAL do passo (rapido estourava: ~6–10 s; captura 
 contra a rapido não for significativo (p ≥ 0,05) → a causa é o passo curto; fica a captura contínua e o período
 é escolhido entre 5 s (mais rápido, mais ruído com ataque) e 7,5 s (mais estável, ~30% mais lento). Se a captura75
 continuar ruidosa como a captura → a causa é a captura, e a rapido fica.
+
+### 8.14 Resultado do teste do passo de 7,5 s (1/1, 0h50)
+`captura75` × `rapido` (19 cenários): ruído do A0 no episódio 0,306 × 0,298 (1,03×); mais ruidosa em 9/19 pares
+(p = 68%); ruído 00 0,244 × 0,261; antes 0,083 × 0,147; durante 0,079 × 0,042; depois 0,105 × 0,139; ritmo **100%**
+no prazo. Pela regra fixada em 8.13: **a causa do ruído maior da `captura` (5 s) é o passo curto, não a captura**;
+a captura contínua fica. Ressalva: mediana do sinal do ataque 0,235 na `captura75` × 0,443 na `rapido` (0,568 na
+`captura` de 5 s), mas maior ou igual em só 9/19 cenários — o sinal de um cenário isolado é muito ruidoso (o mesmo
+cenário varia ~1 entre configs); acompanhar a visibilidade do ataque nos gêmeos do v3 e no teste de aprendibilidade.
+Falha encontrada: janela recortada sem nenhum pacote (os restos de fase podem ter milissegundos) derrubava o run
+("Captura sem pacotes para medir", pc4); na captura contínua a janela vazia agora sai com os valores de "sem dado"
+da calculadora (a latência vem da sonda), e um dumpcap morto vira erro explícito.

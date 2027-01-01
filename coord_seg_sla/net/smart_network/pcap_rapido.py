@@ -196,7 +196,7 @@ def varrer_as_duas(edge_capture, client_capture, ips, atacantes, paralelo=True):
 
 
 def read_kpis_rapido(edge_capture, client_capture, endpoints, duration, atacantes=(), paralelo=True,
-                     leve=True):
+                     leve=True, vazio_ok=False):
     """Mesmo resultado de `kpis.read_kpis(...)` + `kpis.count_from(edge, atacantes)`, muito mais rápido.
 
     Levanta NaoSuportado se alguma captura sair do caso simples (aí use o caminho antigo)."""
@@ -211,7 +211,13 @@ def read_kpis_rapido(edge_capture, client_capture, endpoints, duration, atacante
     (tot_e, menor_e, rel_e, contagem), (tot_c, menor_c, rel_c, _) = varrer_as_duas(
         edge_capture, client_capture, ips, atacantes, paralelo)
     if tot_e + tot_c == 0:
-        raise ValueError("Captura sem pacotes para medir")
+        if not vazio_ok:
+            raise ValueError("Captura sem pacotes para medir")
+        # janela recortada sem nenhum pacote (p.ex. o resto de uma fase com poucos milissegundos): as
+        # métricas do pcap saem com os valores de "sem dado" da calculadora; a latência vem da sonda
+        kpis.TEMPOS.clear()
+        kpis.TEMPOS.update(leitura_pcap=round(_t.monotonic() - t0, 3), pacotes=0, pacotes_dissecados=0)
+        return kpis.calcular(endpoints, {ip: [] for ip, _ in endpoints.values()}, duration), contagem
     origem = min(t for t in (menor_e, menor_c) if t is not None)
     pacotes = []
     for tempo, quadro in rel_e + rel_c:            # mesma ordem do original: borda, depois clientes

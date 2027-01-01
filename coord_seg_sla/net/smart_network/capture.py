@@ -187,6 +187,9 @@ class CapturaContinua:
                 self._analisar(saida, t0, t1)
                 break
             time.sleep(0.02)
+        if not saida and self.proc.poll() is not None:
+            self._err.seek(0)
+            raise RuntimeError("dumpcap da captura contínua morreu: " + self._err.read().decode()[-500:])
         with open(destino, "wb") as f:
             f.write(bytes(self._cabecalho))
             for bloco in saida:

@@ -128,3 +128,14 @@ def test_quadro_le_os_campos_como_o_scapy():
     assert (TCPs in Quadro.de_bytes(1, icmp)) == (TCPs in Ether(icmp)) is False
     frag = raw(Ether() / IPs(src="10.0.0.1", dst="10.254.0.1", frag=5) / (b"y" * 40))
     assert Quadro.de_bytes(1, frag) is None                           # fragmento: fica com o scapy
+
+
+def test_janela_vazia_na_captura_continua(tmp_path, monkeypatch):
+    monkeypatch.setattr(kpis, "calculator", _calc_falsa)
+    vazio = tmp_path / "v.pcapng"
+    _gravar(vazio, [])
+    endpoints = {"h1": ("10.0.0.1", "10.254.0.1")}
+    with pytest.raises(ValueError):
+        read_kpis_rapido(vazio, vazio, endpoints, 0.001, ["10.253.0.1"], paralelo=False)
+    res, cont = read_kpis_rapido(vazio, vazio, endpoints, 0.001, ["10.253.0.1"], paralelo=False, vazio_ok=True)
+    assert set(res) == {"h1"} and cont == {"10.253.0.1": 0}

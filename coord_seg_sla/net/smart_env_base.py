@@ -157,7 +157,9 @@ class SmartEnv(EntityEnv):
             with ThreadPoolExecutor(1) as pool:
                 snort = pool.submit(run_snort_on_pcap, cap, self.cfg, self.folder / f"{label}.alerts.jsonl")
                 try:
-                    samples, delivered = read_kpis_rapido(cap, client_cap, net.endpoints(), duration, atacantes)
+                    samples, delivered = read_kpis_rapido(
+                        cap, client_cap, net.endpoints(), duration, atacantes,
+                        vazio_ok=self.timing.get("capture_mode") == "continuous")
                 except NaoSuportado:
                     samples = read_kpis(cap, client_cap, net.endpoints(), duration)
                 perfil = dict(_kpis.TEMPOS)
