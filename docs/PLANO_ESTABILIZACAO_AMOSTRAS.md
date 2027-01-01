@@ -546,3 +546,12 @@ da aprendibilidade estava inflado. Correção (o autor decidiu): coletar o A0 da
 cenários de treino (`run_simulation --a0-reps 3`; 700 runs), mantendo as 3 sementes. O 00 não precisa
 (só calibra os limites, iguais nas 3 reps). O dataset (`paired`) e a aprendibilidade já usam o A0 da
 mesma rep quando ele existe.
+
+**Correção (1/1, 17h25):** a aprendibilidade só com a rep 0 (350 AD, todos com o A0 da mesma semente)
+deu teto **0,20** (dp do ruído 0,480; dp de y 0,535) — igual aos 0,19 com todas as reps. A diferença de
+semente pesa por janela, mas quase se cancela na soma do episódio (o termo de tendência compara janelas
+vizinhas); o teto NÃO estava inflado. Veredito NÃO (R² 0,015, acaso 0,018, p = 0,17; ganho da regra
+−0,08, p = 0,81), com 1/3 dos dados — a mesma conclusão de antes, com menos poder. Por isso a coleta do
+A0 das reps 1–2 (700 runs) deixa de ser prioridade: o código fica pronto e desligado (`coleta_v3.a0reps`
+ausente = 1). STRESS volta a aparecer como o ataque em que a defesa parece funcionar (port_hopping
++0,27 [IC +0,04, +0,49]; antes, rollback +0,56) — hipótese, dado o número de comparações.
