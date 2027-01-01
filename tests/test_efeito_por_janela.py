@@ -27,3 +27,13 @@ def test_efeito_so_na_segunda_janela_do_ataque():
     assert "janelas com média de AD−A0 diferente de zero (IC 95%): 3 (durante, +0.2" in texto
     linha3 = [l for l in texto.splitlines() if l.strip().startswith("3 ")][0]
     assert "100%" in linha3
+
+
+def test_reps_filtra_a_semente():
+    rng = random.Random(5)
+    a0 = _a0(rng)
+    runs = {"s": {("A0", 0): (a0, FASES, ["NOTHING"] * 6),
+                  ("AD", 0): ([x + 0.01 for x in a0], FASES, ["NOTHING"] * 6),
+                  ("AD", 1): ([x + 1.0 for x in a0], FASES, ["NOTHING"] * 6)}}
+    so0 = tabela(runs, {}, {0})
+    assert "+0.010" in so0 and "+1.000" not in so0

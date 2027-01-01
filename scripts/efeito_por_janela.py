@@ -14,6 +14,8 @@ gêmeos (A0 rodado de novo, mesma semente), e_t = SLA_t(A0') − SLA_t(A0):
 
 A ação registrada na linha t foi decidida depois de ver a janela t−1 e tem efeito medido na janela t.
 A 1ª janela da fase 'durante' é medida antes que a defesa tenha visto o ataque.
+Sem --reps, mostra três tabelas: todas as reps, só a rep 0 (mesma semente de tráfego do A0, como os
+gêmeos) e só as reps 1–2 (semente diferente). A diferença entre elas é o peso da semente.
 
 Uso (na BOOK):
     PYTHONPATH="$PWD" .venv/bin/python scripts/efeito_por_janela.py --runs runs_v3 ~/espelho_v3/mint35/runs_v3 \\
@@ -62,7 +64,10 @@ def _ic(v):
     return m - e, m + e
 
 
-def tabela(runs, gemeos):
+def tabela(runs, gemeos, reps=None):
+    """`reps`: repetições do AD a usar (None = todas). Só a rep 0 tem a mesma semente de tráfego do A0
+    (collector: realization = derive_seed(seed, repetição)); as outras somam a diferença de semente,
+    que os gêmeos (mesma semente) não medem."""
     n_jan = max((len(j[0]) for rs in runs.values() for j in rs.values()), default=0)
     por = [dict(ruido=[], d=[], agiu=[], d_agiu=[], d_nao=[], fase=collections.Counter()) for _ in range(n_jan)]
     for sid, rs in runs.items():
@@ -72,8 +77,8 @@ def tabela(runs, gemeos):
         if sid in gemeos and ("A0", 0) in gemeos[sid]:
             for t, (x, y) in enumerate(zip(gemeos[sid][("A0", 0)][0], a0)):
                 por[t]["ruido"].append(x - y)
-        for (v, _), (termos, fases, acoes) in rs.items():
-            if v != "AD":
+        for (v, rep), (termos, fases, acoes) in rs.items():
+            if v != "AD" or (reps is not None and rep not in reps):
                 continue
             ja = False
             for t, (x, y) in enumerate(zip(termos, a0)):
@@ -116,9 +121,18 @@ def main(argv=None):
     ap.add_argument("--gemeos", nargs="+", required=True)
     ap.add_argument("--split")
     ap.add_argument("--chave", default="train")
+    ap.add_argument("--reps", type=int, nargs="+", help="só estas repetições do AD (0 = mesma semente do A0)")
     args = ap.parse_args(argv)
     manter = set(json.loads(Path(args.split).read_text())[args.chave]) if args.split else None
-    print(tabela(carregar(args.runs, manter), carregar(args.gemeos, manter)))
+    runs, gemeos = carregar(args.runs, manter), carregar(args.gemeos, manter)
+    if args.reps:
+        print(tabela(runs, gemeos, set(args.reps)))
+    else:
+        for titulo, reps in (("TODAS AS REPS", None), ("SÓ A REP 0 (mesma semente de tráfego do A0)", {0}),
+                             ("SÓ AS REPS 1 E 2 (semente diferente)", {1, 2})):
+            print(f"===== {titulo}")
+            print(tabela(runs, gemeos, reps))
+            print()
 
 
 if __name__ == "__main__":
