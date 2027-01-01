@@ -84,7 +84,9 @@ class CapturaContinua:
         args = ["dumpcap", "-q", "-w", "-"]
         for interface in self.interfaces:
             args.extend(["-i", interface])
-        self.proc = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        # stderr num arquivo (não num pipe): num episódio longo, um pipe cheio de avisos travaria o dumpcap
+        self._err = tempfile.TemporaryFile()
+        self.proc = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=self._err)
         self._leitor = threading.Thread(target=self._ler, daemon=True)
         self._leitor.start()
         deadline = time.monotonic() + (inicio_max or min(90, 8 + 0.5 * len(self.interfaces)))
@@ -94,7 +96,8 @@ class CapturaContinua:
             if len(self._tsresol) >= len(self.interfaces):
                 break
             if terminou:
-                raise RuntimeError(self.proc.stderr.read().decode() or "dumpcap terminou")
+                self._err.seek(0)
+                raise RuntimeError(self._err.read().decode() or "dumpcap terminou")
             if time.monotonic() >= deadline:
                 self.parar()
                 raise TimeoutError("dumpcap nao iniciou a captura contínua")
