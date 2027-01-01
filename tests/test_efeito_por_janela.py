@@ -37,3 +37,12 @@ def test_reps_filtra_a_semente():
                   ("AD", 1): ([x + 1.0 for x in a0], FASES, ["NOTHING"] * 6)}}
     so0 = tabela(runs, {}, {0})
     assert "+0.010" in so0 and "+1.000" not in so0
+
+
+def test_por_duracao_separa_pelo_numero_de_janelas_de_ataque():
+    from scripts.efeito_por_janela import por_duracao
+    curto = ["antes", "durante", "depois", "depois", "depois", "depois"]
+    runs = {"s1": {("A0", 0): ([0.0] * 6, curto, ["NOTHING"] * 6), ("AD", 0): ([0.1] * 6, curto, ["NOTHING"] * 6)},
+            "s2": {("A0", 0): ([0.0] * 6, FASES, ["NOTHING"] * 6), ("AD", 0): ([0.2] * 6, FASES, ["NOTHING"] * 6)}}
+    texto = por_duracao(runs, {})
+    assert "        1                1     +0.600" in texto and "        2                1     +1.200" in texto

@@ -115,6 +115,31 @@ def tabela(runs, gemeos, reps=None):
     return "\n".join(L)
 
 
+def por_duracao(runs, gemeos, rep=0):
+    """Efeito do episódio (ΣSLA AD − ΣSLA A0, mesma semente) por nº de janelas de ataque do cenário,
+    contra o ruído do episódio medido nos gêmeos. Com 1 janela, a defesa reativa não alcança o ataque;
+    o que sobrar ali é efeito de ação tomada antes do ataque ou na recuperação depois dele."""
+    ruido = [sum(gemeos[s][("A0", 0)][0]) - sum(rs[("A0", 0)][0]) for s, rs in runs.items()
+             if s in gemeos and ("A0", 0) in gemeos[s] and ("A0", 0) in rs]
+    r = statistics.pstdev(ruido) if len(ruido) > 1 else float("nan")
+    grupos = collections.defaultdict(list)
+    for s, rs in runs.items():
+        if ("A0", 0) not in rs or ("AD", rep) not in rs:
+            continue
+        n = rs[("A0", 0)][1].count("durante")
+        grupos[n].append(sum(rs[("AD", rep)][0]) - sum(rs[("A0", 0)][0]))
+    L = [f"ruído do episódio (gêmeos, {len(ruido)}): dp {r:.3f}",
+         "janelas de ataque   cenários   média AD−A0 [IC 95%]      dp AD−A0   excesso sobre o ruído"]
+    for n in sorted(grupos):
+        v = grupos[n]
+        m, (lo, hi) = statistics.mean(v), _ic(v)
+        dp = statistics.pstdev(v)
+        exc = math.sqrt(max(0.0, dp ** 2 - r ** 2)) if r == r else float("nan")
+        L.append(f"        {n}             {len(v):>4}     {m:+.3f} [{lo:+.3f}, {hi:+.3f}]     {dp:.3f}      {exc:.3f}")
+    L.append("excesso = quanto o resultado do AD varia além do ruído (ações + estado); ~0 = as ações não mudam nada")
+    return "\n".join(L)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--runs", nargs="+", required=True)
@@ -122,9 +147,15 @@ def main(argv=None):
     ap.add_argument("--split")
     ap.add_argument("--chave", default="train")
     ap.add_argument("--reps", type=int, nargs="+", help="só estas repetições do AD (0 = mesma semente do A0)")
+    ap.add_argument("--por-duracao", action="store_true",
+                    help="separa os cenários pelo nº de janelas da fase 'durante' (1, 2, 3) e mostra o efeito "
+                         "total do episódio em cada grupo (rep 0, mesma semente)")
     args = ap.parse_args(argv)
     manter = set(json.loads(Path(args.split).read_text())[args.chave]) if args.split else None
     runs, gemeos = carregar(args.runs, manter), carregar(args.gemeos, manter)
+    if args.por_duracao:
+        print(por_duracao(runs, gemeos))
+        return
     if args.reps:
         print(tabela(runs, gemeos, set(args.reps)))
     else:
