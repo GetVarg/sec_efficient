@@ -587,3 +587,13 @@ o A0, em múltiplos do ruído (0,48), por tipo de ataque, e forte × atual parea
 uma ação "defende" se a média de ΔSLA contra o A0 passar de 0,5× o ruído (0,24) com IC 95% acima de 0.
 Se nenhuma ação `atual` passar e alguma `forte` passar, a fraqueza é das ações (e a recoleta com as
 defesas reforçadas se justifica); se nenhuma das duas passar, o limite é outro (tempo de reação, medição).
+
+**Primeira leitura do melhor caso (20 de 21 cenários, 1/1 19h30):** o oráculo agiu em só **8/20**
+cenários, igual para todas as ações: nos outros 12 a fase 'durante' tem uma janela só, e a defesa
+reativa vê o ataque quando ele já acabou. Em ~60% dos cenários nenhuma defesa reativa (nem perfeita,
+nem o DT) age durante o ataque — limite estrutural do desenho do episódio (duração do ataque e fases:
+decisão do autor). Com os 12 diluindo as médias: `forte_bw` −0,62 [−0,97, −0,26] (cortar 25% de um
+enlace compartilhado derruba o legítimo junto — tirar do reforço); `forte_ph` +0,22 (+0,6 em POST/TCP/
+STRESS) é o único promissor; `forte_rd` < `atual_rd` (−0,26) sem o redirect ter mudado — suspeita sobre
+`replicas_todo_ip`, a conferir nos cenários em que nenhum dos dois agiu. A análise passou a separar os
+cenários em que o oráculo agiu e a medir o ruído nos runs em que ele não agiu (são o A0 de novo).

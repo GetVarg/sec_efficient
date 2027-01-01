@@ -108,8 +108,10 @@ def carregar(roots):
             meta, rows = load_run(pronto)
             agiu = any(r["action"]["action_type"] != "NOTHING" for r in rows[1:])
             nome = m["variant"] if m["variant"] != "AD" else m["name"]
+            fases = [(r.get("resources") or {}).get("phase") for r in rows[1:]]
             out[m["sid"]][nome] = dict(sla=sum(episode_rewards(meta["scenario"], rows, cfg)["sla"]), agiu=agiu,
-                                       ataque=str((meta["scenario"].get("strata") or {}).get("attack_type")))
+                                       ataque=str((meta["scenario"].get("strata") or {}).get("attack_type")),
+                                       n_durante=fases.count("durante"))
     return out
 
 
@@ -123,19 +125,35 @@ def _resumo(v):
 
 def analisar(dados):
     L = [f"{len(dados)} cenários | ΔSLA = ΣSLA(ação) − ΣSLA(A0), mesmo cenário e semente; ruído do episódio ≈ {RUIDO}"]
-    for config in CONFIGS:
-        L.append(f"\n=== config {config}")
-        for tipo, curto in CURTO.items():
-            nome = f"{config}_{curto}"
-            d = [c[nome]["sla"] - c["A0"]["sla"] for c in dados.values() if nome in c and "A0" in c]
-            agiu = sum(c[nome]["agiu"] for c in dados.values() if nome in c)
-            L.append(f"  {tipo:<17} {_resumo(d)}  agiu em {agiu}/{len(d)}")
-    L.append("\n=== forte − atual (mesma ação, mesmo cenário)")
+    janelas = collections.Counter(c["A0"]["n_durante"] for c in dados.values() if "A0" in c)
+    L.append("janelas da fase 'durante' por cenário (A0): " + ", ".join(f"{k}: {v}" for k, v in sorted(janelas.items()))
+             + "  — com 1 só, a defesa reativa vê o ataque quando ele já acabou")
+    # runs em que o oráculo NÃO agiu são o A0 de novo, com a mesma semente: medem o ruído de graça
+    parados = [c[n]["sla"] - c["A0"]["sla"] for c in dados.values() if "A0" in c
+               for n in c if n not in ("00", "A0") and not c[n]["agiu"]]
+    if len(parados) > 1:
+        L.append(f"ruído medido nos runs em que o oráculo não agiu (= A0 de novo): dp {statistics.pstdev(parados):.3f} "
+                 f"em {len(parados)} runs (gêmeos: {RUIDO})")
+    for titulo, so_agiu in (("TODOS OS CENÁRIOS", False), ("SÓ ONDE O ORÁCULO AGIU", True)):
+        for config in CONFIGS:
+            L.append(f"\n=== {titulo} — config {config}")
+            for tipo, curto in CURTO.items():
+                nome = f"{config}_{curto}"
+                sel = [c for c in dados.values() if nome in c and "A0" in c and (c[nome]["agiu"] or not so_agiu)]
+                d = [c[nome]["sla"] - c["A0"]["sla"] for c in sel]
+                agiu = sum(c[nome]["agiu"] for c in sel)
+                L.append(f"  {tipo:<17} {_resumo(d)}  agiu em {agiu}/{len(d)}")
+    L.append("\n=== forte − atual (mesma ação, mesmo cenário; todos | só onde os dois agiram | onde nenhum agiu)")
     for tipo, curto in CURTO.items():
-        d = [c[f"forte_{curto}"]["sla"] - c[f"atual_{curto}"]["sla"] for c in dados.values()
-             if f"forte_{curto}" in c and f"atual_{curto}" in c]
-        L.append(f"  {tipo:<17} {_resumo(d)}")
-    L.append("\n=== por tipo de ataque: ΔSLA médio contra o A0 (n)")
+        pares = [(c[f"forte_{curto}"], c[f"atual_{curto}"]) for c in dados.values()
+                 if f"forte_{curto}" in c and f"atual_{curto}" in c]
+        todos = [f["sla"] - a["sla"] for f, a in pares]
+        ambos = [f["sla"] - a["sla"] for f, a in pares if f["agiu"] and a["agiu"]]
+        nenhum = [f["sla"] - a["sla"] for f, a in pares if not f["agiu"] and not a["agiu"]]
+        L.append(f"  {tipo:<17} {_resumo(todos)}")
+        L.append(f"  {'':<17} agiram: {_resumo(ambos)}")
+        L.append(f"  {'':<17} nenhum agiu (só a config muda): {_resumo(nenhum)}")
+    L.append("\n=== por tipo de ataque, SÓ ONDE O ORÁCULO AGIU: ΔSLA médio contra o A0 (n)")
     ataques = sorted({c["A0"]["ataque"] for c in dados.values() if "A0" in c})
     cols = [f"{c}_{k}" for c in CONFIGS for k in CURTO.values()]
     L.append("  " + "ataque".ljust(8) + "".join(f"{c:>10}" for c in cols))
@@ -143,7 +161,7 @@ def analisar(dados):
         linha = "  " + a.ljust(8)
         for nome in cols:
             d = [c[nome]["sla"] - c["A0"]["sla"] for c in dados.values()
-                 if "A0" in c and c["A0"]["ataque"] == a and nome in c]
+                 if "A0" in c and c["A0"]["ataque"] == a and nome in c and c[nome]["agiu"]]
             linha += f"{statistics.mean(d):>+8.2f}({len(d)})" if d else f"{'—':>10}"
         L.append(linha)
     return "\n".join(L)
