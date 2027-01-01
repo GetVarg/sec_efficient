@@ -59,3 +59,14 @@ def test_ad_sem_modo_reprova(tmp_path):
     _run(a, "s1", "AD", "mixture", ATAQUE)
     texto, ok = validar([a.parent], _split(tmp_path, train=["s1"], val=[], test=[]), reps=1)
     assert not ok and "FALHOU C8 política" in texto
+
+
+def test_aprendibilidade_ignora_gemeo_sem_arquivos(tmp_path):
+    """Um pronto/ vazio (cópia parcial) entre os gêmeos não derruba o cálculo do ruído."""
+    from scripts.aprendibilidade import ruido_gemeos
+    p, g = tmp_path / "runs_v3" / "w0", tmp_path / "gemeos" / "w0"
+    _run(p, "s1", "A0", "nothing", ATAQUE)
+    _run(g, "s1", "A0", "nothing", ATAQUE)
+    _run(p, "s2", "A0", "nothing", ATAQUE)
+    (g / "s2-A0-nothing-r0" / "pronto").mkdir(parents=True)          # vazio
+    assert ruido_gemeos([p.parent], [g.parent]) == [0.0]

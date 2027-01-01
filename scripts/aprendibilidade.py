@@ -108,7 +108,8 @@ def ruido_gemeos(principal, gemeos, cfg=CFG):
         for raiz in ([raizes] if isinstance(raizes, (str, Path)) else raizes):
             for pronto in Path(raiz).glob("**/pronto"):
                 info = _parse(pronto.parent.name)
-                if info and info[1] == "A0" and info[3] == "r0":
+                completo = (pronto / "manifest.json").exists() and (pronto / "steps.csv").exists()
+                if info and info[1] == "A0" and info[3] == "r0" and completo:
                     out[info[0]] = pronto
         return out
     p, g = a0s(principal), a0s(gemeos)
