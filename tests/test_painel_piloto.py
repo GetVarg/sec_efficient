@@ -17,7 +17,7 @@ def test_painel_compara_pares_e_fases(monkeypatch, tmp_path):
     lista.write_text(json.dumps({"test_ids": ["s0", "s1", "x"]}))
     out = pp.painel(["r"], [lista])
     assert "ids2_book        3 cenários | rapido: 2/3 | captura: 2/3" in out
-    assert "mais ruidosa em 0 de 13" in out and "não aumenta o ruído" in out
+    assert "mais ruidosa em 0 de 13" in out and "não aumenta o ruído" in out and "RESUMO captura × rapido" in out
     assert "durante" in out
 
 

@@ -409,3 +409,15 @@ com os blocos originais byte a byte; espera um pacote ≥ t1 + 0,2 s (ordem entr
 **Muda a medição da detecção** (alertas contados em 2,5 s, não em 2,5–8 s): piloto de gêmeos `captura` × `rapido`
 nos cenários do piloto antes de usar, com os critérios "não piorar" (8.7). Espera-se menos alertas por janela.
 Escalonador passa a encerrar também dumpcap órfão. No piloto, 86% das janelas no prazo = 6 de 7 por run: a atrasada deve ser a 1ª, que herdava da medida inicial o tempo de ligar as capturas e aquecer o tráfego; na captura contínua o ritmo passa a contar do início da janela da sonda (`janela_mono`) — ajuste só de tempo do 1º passo, aplicado depois do piloto.
+
+### 8.13 Piloto captura × rapido (19 cenários) e teste do passo de 7,5 s (31/12, 22h30)
+19 cenários: ruído 00 igual (0,255 × 0,261); "antes" do ataque por janela 0,027 × 0,144 (5× melhor); durante
+0,057 × 0,046; depois 0,166 × 0,131; **ruído do A0 no episódio 0,578 × 0,298**; sinal 0,568 × 0,448; captura mais
+ruidosa em 12/19 pares (p = 18%); ritmo 91% no prazo. Leitura: a captura contínua não piora a medição sem
+ataque; o que cresce é a divergência entre gêmeos ao longo do ataque. A comparação mistura duas mudanças — o
+modo de captura e o tamanho REAL do passo (rapido estourava: ~6–10 s; captura cumpre 5 s). Teste que separa:
+`captura75` = captura com passo de 7,5 s (`configs/step_timing_captura75.yaml`), nos mesmos cenários.
+**Regra fixada antes:** se a mediana de |ruído A0| da captura75 ficar ≤ 1,2× a da rapido e o teste do sinal
+contra a rapido não for significativo (p ≥ 0,05) → a causa é o passo curto; fica a captura contínua e o período
+é escolhido entre 5 s (mais rápido, mais ruído com ataque) e 7,5 s (mais estável, ~30% mais lento). Se a captura75
+continuar ruidosa como a captura → a causa é a captura, e a rapido fica.
