@@ -519,3 +519,17 @@ a mixture, a chance de alguma dar p < 0,05 só por acaso é ~1/3. Por isso a val
 escolhe o modelo e o RTG de maior diferença média de ΔSLA contra a mixture (regra de 10.3). A afirmação
 "o DT supera a mixture" só é feita no **teste** (100 cenários, uma comparação, rodado uma vez). Na
 validação, os p-valores são descritivos. Custo: 13 runs por cenário, ~650 runs, ~6 h.
+
+### 10.6 Tirar ruído só com estatística: regras de soma das janelas (1/1, 17h — fixado ANTES de rodar)
+O teste de aprendibilidade no treino deu FRACO: teto 19% (dp do ruído 0,480 contra 0,532 de y), R² das
+ações 0,015 (acaso 0,013, p = 0,025), ganho da regra −0,003 (p = 0,54). No 1º cenário da validação, toda
+a diferença entre runs veio de UMA janela ruim em cada run. Hipótese: o ruído vem em picos isolados e o
+dano do ataque se concentra na fase 'durante'; uma soma robusta das janelas cortaria mais ruído que sinal.
+
+`scripts/reduzir_ruido.py` compara, nos 350 cenários de treino e nos gêmeos, sem simular:
+`atual` (soma), `sem_antes`, `teto` (cada janela limitada a −c, c = p95 de |termo| nos 00) e
+`pesos_fase` (peso ∝ sinal/variância do ruído por fase). Os parâmetros de cada metade dos cenários são
+estimados na outra metade. **Aceite:** ruído ≤ 0,80 × atual com o IC 95% da razão abaixo de 1, SNR ≥
+1,20 × atual e teto maior. Regra aceita muda a definição da nota: só entra depois de retreinar e
+validar de novo, e é reportada como decisão tomada com os dados de treino (não com a validação).
+Refazer só os runs "ruidosos" foi descartado: escolher pelo resultado enviesa os dados.
