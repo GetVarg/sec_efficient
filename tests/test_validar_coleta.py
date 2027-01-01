@@ -70,3 +70,15 @@ def test_aprendibilidade_ignora_gemeo_sem_arquivos(tmp_path):
     _run(p, "s2", "A0", "nothing", ATAQUE)
     (g / "s2-A0-nothing-r0" / "pronto").mkdir(parents=True)          # vazio
     assert ruido_gemeos([p.parent], [g.parent]) == [0.0]
+
+
+def test_custo_ataque_por_estrato(tmp_path):
+    from scripts.custo_ataque import custos, relatorio
+    a = tmp_path / "runs_v3" / "w0"
+    for sid, a0 in (("s1", ATAQUE), ("s2", LIMPO)):
+        _run(a, sid, "00", "nothing", LIMPO)
+        _run(a, sid, "A0", "nothing", a0)
+    linhas = custos([a.parent])
+    assert sorted(round(x["custo"], 3) > 0.306 for x in linhas) == [False, True]
+    texto = relatorio(linhas)
+    assert "2 cenários" in texto and "50% abaixo do ruído" in texto and "nem chega a violar" in texto
