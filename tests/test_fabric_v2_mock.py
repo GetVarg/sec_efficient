@@ -209,3 +209,14 @@ def test_acoes_do_ambiente_v2(fabric_module, monkeypatch):
     assert fabric.paths[list(fabric.groups)[redirect.entity_index]] == old_path
     with pytest.raises(ValueError):
         env.apply(Action(0, "redirect:99"))
+
+
+@pytest.mark.parametrize("todo_ip", [False, True])
+def test_replicas_todo_ip_muda_so_o_fluxo_nao_tcp(fabric_module, todo_ip):
+    scenario = calibrated(0)
+    fabric = fabric_module.FabricV2(Instance(51), scenario)
+    if todo_ip:
+        fabric.defesas = {"replicas_todo_ip": True}
+    fabric.build()
+    p90 = [c[1][-1] for c in CALLS if c[0] == "ovs" and c[1][0] == "add-flow" and "priority=90," in c[1][-1]]
+    assert p90 and all(("actions=group:" in f) == todo_ip for f in p90)

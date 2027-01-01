@@ -82,6 +82,8 @@ def collect(root, instance, scenario, timing, cfg, name, repetition=0, *, attack
             zeros = {g: dict(latency_s=0, jitter_s=0) for g in scenario["class_names"]}
             scenario = dict(scenario, classes=_assignments(scenario, zeros))
         env = SmartEnv(instance, scenario, timing, cfg, stage, variant)
+        if agent is not None and hasattr(agent, "ligar"):
+            agent.ligar(env)   # agentes de diagnóstico (oráculo) leem o ambiente; o DT não usa
         seed = scenario["seed"]
         realization = derive_seed(seed, repetition, "realization")
         policy = None if agent is not None else Policy(
