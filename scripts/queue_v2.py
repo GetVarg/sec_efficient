@@ -15,6 +15,8 @@ Comandos (rode na central, na raiz do repo):
     python -m scripts.queue_v2 init --scenarios configs/scenarios_v2.yaml [--first 120] [--roots runs_v2]
     python -m scripts.queue_v2 extend --scenarios configs/scenarios_v2.yaml --first 1008   # só acrescenta, não zera
     python -m scripts.queue_v2 reabrir     # concluídos voltam para a máquina que os fez (p.ex. +1 rep do AD)
+    python -m scripts.queue_v2 restringir --ids configs/split_v3.json --chave train --scenarios configs/scenarios_v2.yaml
+    python -m scripts.queue_v2 liberar     # desfaz o restringir (os 'fora' voltam a pendentes)
     python -m scripts.queue_v2 status
     python -m scripts.queue_v2 claim --worker W --budget MB --base 250 --per-host 21 --safety 200
     python -m scripts.queue_v2 done IDX | fail IDX | release --worker W
@@ -113,13 +115,16 @@ def completed_ids(roots):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
-    parser.add_argument("command", choices=("init", "extend", "reabrir", "status", "claim", "done", "fail", "release"))
+    parser.add_argument("command", choices=("init", "extend", "reabrir", "restringir", "liberar", "status", "claim",
+                                            "done", "fail", "release"))
     parser.add_argument("index", nargs="?", type=int)
     parser.add_argument("--dir", type=Path, default=Path("queue_v2"))
     parser.add_argument("--scenarios", type=Path)
     parser.add_argument("--first", type=int)
     parser.add_argument("--roots", type=Path, nargs="*", default=[])
     parser.add_argument("--worker")
+    parser.add_argument("--ids", type=Path, help="restringir: arquivo do split (p.ex. configs/split_v3.json)")
+    parser.add_argument("--chave", default="train", help="restringir: lista do split que continua na fila")
     parser.add_argument("--budget", type=int, default=0)
     parser.add_argument("--base", type=int, default=250)
     parser.add_argument("--per-host", type=float, default=21.0)
@@ -167,6 +172,28 @@ def main(argv=None):
                     j.update(state="failed", tries=0)
                     n += 1
             print(f"reabertos {n} cenários (cada um volta para a máquina que o fez)")
+        elif args.command == "restringir":
+            # só os cenários da lista `--chave` do split continuam na fila; os outros ainda não feitos
+            # (pendentes ou falhos) ficam 'fora' — ninguém os pega. Os em andamento terminam normalmente.
+            import json as _json
+            from coord_seg_sla.experiments.scenarios import bank
+            manter = set(_json.loads(args.ids.read_text())[args.chave])
+            todos = list(bank(args.scenarios))
+            n_fora = n_fica = 0
+            for i, j in state["jobs"].items():
+                if todos[int(i)]["id"] in manter:
+                    n_fica += j["state"] in ("pending", "failed")
+                elif j["state"] in ("pending", "failed"):
+                    j["state"] = "fora"
+                    n_fora += 1
+            print(f"fila restrita a '{args.chave}': {n_fora} cenários fora; {n_fica} de '{args.chave}' ainda a fazer")
+        elif args.command == "liberar":
+            n = 0
+            for j in state["jobs"].values():
+                if j["state"] == "fora":
+                    j.update(state="pending", tries=0)
+                    n += 1
+            print(f"liberados {n} cenários (voltaram para a fila)")
         elif args.command == "claim":
             result, index = claim(state, args.worker, args.budget, args.base, args.per_host,
                                    args.safety, args.prefer)

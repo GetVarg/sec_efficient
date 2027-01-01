@@ -443,3 +443,14 @@ o efeito nas ações aparece no teste de aprendibilidade do v3. `configs/step_ti
 Pendente (decisão do autor, lado do ataque): nos perfis de alvo único (SC/SV), o alvo é re-escolhido a cada passo
 pela utilização — que hoje só conta o tráfego TCP da sonda (o legítimo é UDP) —, então o ataque pode pular de
 alvo no meio da fase.
+
+## 9b. Split da v3 e coleta só do treino (1/1, 2h45)
+Sorteio simples com semente fixa (2027) dos 500 primeiros cenários de `configs/scenarios_v2.yaml`:
+**350 treino / 50 validação / 100 teste** — `configs/split_v3.json` (impressões md5: treino `dbbe67da397c`,
+validação `c98eef9ce4da`, teste `c7b0173c1373`). Por ser sorteio simples, a validação ficou com poucos POST (3) e
+UDP (4). Decisão do autor: daqui em diante a fila só entrega cenários de **treino** (`queue_v2 restringir`); os de
+validação e teste ainda não feitos ficam 'fora' (os já coletados permanecem). Pendências: a validação precisa de
+trajetórias AD para a parada antecipada do treino (`queue_v2 liberar` + `restringir --chave val` quando o treino
+acabar); o teste é avaliado por rollout do modelo (que roda o próprio 00/A0).
+Primeiras 1,6 h da v3: 38 cenários, 23,5/h; gêmeos (n=13): mediana |ruído A0| 0,306 (piloto 0,452), ruído 00 0,324,
+ritmo 0–2% estourado, sinal 0,750.

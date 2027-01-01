@@ -222,3 +222,28 @@ def test_reabrir_devolve_concluidos_so_para_a_maquina_que_os_fez(tmp_path, monke
         assert queue_v2.counts(state) == {"failed": 2, "pending": 1}
         pegos_b = {queue_v2.claim(state, "B", 10 ** 6, **PARAMS)[1] for _ in range(3)}
         assert a not in pegos_b and b in pegos_b             # o de A só volta para A
+
+
+def test_restringir_deixa_so_o_treino_na_fila(tmp_path, monkeypatch):
+    import json
+    repo = tmp_path / "repo"
+    (repo / "scripts").mkdir(parents=True)
+    cen = [dict(id=f"s{i}") for i in range(5)]
+    monkeypatch.setattr("coord_seg_sla.experiments.scenarios.bank", lambda path: iter(cen))
+    with queue_v2.locked(repo / "queue_v2" / "queue.json") as state:
+        state.update(queue_v2.init_state({i: 10 for i in range(5)}))
+        _, a = queue_v2.claim(state, "A", 10 ** 6, **PARAMS)          # um em andamento
+    split = tmp_path / "split.json"
+    split.write_text(json.dumps(dict(train=["s0", "s2"], val=["s1"], test=["s3", "s4"])))
+    with contextlib.redirect_stdout(io.StringIO()) as out:
+        queue_v2.main(["restringir", "--dir", str(repo / "queue_v2"), "--ids", str(split), "--scenarios", "x"])
+    with queue_v2.locked(repo / "queue_v2" / "queue.json") as state:
+        estados = {i: j["state"] for i, j in state["jobs"].items()}
+        pegos = [queue_v2.claim(state, "B", 10 ** 6, **PARAMS)[1] for _ in range(3)]
+    fora = {str(i) for i in range(5) if f"s{i}" not in ("s0", "s2") and i != a}
+    assert all(estados[i] == "fora" for i in fora) and estados[str(a)] == "claimed"
+    assert set(p for p in pegos if p is not None) <= {0, 2} and "fora" in out.getvalue()
+    with contextlib.redirect_stdout(io.StringIO()):
+        queue_v2.main(["liberar", "--dir", str(repo / "queue_v2")])
+    with queue_v2.locked(repo / "queue_v2" / "queue.json") as state:
+        assert "fora" not in {j["state"] for j in state["jobs"].values()}

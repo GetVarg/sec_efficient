@@ -224,7 +224,7 @@ def tabela(medidas, fila=None, total=500, detalhe=False):
     if fila:
         t = fila.get("total") or {}
         linhas.append("fila v3: " + ", ".join(f"{k}={v}" for k, v in sorted(t.items())))
-        total = sum(t.values()) or total
+        total = sum(v for k, v in t.items() if k != "fora") or total   # 'fora': fora do split em coleta
         falta = total - t.get("done", 0)
         janela = max((m.get("janela_h") or 0) for m in medidas.values()) if medidas else 0
         if janela < 0.5 or soma_h <= 0:
