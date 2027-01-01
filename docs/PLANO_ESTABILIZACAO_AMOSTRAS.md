@@ -432,3 +432,14 @@ cenário varia ~1 entre configs); acompanhar a visibilidade do ataque nos gêmeo
 Falha encontrada: janela recortada sem nenhum pacote (os restos de fase podem ter milissegundos) derrubava o run
 ("Captura sem pacotes para medir", pc4); na captura contínua a janela vazia agora sai com os valores de "sem dado"
 da calculadora (a latência vem da sonda), e um dumpcap morto vira erro explícito.
+
+### 8.15 Config final da coleta v3 (1/1, 1h)
+Decisão do autor: passo de **7,5 s** (captura75) e **ação aplicada assim que o agente decide** (`action_timing:
+immediate`): antes, a espera do ritmo vinha ANTES da ação, então a ação entrava ~6,5 s depois da observação em
+que se baseou e era medida logo em seguida (efeito ainda não assentado — réplica subindo, troca de porta).
+Agora a ação reage à observação mais recente e tem ~4–5 s para fazer efeito antes da próxima janela (gravado em
+`resources.action_lead_s`). Runs sem ação (00/A0) não mudam — a validação de ruído do piloto vale para eles;
+o efeito nas ações aparece no teste de aprendibilidade do v3. `configs/step_timing_v3.yaml`.
+Pendente (decisão do autor, lado do ataque): nos perfis de alvo único (SC/SV), o alvo é re-escolhido a cada passo
+pela utilização — que hoje só conta o tráfego TCP da sonda (o legítimo é UDP) —, então o ataque pode pular de
+alvo no meio da fase.

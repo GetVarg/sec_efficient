@@ -313,13 +313,22 @@ class SmartEnv(EntityEnv):
     def step(self, action):
         if self.index >= len(self.schedule):
             raise ValueError("Episódio encerrado")
+        # action_timing 'immediate': a ação entra em vigor assim que o agente decide (logo depois de processar a
+        # janela anterior) e a espera do ritmo vem DEPOIS — a próxima janela mede a ação já assentada (~4–5 s).
+        # Padrão ('window'): espera primeiro e aplica a ação logo antes da janela, como sempre foi.
+        imediata = self.timing.get("action_timing") == "immediate"
+        if imediata:
+            catalog = [option.catalog_entry() for option in self.valid_actions()]
+            added = self.apply(action)
+            t_acao = time.monotonic()
         if self.timing.get("fixed_cadence"):
             # cada janela começa sempre o mesmo tempo depois da anterior (janela + folga de processamento),
             # qualquer que tenha sido a demora do processamento e da decisão; o atraso, se houver, é gravado
             self.cadence_late_s = esperar_cadencia(
                 self.window_start, self.timing["capture_window_s"] + self.timing["processing_budget_s"])
         net = self.fabric
-        catalog = [option.catalog_entry() for option in self.valid_actions()]
+        if not imediata:
+            catalog = [option.catalog_entry() for option in self.valid_actions()]
         phase, duration = self.schedule[self.index]
         victims = set()
         if self.attack_on and phase == "durante":
@@ -333,7 +342,11 @@ class SmartEnv(EntityEnv):
         else:
             net.stop_attack()
         self.victims = victims
-        added = self.apply(action)
+        if imediata:
+            antecedencia = round(time.monotonic() - t_acao, 3)   # quanto tempo a ação teve antes da janela
+        else:
+            added = self.apply(action)
+            antecedencia = 0.0
         phase, duration = self.schedule[self.index]
         observation, samples, elapsed = self.measure(duration, str(self.index))
         score = self.reward.evaluate(
@@ -366,6 +379,7 @@ class SmartEnv(EntityEnv):
             effective=action != IDLE,
             processing_over_budget=elapsed > self.timing["processing_budget_s"],
             cadence_late_s=self.cadence_late_s,
+            action_lead_s=antecedencia,
             # carga da máquina ao fim da janela (média de 1 min) e nº de núcleos: mostra depois se a
             # medição foi feita com a CPU disputada (carga > núcleos), sem mudar nada no experimento
             load1=round(os.getloadavg()[0], 2) if hasattr(os, "getloadavg") else None,

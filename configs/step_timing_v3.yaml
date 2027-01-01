@@ -1,0 +1,15 @@
+# Config da coleta v3 (decidida em 1/1/2027, ver docs/PLANO_ESTABILIZACAO_AMOSTRAS.md §8.14–8.15):
+# sonda contínua + tráfego legítimo contínuo + processamento rápido (resultado idêntico) + captura contínua
+# recortada pelo horário da janela + passo fixo de 7,5 s (2,5 s de janela + 5 s de folga) + ação aplicada
+# assim que o agente decide (a espera do ritmo vem depois: a janela seguinte mede a ação já assentada).
+# Para os runs sem ação (00, A0) é idêntica à `captura75` do piloto.
+capture_window_s: 2.5
+processing_budget_s: 5.0
+save_step_pcap: false
+probe_mode: persistent
+traffic_mode: continuous
+traffic_warmup_s: 2.5
+processing: rapido
+fixed_cadence: true
+capture_mode: continuous
+action_timing: immediate
