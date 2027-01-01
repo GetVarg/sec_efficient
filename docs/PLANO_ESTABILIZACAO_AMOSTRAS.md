@@ -408,4 +408,4 @@ com os blocos originais byte a byte; espera um pacote ≥ t1 + 0,2 s (ordem entr
 `capture_mode: continuous`, config `configs/step_timing_captura.yaml` (= rapido + captura contínua).
 **Muda a medição da detecção** (alertas contados em 2,5 s, não em 2,5–8 s): piloto de gêmeos `captura` × `rapido`
 nos cenários do piloto antes de usar, com os critérios "não piorar" (8.7). Espera-se menos alertas por janela.
-Escalonador passa a encerrar também dumpcap órfão.
+Escalonador passa a encerrar também dumpcap órfão. No piloto, 86% das janelas no prazo = 6 de 7 por run: a atrasada deve ser a 1ª, que herdava da medida inicial o tempo de ligar as capturas e aquecer o tráfego; na captura contínua o ritmo passa a contar do início da janela da sonda (`janela_mono`) — ajuste só de tempo do 1º passo, aplicado depois do piloto.

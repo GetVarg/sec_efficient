@@ -131,6 +131,9 @@ class SmartEnv(EntityEnv):
             probes = net.sample(duration)
             t_fechar = time.monotonic()
             t0w, t1w = net.janela_relogio
+            # o ritmo conta do início da JANELA DA SONDA (não do início da medida): assim a 1ª janela não
+            # herda o tempo de ligar as capturas e aquecer o tráfego na medida inicial
+            self.window_start = net.janela_mono
             self._capturas[1].recortar(t0w, t1w, cap)
             self._capturas[2].recortar(t0w, t1w, client_cap)
         else:

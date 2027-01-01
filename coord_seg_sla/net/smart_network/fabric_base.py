@@ -345,6 +345,7 @@ class Fabric:
         t0 = time.monotonic()
         t0_relogio = time.time()               # o mesmo instante no relógio dos carimbos dos pacotes
         self.janela_relogio = (t0_relogio, t0_relogio + seconds)
+        self.janela_mono = t0
         for name, ip in vip.items():
             self._ctl(name, ip)
         time.sleep(max(0.0, t0 + seconds - time.monotonic()))
