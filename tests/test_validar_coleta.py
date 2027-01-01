@@ -82,3 +82,18 @@ def test_custo_ataque_por_estrato(tmp_path):
     assert sorted(round(x["custo"], 3) > 0.306 for x in linhas) == [False, True]
     texto = relatorio(linhas)
     assert "2 cenários" in texto and "50% abaixo do ruído" in texto and "nem chega a violar" in texto
+
+
+def test_aprendibilidade_pareia_com_o_a0_da_mesma_rep(tmp_path):
+    """Com o A0 da rep 1 coletado, o AD r1 é comparado com ele (mesma semente), não com o A0 r0."""
+    from scripts.aprendibilidade import carregar
+    a = tmp_path / "runs_v3" / "w0"
+    _run(a, "s1", "A0", "nothing", ATAQUE)
+    _run(a, "s1", "A0", "nothing", LIMPO, rep=1)
+    _run(a, "s1", "AD", "mixture", LIMPO, rep=0)
+    _run(a, "s1", "AD", "mixture", LIMPO, rep=1)
+    runs = {r["politica"] + str(r["rep0"]): r for r in carregar([a.parent])}
+    assert runs["mixtureFalse"]["mesma_semente"] and abs(runs["mixtureFalse"]["y"]) < 1e-9   # LIMPO − LIMPO
+    assert runs["mixtureTrue"]["y"] > 0                                                    # LIMPO − ATAQUE
+    so0 = carregar([a.parent], reps={0})
+    assert len(so0) == 1 and so0[0]["rep0"]

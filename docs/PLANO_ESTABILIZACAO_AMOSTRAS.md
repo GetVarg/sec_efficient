@@ -533,3 +533,16 @@ estimados na outra metade. **Aceite:** ruído ≤ 0,80 × atual com o IC 95% da 
 1,20 × atual e teto maior. Regra aceita muda a definição da nota: só entra depois de retreinar e
 validar de novo, e é reportada como decisão tomada com os dados de treino (não com a validação).
 Refazer só os runs "ruidosos" foi descartado: escolher pelo resultado enviesa os dados.
+
+### 10.7 A semente de tráfego: o A0 de cada repetição (1/1, 17h20)
+`scripts/efeito_por_janela.py` mostrou que só a rep 0 do AD tem a mesma semente de tráfego do A0
+(collector: `realization = derive_seed(seed, repetição)`); as reps 1–2 eram comparadas com o A0 da
+rep 0, de outro tráfego. Na janela 'antes' (sem ataque), o "excesso" sobre o ruído dos gêmeos cai de
+0,265 (reps 1–2) para 0,097 (rep 0): a maior parte era a diferença de semente, não efeito das ações.
+Na rep 0, o excesso sobe na 2ª janela do ataque (0,15) e na 1ª depois (0,17): a defesa mexe no SLA
+depois de ver o ataque; a média de AD − A0 continua ~0 em todas as janelas.
+Consequência: 2/3 dos rótulos de treino (reps 1–2) carregam a diferença de tráfego, e o teto de 19%
+da aprendibilidade estava inflado. Correção (o autor decidiu): coletar o A0 das reps 1 e 2 dos 350
+cenários de treino (`run_simulation --a0-reps 3`; 700 runs), mantendo as 3 sementes. O 00 não precisa
+(só calibra os limites, iguais nas 3 reps). O dataset (`paired`) e a aprendibilidade já usam o A0 da
+mesma rep quando ele existe.

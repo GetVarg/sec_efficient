@@ -55,7 +55,7 @@ def _acoes(rows):
     return [r["action"]["action_type"].partition(":")[0] for r in rows[1:]]
 
 
-def carregar(roots, politicas=None, cfg=CFG, so_sorteadas=False):
+def carregar(roots, politicas=None, cfg=CFG, so_sorteadas=False, reps=None):
     """Lista de runs AD: sid, ataque, rep0, y, contagens por tipo, dominante.
 
     Lê todas as políticas; `politicas` só marca quais entram na análise (campo `analise`). Os runs
@@ -67,19 +67,22 @@ def carregar(roots, politicas=None, cfg=CFG, so_sorteadas=False):
             if not info:
                 continue
             sid, variante, nome, rep = info
-            if variante == "A0" and nome == "nothing" and rep == "r0":
-                a0[sid] = pronto
-            elif variante == "AD":
+            if variante == "A0" and nome == "nothing":
+                a0[(sid, int(rep.lstrip("r")))] = pronto
+            elif variante == "AD" and (reps is None or int(rep.lstrip("r")) in reps):
                 ads.append((sid, nome, int(rep.lstrip("r")), pronto))
+    # cada AD é comparado com o A0 da MESMA repetição (mesma semente de tráfego) quando ele existe;
+    # senão, com o A0 da rep 0 (semente diferente: a diferença de tráfego entra no y)
     base, runs = {}, []
     for sid, nome, rep, pasta in ads:
-        if sid not in a0:
+        chave = (sid, rep) if (sid, rep) in a0 else (sid, 0)
+        if chave not in a0:
             continue
-        if sid not in base:
-            meta, rows = load_run(a0[sid])
+        if chave not in base:
+            meta, rows = load_run(a0[chave])
             cen = meta["scenario"]
-            base[sid] = (cen, sum(episode_rewards(cen, rows, cfg)["sla"]))
-        cen, sla_a0 = base[sid]
+            base[chave] = (cen, sum(episode_rewards(cen, rows, cfg)["sla"]))
+        cen, sla_a0 = base[chave]
         _, rows = load_run(pasta)
         acoes = _acoes(rows)
         modos = [(r.get("resources") or {}).get("policy_mode") for r in rows[1:]]
@@ -91,7 +94,7 @@ def carregar(roots, politicas=None, cfg=CFG, so_sorteadas=False):
         controle = collections.Counter(a for a, m in zip(acoes, modos) if a != "NOTHING" and filtra and m != "random")
         todas = collections.Counter(a for a in acoes if a != "NOTHING")
         dom = max(sorted(testadas), key=lambda k: testadas[k]) if testadas else "NOTHING"
-        runs.append(dict(sid=sid, politica=nome, rep0=rep == 0, analise=not politicas or nome in politicas,
+        runs.append(dict(sid=sid, politica=nome, rep0=rep == 0, mesma_semente=chave[1] == rep, analise=not politicas or nome in politicas,
                          ataque=str((cen.get("strata") or {}).get("attack_type")),
                          y=sum(episode_rewards(cen, rows, cfg)["sla"]) - sla_a0,
                          cont=[testadas.get(k, 0) for k in TIPOS], controle=[controle.get(k, 0) for k in TIPOS],
@@ -330,18 +333,24 @@ def main(argv=None):
     p.add_argument("--gemeos", type=Path, nargs="*", default=None,
                    help="raízes dos gêmeos de controle (runs_v3_gemeos de cada máquina); NÃO as passe como roots")
     p.add_argument("--perms", type=int, default=200)
+    p.add_argument("--reps", type=int, nargs="+", default=None,
+                   help="só estas repetições do AD (ex.: 0 = a que tem a mesma semente de tráfego do A0)")
     p.add_argument("--split", type=Path, default=None, help="arquivo do split (configs/split_v3.json)")
     p.add_argument("--chave", default="train", help="com --split: só os cenários desta lista (padrão train)")
     p.add_argument("--so-sorteadas", action="store_true",
                    help="opcional: testa só as ações do modo 'random' da mixture (precisa do modo gravado, v3)")
     args = p.parse_args(argv)
-    runs = carregar(args.roots, args.politica, so_sorteadas=args.so_sorteadas)
+    runs = carregar(args.roots, args.politica, so_sorteadas=args.so_sorteadas,
+                    reps=set(args.reps) if args.reps else None)
     if args.split:
         import json as _json
         manter = set(_json.loads(args.split.read_text())[args.chave])
         runs = [r for r in runs if r["sid"] in manter]
         print(f"split: só os cenários de '{args.chave}' ({len({r['sid'] for r in runs})} com dados)")
     analise = [r for r in runs if r["analise"]]
+    n_mesma = sum(r["mesma_semente"] for r in analise)
+    print(f"AD comparados com o A0 da mesma semente: {n_mesma}/{len(analise)}"
+          + ("" if n_mesma == len(analise) else " (os outros usam o A0 da rep 0: a diferença de tráfego entra no y)"))
     if len({r["sid"] for r in analise}) < 10:
         print(f"poucos cenários ({len({r['sid'] for r in analise})}) — precisa de pelo menos 10")
         return

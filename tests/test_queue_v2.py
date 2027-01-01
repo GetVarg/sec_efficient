@@ -247,3 +247,12 @@ def test_restringir_deixa_so_o_treino_na_fila(tmp_path, monkeypatch):
         queue_v2.main(["liberar", "--dir", str(repo / "queue_v2")])
     with queue_v2.locked(repo / "queue_v2" / "queue.json") as state:
         assert "fora" not in {j["state"] for j in state["jobs"].values()}
+
+
+def test_start_job_repassa_a0_reps(monkeypatch):
+    cmds = []
+    monkeypatch.setattr(schedule.subprocess, "Popen", lambda cmd: cmds.append(cmd))
+    base = dict(scenarios=Path("s"), timing=Path("t"), cfg="c", output=Path("runs_v3"), repetitions=3)
+    schedule.start_job(argparse.Namespace(**base, a0_reps=3), 7, 500, 1)
+    schedule.start_job(argparse.Namespace(**base), 7, 500, 1)
+    assert cmds[0][-2:] == ["--a0-reps", "3"] and "--a0-reps" not in cmds[1]
