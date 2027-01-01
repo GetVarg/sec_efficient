@@ -329,10 +329,17 @@ def main(argv=None):
     p.add_argument("--gemeos", type=Path, nargs="*", default=None,
                    help="raízes dos gêmeos de controle (runs_v3_gemeos de cada máquina); NÃO as passe como roots")
     p.add_argument("--perms", type=int, default=200)
+    p.add_argument("--split", type=Path, default=None, help="arquivo do split (configs/split_v3.json)")
+    p.add_argument("--chave", default="train", help="com --split: só os cenários desta lista (padrão train)")
     p.add_argument("--so-sorteadas", action="store_true",
                    help="opcional: testa só as ações do modo 'random' da mixture (precisa do modo gravado, v3)")
     args = p.parse_args(argv)
     runs = carregar(args.roots, args.politica, so_sorteadas=args.so_sorteadas)
+    if args.split:
+        import json as _json
+        manter = set(_json.loads(args.split.read_text())[args.chave])
+        runs = [r for r in runs if r["sid"] in manter]
+        print(f"split: só os cenários de '{args.chave}' ({len({r['sid'] for r in runs})} com dados)")
     analise = [r for r in runs if r["analise"]]
     if len({r["sid"] for r in analise}) < 10:
         print(f"poucos cenários ({len({r['sid'] for r in analise})}) — precisa de pelo menos 10")
