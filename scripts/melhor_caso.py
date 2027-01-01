@@ -1,0 +1,176 @@
+"""Experimento do MELHOR CASO: cada ação, aplicada na hora e no alvo certos, defende? (diagnóstico)
+
+Pergunta: as ações são fracas, ou é a política que as usa mal? Aqui a política é um oráculo
+(coord_seg_sla/experiments/oraculo.py): espera ver o ataque e aplica UMA ação do tipo pedido no grupo
+atacado de verdade. Se nem assim a ação supera o ruído, a ação é fraca.
+
+Por cenário (rep 0, a mesma semente de tráfego em todos os runs): 00, A0 e, para cada tipo de ação,
+um AD com o oráculo — com as ações de hoje (config `atual`) e com as defesas reforçadas (config `forte`,
+configs/step_timing_v3_defesas.yaml). Nomes dos runs: `<config>_<tipo>` (ex.: forte_ph).
+
+  escolher  (na BOOK, com os dados da coleta v3) sorteia os cenários: só de TREINO, com o ataque visível
+            (custo do ataque ΣSLA(00) − ΣSLA(A0) ≥ 0,61 = 2× o ruído dos gêmeos — critério que só usa
+            00 e A0, nunca o resultado de uma ação), até 3 por tipo de ataque; reparte entre as máquinas
+  rodar     (em cada máquina) roda os cenários da sua lista; retoma do que já terminou
+  analisar  (na BOOK) ΔSLA de cada ação contra o A0 do mesmo cenário, em múltiplos do ruído, por tipo
+            de ataque, e forte × atual pareado
+
+Uso:
+    PYTHONPATH="$PWD" .venv/bin/python scripts/melhor_caso.py escolher runs_v3 ~/espelho_v3/*/runs_v3
+    sudo tmux new -d -s mc "bash scripts/melhor_caso.sh"          # em cada máquina
+    PYTHONPATH="$PWD" .venv/bin/python scripts/melhor_caso.py analisar runs_mc ~/espelho_v3/*/runs_mc
+"""
+import argparse
+import collections
+import hashlib
+import json
+import math
+import re
+import statistics
+from pathlib import Path
+
+CONFIGS = {"atual": "configs/step_timing_v3.yaml", "forte": "configs/step_timing_v3_defesas.yaml"}
+CURTO = {"port_hopping": "ph", "replica_increase": "ri", "replica_expand": "re", "redirect": "rd",
+         "bw_decrease": "bw"}
+IDS = Path("configs/melhor_caso_ids.json")
+LIMIAR = 0.61          # 2× o ruído mediano dos gêmeos (0,306)
+RUIDO = 0.48           # dp do ruído do episódio (aprendibilidade, gêmeos)
+POR_ATAQUE = 3
+COTAS = {"book": 0.43, "pc4": 0.33, "mint35": 0.24}
+
+
+def _ordem(sid):
+    return hashlib.sha256(f"{sid}|melhor_caso".encode()).hexdigest()
+
+
+def cmd_escolher(args):
+    from coord_seg_sla.experiments.scenarios import bank
+    from scripts.custo_ataque import custos
+    from scripts.piloto_gemeos import dividir
+    treino = set(json.loads(Path(args.split).read_text())["train"])
+    linhas = custos(args.roots, treino)
+    por = collections.defaultdict(list)
+    for x in linhas:
+        if x["custo"] >= LIMIAR:
+            por[str(x["strata"].get("attack_type"))].append(x["sid"])
+    escolhidos = []
+    for ataque, sids in sorted(por.items()):
+        escolhidos += sorted(sids, key=_ordem)[:POR_ATAQUE]
+    n = len(escolhidos)
+    cotas = {m: round(f * n) for m, f in COTAS.items()}
+    cotas["book"] += n - sum(cotas.values())
+    reparto = dividir(list(bank(Path(args.scenarios))), escolhidos, cotas)
+    IDS.write_text(json.dumps(dict(
+        descricao="Experimento do melhor caso: cenários de treino com o ataque visível (custo ≥ 0,61), "
+                  f"até {POR_ATAQUE} por tipo de ataque, sorteio fixo pelo id",
+        por_ataque={a: len(sorted(s, key=_ordem)[:POR_ATAQUE]) for a, s in sorted(por.items())},
+        **reparto), indent=1))
+    print(f"{n} cenários em {IDS}: " + ", ".join(f"{m} {len(v)}" for m, v in reparto.items()))
+    print("por tipo de ataque:", {a: min(len(s), POR_ATAQUE) for a, s in sorted(por.items())})
+
+
+def cmd_rodar(args):
+    import yaml
+    from coord_seg_sla.experiments.collector import clean_reference, collect
+    from coord_seg_sla.experiments.oraculo import OraculoReativo
+    from coord_seg_sla.experiments.scenarios import bank
+    from coord_seg_sla.net.instance import Instance
+    from scripts.schedule import _matar_orfaos
+    ids = set(json.loads(IDS.read_text())[args.maquina])
+    timings = {c: yaml.safe_load(Path(f).read_text()) for c, f in CONFIGS.items()}
+    instance, out = Instance(0), Path(args.output)
+    print(f"{len(ids)} cenários a rodar ({args.maquina})", flush=True)
+    for scenario in bank(Path(args.scenarios)):
+        if scenario["id"] not in ids:
+            continue
+        _matar_orfaos()
+        clean, calibrated = clean_reference(out, instance, scenario, timings["atual"], args.cfg, 0)
+        print(clean, flush=True)
+        print(collect(out, instance, calibrated, timings["atual"], args.cfg, "nothing", 0, attack=True), flush=True)
+        for config, timing in timings.items():
+            for tipo, curto in CURTO.items():
+                print(collect(out, instance, calibrated, timing, args.cfg, f"{config}_{curto}", 0,
+                              attack=True, agent=OraculoReativo(tipo)), flush=True)
+
+
+RUN = re.compile(r"^(?P<sid>[^-/]+)-(?P<variant>00|A0|AD)-(?P<name>[^/]+)-r0$")
+
+
+def carregar(roots):
+    from coord_seg_sla.learning.reward import RewardConfig, episode_rewards, load_run
+    cfg = RewardConfig(lam_op=0.15, rollback_bonus=0.05)
+    out = collections.defaultdict(dict)
+    for raiz in map(Path, roots):
+        for pronto in raiz.glob("w*/*/pronto"):
+            m = RUN.match(pronto.parent.name)
+            if not m or not (pronto / "steps.csv").exists():
+                continue
+            meta, rows = load_run(pronto)
+            agiu = any(r["action"]["action_type"] != "NOTHING" for r in rows[1:])
+            nome = m["variant"] if m["variant"] != "AD" else m["name"]
+            out[m["sid"]][nome] = dict(sla=sum(episode_rewards(meta["scenario"], rows, cfg)["sla"]), agiu=agiu,
+                                       ataque=str((meta["scenario"].get("strata") or {}).get("attack_type")))
+    return out
+
+
+def _resumo(v):
+    if not v:
+        return "—"
+    m = statistics.mean(v)
+    e = 1.96 * statistics.stdev(v) / math.sqrt(len(v)) if len(v) > 1 else float("nan")
+    return f"{m:+.3f} [{m - e:+.3f}, {m + e:+.3f}] ({m / RUIDO:+.2f}× ruído, vence {sum(x > 0 for x in v)}/{len(v)})"
+
+
+def analisar(dados):
+    L = [f"{len(dados)} cenários | ΔSLA = ΣSLA(ação) − ΣSLA(A0), mesmo cenário e semente; ruído do episódio ≈ {RUIDO}"]
+    for config in CONFIGS:
+        L.append(f"\n=== config {config}")
+        for tipo, curto in CURTO.items():
+            nome = f"{config}_{curto}"
+            d = [c[nome]["sla"] - c["A0"]["sla"] for c in dados.values() if nome in c and "A0" in c]
+            agiu = sum(c[nome]["agiu"] for c in dados.values() if nome in c)
+            L.append(f"  {tipo:<17} {_resumo(d)}  agiu em {agiu}/{len(d)}")
+    L.append("\n=== forte − atual (mesma ação, mesmo cenário)")
+    for tipo, curto in CURTO.items():
+        d = [c[f"forte_{curto}"]["sla"] - c[f"atual_{curto}"]["sla"] for c in dados.values()
+             if f"forte_{curto}" in c and f"atual_{curto}" in c]
+        L.append(f"  {tipo:<17} {_resumo(d)}")
+    L.append("\n=== por tipo de ataque: ΔSLA médio contra o A0 (n)")
+    ataques = sorted({c["A0"]["ataque"] for c in dados.values() if "A0" in c})
+    cols = [f"{c}_{k}" for c in CONFIGS for k in CURTO.values()]
+    L.append("  " + "ataque".ljust(8) + "".join(f"{c:>10}" for c in cols))
+    for a in ataques:
+        linha = "  " + a.ljust(8)
+        for nome in cols:
+            d = [c[nome]["sla"] - c["A0"]["sla"] for c in dados.values()
+                 if "A0" in c and c["A0"]["ataque"] == a and nome in c]
+            linha += f"{statistics.mean(d):>+8.2f}({len(d)})" if d else f"{'—':>10}"
+        L.append(linha)
+    return "\n".join(L)
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    e = sub.add_parser("escolher")
+    e.add_argument("roots", nargs="+")
+    e.add_argument("--split", default="configs/split_v3.json")
+    e.add_argument("--scenarios", default="configs/scenarios_v2.yaml")
+    r = sub.add_parser("rodar")
+    r.add_argument("--maquina", required=True)
+    r.add_argument("--cfg", default="/usr/local/etc/snort/snort.lua")
+    r.add_argument("--scenarios", default="configs/scenarios_v2.yaml")
+    r.add_argument("--output", default="runs_mc")
+    a = sub.add_parser("analisar")
+    a.add_argument("roots", nargs="+")
+    args = ap.parse_args(argv)
+    if args.cmd == "escolher":
+        cmd_escolher(args)
+    elif args.cmd == "rodar":
+        cmd_rodar(args)
+    else:
+        print(analisar(carregar(args.roots)))
+
+
+if __name__ == "__main__":
+    main()

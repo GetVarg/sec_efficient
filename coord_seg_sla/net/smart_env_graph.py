@@ -5,6 +5,14 @@ Ações (índice de entidade → alvo):
   * G..G+L-1: enlaces (ordenados pelo nome) — bw_increase / bw_decrease.
 O passo de banda é 3% da capacidade base do enlace (no v1: 0,3 Mbit/s em 10 Mbit/s)
 e a banda fica entre 10% e 100% da base.
+
+Defesas reforçadas (chave `defesas:` da config de tempo; sem ela, tudo como acima — os dados já
+coletados continuam válidos e comparáveis):
+  * port_hopping: reinicio (padrão: troca a porta INTERNA e reinicia os servidores; o atacante segue,
+    porque a borda reescreve o VIP:80 de todos) | remapear (a porta pública muda: só os clientes
+    do grupo passam, o resto do TCP para o VIP:80 é descartado; sem reiniciar servidor);
+  * bw_passo: fração da base por ação (padrão 0,03); bw_teto: teto em múltiplos da base (padrão 1,0);
+  * replicas_todo_ip: UDP/ICMP também balanceados entre as réplicas (padrão: só TCP/80).
 """
 
 from functools import partial
@@ -41,9 +49,13 @@ class SmartEnvV2(SmartEnv):
             net.link_names, net.bandwidth, net.link_util, capacity,
         )
 
+    def _defesas(self):
+        return getattr(self.fabric, "defesas", None) or {}
+
     def _bw_limits(self, net, link):
         base = net.base_bandwidth[link]
-        return BW_FLOOR * base, base, BW_STEP * base
+        d = self._defesas()
+        return BW_FLOOR * base, d.get("bw_teto", 1.0) * base, d.get("bw_passo", BW_STEP) * base
 
     def valid_actions(self):
         net = self.fabric
@@ -98,6 +110,10 @@ class SmartEnvV2(SmartEnv):
             if kind.startswith("redirect:"):
                 restore = partial(net.route, name, net.paths[name])
                 net.route(name, int(kind.split(":")[1]))
+            elif kind == "port_hopping" and self._defesas().get("port_hopping") == "remapear":
+                estava = service.restrito
+                service.restringir([net.clients[h].IP() for h in net.groups[name]])
+                restore = (lambda: None) if estava else service.liberar
             elif kind == "port_hopping":
                 restore = partial(service.set_port, service.port)
                 service.apply(kind)

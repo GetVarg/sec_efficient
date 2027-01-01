@@ -555,3 +555,35 @@ vizinhas); o teto NÃO estava inflado. Veredito NÃO (R² 0,015, acaso 0,018, p 
 A0 das reps 1–2 (700 runs) deixa de ser prioridade: o código fica pronto e desligado (`coleta_v3.a0reps`
 ausente = 1). STRESS volta a aparecer como o ataque em que a defesa parece funcionar (port_hopping
 +0,27 [IC +0,04, +0,49]; antes, rollback +0,56) — hipótese, dado o número de comparações.
+
+## 11. As ações são fracas? Defesas reforçadas e experimento do melhor caso (branch `feat/v3-defesas-reforcadas`, 1/1, 17h40)
+
+Leitura do código das ações (v2/v3):
+- **port_hopping** troca a porta INTERNA do servidor; a borda reescreve `VIP:80` para a porta nova para
+  TODO o tráfego, inclusive o do atacante (todos os ataques miram `VIP:80` ou o VIP). Não despista:
+  na prática é um "reinício do serviço" (mata e sobe os servidores; derruba conexões presas do ataque e
+  da sonda). A validação parcial (`l015p95` só com port_hopping + rollback, o melhor até aqui) sugere
+  que esse reinício dá algum alívio contra ataques de conexão.
+- **bw_decrease/bw_increase**: 3% da banda base por ação, no enlace inteiro (legítimo + ataque), teto na
+  base — ≤ 15% em ~5 decisões.
+- **replica_***: balanceamento só do TCP/80; UDP e ICMP vão para a 1ª réplica.
+- **redirect**: só os clientes legítimos mudam de caminho (o atacante tem rota fixa); os caminhos
+  terminam no mesmo switch de borda.
+- Correção de hipótese anterior: os servidores rodam com `tcp_syncookies=0` e backlog 64 (o SYN não
+  está sendo barrado pelo kernel).
+
+Defesas reforçadas, configuráveis (chave `defesas:` da config; sem ela, tudo como antes — os dados já
+coletados seguem válidos): `port_hopping: remapear` (a porta pública muda; só os clientes do grupo passam,
+o resto do TCP/80 é descartado — pressuposto padrão do port hopping: o atacante não conhece a porta nova.
+Limite de realismo: sem tempo de redescoberta pelo atacante, tende a ser forte demais contra ataques de
+aplicação; não afeta UDP/ICMP), `bw_passo` (0,25 em `step_timing_v3_defesas.yaml`), `bw_teto` (1,0) e
+`replicas_todo_ip` (UDP/ICMP também balanceados).
+
+**Experimento do melhor caso** (`scripts/melhor_caso.py`, `melhor_caso.sh`): cenários de TREINO com o
+ataque visível (custo ≥ 0,61, critério só de 00/A0), até 3 por tipo de ataque; por cenário 00, A0 e um
+oráculo por tipo de ação (espera ver o ataque e aplica UMA ação na vítima real, sem mexer no sorteio do
+ataque), nas configs `atual` e `forte`; tudo na rep 0 (mesma semente). Saída: ΔSLA de cada ação contra
+o A0, em múltiplos do ruído (0,48), por tipo de ataque, e forte × atual pareado. Leitura fixada antes:
+uma ação "defende" se a média de ΔSLA contra o A0 passar de 0,5× o ruído (0,24) com IC 95% acima de 0.
+Se nenhuma ação `atual` passar e alguma `forte` passar, a fraqueza é das ações (e a recoleta com as
+defesas reforçadas se justifica); se nenhuma das duas passar, o limite é outro (tempo de reação, medição).

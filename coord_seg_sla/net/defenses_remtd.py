@@ -21,6 +21,7 @@ class Service:
         self.mac = f"02:ab:00:00:00:{self.id:02x}"
         self.edge, self.pool, self.ports = edge, pool, ports
         self.active, self.port = 1, 8080
+        self.restrito = False
         self.processes = []
 
     def listen(self, port):
@@ -87,6 +88,27 @@ class Service:
         except BaseException:
             self.active = old
             raise
+
+    # -- port hopping "de verdade" (defesas.port_hopping: remapear) ------------------------------
+    # A porta pública muda e só os clientes legítimos do grupo (conhecidos da operadora) são levados a
+    # ela; o que continua chegando na porta antiga (o atacante, que não sabe a nova) é descartado.
+    # Emulação: na borda, os clientes do grupo passam (prioridade 160) e o resto do TCP para o VIP na
+    # porta 80 cai (155). UDP/ICMP não são afetados (não dependem de porta de serviço TCP).
+    @property
+    def cookie(self):
+        return f"0x{0xd0000 + self.id:x}"
+
+    def restringir(self, client_ips):
+        flows = [f"cookie={self.cookie},priority=160,tcp,nw_src={ip},nw_dst={self.vip},tp_dst=80,"
+                 f"actions=mod_tp_dst:{self.port},group:{self.id}" for ip in client_ips]
+        flows.append(f"cookie={self.cookie},priority=155,tcp,nw_dst={self.vip},tp_dst=80,actions=drop")
+        for flow in flows:
+            of(self.edge, "add-flow", flow)
+        self.restrito = True
+
+    def liberar(self):
+        of(self.edge, "del-flows", f"cookie={self.cookie}/-1")
+        self.restrito = False
 
     def apply(self, name):
         if name == "port_hopping":
