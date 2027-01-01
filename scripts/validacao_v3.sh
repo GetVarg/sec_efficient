@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Validação da v3: o DT treinado como decision engine nos 50 cenários de VALIDAÇÃO (nunca no teste).
 #
-# Por cenário, contra o MESMO 00/A0 (comparação pareada): o DT com três retornos-alvo (RTG = p75, p90
-# e p95 dos retornos de treino, lidos de dt_v3/rtg.json) e a mixture (a política de coleta) ×3. Os
+# Por cenário, contra o MESMO 00/A0 (comparação pareada): cada DT de validacao_v3.modelos (um por λ_op)
+# com RTG = p90 e p95 dos seus retornos de treino, e a mixture (a política de coleta) ×3. Os
 # runs da mixture também servem de dado offline da validação, no mesmo formato da coleta.
 # Os cenários de cada máquina estão em configs/val_v3_maquinas.json (a mint35 fica com os menores).
 #
@@ -18,8 +18,10 @@ if [ "${1:-}" = "--checar" ]; then CHECAR=1; fi
 CFG=/usr/local/etc/snort/snort.lua
 TIMING=configs/step_timing_v3.yaml
 IDS=configs/val_v3_maquinas.json
-MODELO=dt_v3
 OUT=runs_val_v3
+# Modelos a validar: um por λ_op, listados em validacao_v3.modelos pelo treino_v3.sh (ex.: "l015 l005 l0");
+# cada um roda com RTG = p90 e p95 dos seus retornos de treino (dt_v3_<tag>/rtg.json).
+MODELOS="$(cat validacao_v3.modelos 2>/dev/null)"
 
 case "$(hostname)" in
   BOOK-H6JGR19NR1*|book-h6jgr19nr1*) MAQ=book ;;
@@ -29,17 +31,24 @@ case "$(hostname)" in
 esac
 export PYTHONUNBUFFERED=1
 
-rtg() { .venv/bin/python -c "import json,sys; print(json.load(open('$MODELO/rtg.json'))[sys.argv[1]])" "$1" 2>/dev/null; }
+rtg() { .venv/bin/python -c "import json,sys; print(json.load(open(sys.argv[1]+'/rtg.json'))[sys.argv[2]])" "$1" "$2" 2>/dev/null; }
 numero() { [[ "$1" =~ ^[+-]?[0-9]+([.][0-9]+)?([eE][+-]?[0-9]+)?$ ]]; }
-R75="$(rtg p75)"; R90="$(rtg p90)"; R95="$(rtg p95)"
+ARGS=(); RUIM=""
+for T in $MODELOS; do
+  for P in p90 p95; do
+    R="$(rtg dt_v3_$T $P)"
+    if [ -f dt_v3_$T/model.pt ] && numero "$R"; then ARGS+=(--modelo "${T}${P}=dt_v3_$T/model.pt@$R"); else RUIM="$RUIM dt_v3_$T($P)"; fi
+  done
+done
 
 ok=1
 check() { if eval "$2"; then echo "OK      $1"; else echo "FALHOU  $1"; ok=0; fi; }
 echo "máquina: $MAQ | config: $TIMING | saída: $OUT"
 check "venv do repo"                      '[ -x .venv/bin/python ]'
 check "config v3 ($TIMING)"               'grep -q "action_timing: immediate" $TIMING && grep -q "capture_mode: continuous" $TIMING'
-check "modelo $MODELO/model.pt"           '[ -f $MODELO/model.pt ]'
-check "RTGs lidos de $MODELO/rtg.json ($R75 / $R90 / $R95)" 'numero "$R75" && numero "$R90" && numero "$R95"'
+check "modelos em validacao_v3.modelos ($MODELOS)" '[ -n "$MODELOS" ]'
+check "model.pt e RTGs de cada modelo${RUIM:+ — faltam:$RUIM}" '[ -z "$RUIM" ] && [ ${#ARGS[@]} -gt 0 ]'
+for ((k=1; k<${#ARGS[@]}; k+=2)); do echo "        ${ARGS[$k]}"; done
 check "lista de cenários desta máquina"   '.venv/bin/python -c "import json; assert json.load(open(\"$IDS\"))[\"$MAQ\"]" 2>/dev/null'
 check "nenhum cenário de teste na lista"  '.venv/bin/python -c "import json; v=set(json.load(open(\"$IDS\"))[\"$MAQ\"]); t=set(json.load(open(\"configs/split_v3.json\"))[\"test\"]); assert not v & t" 2>/dev/null'
 check "rollout_dt com --ids/--chave"      'grep -q -- "--chave" scripts/rollout_dt.py'
@@ -59,7 +68,7 @@ for i in $(seq 1 50); do
   .venv/bin/python -m scripts.rollout_dt --cfg "$CFG" --scenarios configs/scenarios_v2.yaml --timing "$TIMING" \
       --ids "$IDS" --chave "$MAQ" --output "$OUT" --num-workers-global 1 --worker-global-id 0 \
       --epsilon 0 --repetitions 1 \
-      --modelo "dt75=$MODELO/model.pt@$R75" --modelo "dt90=$MODELO/model.pt@$R90" --modelo "dt95=$MODELO/model.pt@$R95" \
+      "${ARGS[@]}" \
       --politica mixture --reps-politica 3 >> validacao_v3.log 2>&1
   c=$?
   echo "== saiu com codigo $c em $(date) ==" >> validacao_v3.log

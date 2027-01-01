@@ -32,7 +32,8 @@ def main():
     parser.add_argument("--width", type=int, default=48)
     parser.add_argument("--heads", type=int, default=4)
     parser.add_argument("--lam-op", type=float, default=0.15)
-    parser.add_argument("--rollback-bonus", type=float, default=0.05)
+    parser.add_argument("--rollback-bonus", type=float, default=None,
+                        help="padrão: min(0,05, λ_op·w_act), o máximo que o λ_op permite (0 com λ_op = 0)")
     parser.add_argument("--absolute", action="store_true", help="retorno absoluto em vez de relativo ao A0")
     parser.add_argument("--fractions", type=float, nargs=3, default=(0.70, 0.10, 0.20),
                         metavar=("TREINO", "VAL", "TESTE"))
@@ -46,7 +47,10 @@ def main():
     parser.add_argument("--output", required=True)
     args = parser.parse_args()
 
+    if args.rollback_bonus is None:
+        args.rollback_bonus = min(0.05, args.lam_op * RewardConfig.w_act)
     config = RewardConfig(lam_op=args.lam_op, rollback_bonus=args.rollback_bonus)
+    print(f"recompensa: λ_op={config.lam_op} bônus de rollback={config.rollback_bonus}")
     pairs = paired(discover(args.roots))
     split = (json.loads(Path(args.split).read_text(encoding="utf8")) if args.split
              else split_by_scenario(list(pairs), args.fractions, args.seed))
@@ -84,7 +88,7 @@ def main():
     iniciais = sorted(float(e.returns[0]) for e in data["train"])
     q = lambda p: iniciais[min(len(iniciais) - 1, round(p * (len(iniciais) - 1)))]
     rtg = {"p50": q(0.50), "p75": q(0.75), "p90": q(0.90), "p95": q(0.95), "max": iniciais[-1],
-           "n_episodios": len(iniciais),
+           "n_episodios": len(iniciais), "lam_op": config.lam_op, "rollback_bonus": config.rollback_bonus,
            "descricao": "percentis do retorno total (relativo ao A0) dos episódios de treino: candidatos a RTG"}
     (out / "rtg.json").write_text(json.dumps(rtg, indent=1), encoding="utf8")
     print("RTG candidatos:", {k: round(v, 3) for k, v in rtg.items() if isinstance(v, float)})

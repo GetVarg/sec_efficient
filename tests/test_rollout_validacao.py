@@ -67,10 +67,11 @@ def _repo_v3(tmp_path, maquina_host="pedro-300E5M-300E5L", com_modelo=True, ids=
     (tmp_path / "configs/val_v3_maquinas.json").write_text(json.dumps(ids or {"mint35": ["v1", "v2"]}))
     (tmp_path / ".venv/bin").mkdir(parents=True)
     (tmp_path / ".venv/bin/python").symlink_to(sys.executable)
-    if com_modelo:
-        (tmp_path / "dt_v3").mkdir()
-        (tmp_path / "dt_v3/model.pt").write_text("x")
-        (tmp_path / "dt_v3/rtg.json").write_text(json.dumps({"p75": 0.1, "p90": 0.2, "p95": 0.31}))
+    (tmp_path / "validacao_v3.modelos").write_text("l015 l0\n")
+    for tag in (("l015", "l0") if com_modelo else ("l015",)):
+        (tmp_path / f"dt_v3_{tag}").mkdir()
+        (tmp_path / f"dt_v3_{tag}/model.pt").write_text("x")
+        (tmp_path / f"dt_v3_{tag}/rtg.json").write_text(json.dumps({"p90": 0.2, "p95": 0.31}))
     fake = tmp_path / "bin"
     fake.mkdir()
     (fake / "hostname").write_text(f"#!/bin/sh\necho {maquina_host}\n")
@@ -84,6 +85,7 @@ def _repo_v3(tmp_path, maquina_host="pedro-300E5M-300E5L", com_modelo=True, ids=
 def test_validacao_v3_checar_ok(tmp_path):
     out = _repo_v3(tmp_path)
     assert "máquina: mint35" in out.stdout and "2 cenários nesta máquina" in out.stdout
+    assert "l0p95=dt_v3_l0/model.pt@0.31" in out.stdout and "l015p90=dt_v3_l015/model.pt@0.2" in out.stdout
     falhas = [l for l in out.stdout.splitlines() if l.startswith("FALHOU") and "snort" not in l]
     assert not falhas, out.stdout
 
@@ -91,5 +93,4 @@ def test_validacao_v3_checar_ok(tmp_path):
 def test_validacao_v3_recusa_teste_e_modelo_faltando(tmp_path):
     out = _repo_v3(tmp_path, com_modelo=False, ids={"mint35": ["v1", "t1"]})
     assert out.returncode == 1
-    assert "FALHOU  modelo dt_v3/model.pt" in out.stdout and "FALHOU  nenhum cenário de teste" in out.stdout
-    assert "FALHOU  RTGs" in out.stdout
+    assert "faltam: dt_v3_l0(p90) dt_v3_l0(p95)" in out.stdout and "FALHOU  nenhum cenário de teste" in out.stdout

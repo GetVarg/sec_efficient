@@ -11,9 +11,21 @@
 #
 # Tudo vai para a tela e para treino_v3.txt.   Uso:  bash scripts/treino_v3.sh
 # Só as etapas 1–4 (sem treinar):                     bash scripts/treino_v3.sh --so-revisar
+# Um modelo por λ_op, sem refazer a revisão:          bash scripts/treino_v3.sh --so-treino --lambdas "0.15 0.05 0"
 set -u
 cd "$(dirname "$0")/.." || exit 1
-SO_REVISAR=0; [ "${1:-}" = "--so-revisar" ] && SO_REVISAR=1
+SO_REVISAR=0; SO_TREINO=0; LAMBDAS="0.15"
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --so-revisar) SO_REVISAR=1 ;;
+    --so-treino)  SO_TREINO=1 ;;          # pula 1–4 (revisão já feita)
+    --lambdas)    LAMBDAS="$2"; shift ;;  # ex.: --lambdas "0.15 0.05 0" — um modelo por λ_op
+    *) echo "opção desconhecida: $1"; exit 1 ;;
+  esac
+  shift
+done
+tag() { echo "l$(echo "$1" | tr -d '.')"; }   # 0.15 -> l015, 0 -> l0, 0.05 -> l005
+for L in $LAMBDAS; do [[ "$L" =~ ^[0-9]+([.][0-9]+)?$ ]] || { echo "λ_op inválido: $L"; exit 1; }; done
 case "$(hostname)" in BOOK-H6JGR19NR1*|book-h6jgr19nr1*) ;; *) echo "rode na BOOK (aqui é $(hostname))"; exit 1 ;; esac
 [ "$(id -u)" = 0 ] && { echo "rode como pedro, sem sudo"; exit 1; }
 
@@ -26,6 +38,7 @@ SSH_GAL=(-o ControlMaster=auto -o ControlPath=/tmp/galactus-%r@%h -o ControlPers
 exec > >(tee -a treino_v3.txt) 2>&1
 echo "########## treino_v3 $(date)"
 
+if [ "$SO_TREINO" = 0 ]; then
 echo "========== 1. CÓPIA das pastas pronto/"
 if pgrep -f "[s]cripts.schedule --queue" >/dev/null; then echo "PARE: a coleta ainda está rodando nesta máquina"; exit 1; fi
 for P in $MAQS; do
@@ -52,8 +65,9 @@ else
   echo "   (~/val_junto não encontrado nesta máquina)"
 fi
 [ "$SO_REVISAR" = 1 ] && { echo "--so-revisar: parei antes do treino"; exit 0; }
+fi
 
-echo "========== 5. TREINO NO GALACTUS (só os cenários de treino)"
+echo "========== 5. TREINO NO GALACTUS (só os cenários de treino; λ_op: $LAMBDAS)"
 rm -rf ~/dados_v3_treino
 $PY - $RAIZES <<'EOF' || exit 1
 import json, re, shutil, sys
@@ -76,19 +90,33 @@ git fetch -q origin feat/v2-extracao-features-acoes && git archive FETCH_HEAD co
 ssh "${SSH_GAL[@]}" $GAL "mkdir -p $GAL_REPO && rm -rf $GAL_REPO/dados_v3_treino" || { echo "PARE: não conectou no galactus"; exit 1; }
 scp -q "${SSH_GAL[@]}" /tmp/codigo_v3.tar $GAL:/tmp/codigo_v3.tar || exit 1
 rsync -a -e "ssh ${SSH_GAL[*]}" ~/dados_v3_treino $GAL:$GAL_REPO/ || { echo "PARE: envio dos dados falhou"; exit 1; }
-ssh "${SSH_GAL[@]}" $GAL "cd $GAL_REPO && tar xf /tmp/codigo_v3.tar && rm -rf dt_v3 && \
-    PYTHONPATH=\$PWD $GAL_PY -m scripts.train_offline dados_v3_treino --mode dt --epochs 50 --patience 8 \
-      --split configs/split_v3.json --val-de-treino 0.1 --output dt_v3" || { echo "PARE: treino falhou"; exit 1; }
+ssh "${SSH_GAL[@]}" $GAL "cd $GAL_REPO && tar xf /tmp/codigo_v3.tar" || exit 1
+MODELOS=""
+for L in $LAMBDAS; do
+  T=$(tag "$L"); echo "---------- λ_op = $L  ->  dt_v3_$T"
+  ssh "${SSH_GAL[@]}" $GAL "cd $GAL_REPO && rm -rf dt_v3_$T && \
+      PYTHONPATH=\$PWD $GAL_PY -m scripts.train_offline dados_v3_treino --mode dt --epochs 50 --patience 8 \
+        --lam-op $L --split configs/split_v3.json --val-de-treino 0.1 --output dt_v3_$T" \
+    || { echo "PARE: treino com λ_op=$L falhou"; exit 1; }
+  MODELOS="$MODELOS $T"
+done
 
 echo "========== 6. MODELO PARA AS MÁQUINAS DA VALIDAÇÃO"
-rm -rf dt_v3
-rsync -a -e "ssh ${SSH_GAL[*]}" $GAL:$GAL_REPO/dt_v3 ./ || { echo "PARE: não trouxe o modelo"; exit 1; }
+DIRS=""
+for T in $MODELOS; do
+  rm -rf dt_v3_$T
+  rsync -a -e "ssh ${SSH_GAL[*]}" $GAL:$GAL_REPO/dt_v3_$T ./ || { echo "PARE: não trouxe dt_v3_$T"; exit 1; }
+  DIRS="$DIRS dt_v3_$T"
+done
+echo $MODELOS > validacao_v3.modelos        # a validação roda estes modelos (p90 e p95 de cada)
 F="scripts/rollout_dt.py scripts/validacao_v3.sh scripts/schedule.py configs/val_v3_maquinas.json configs/step_timing_v3.yaml configs/split_v3.json"
-git archive FETCH_HEAD $F | tar x && tar cf /tmp/val_v3.tar $F dt_v3
+git archive FETCH_HEAD $F | tar x && tar cf /tmp/val_v3.tar $F $DIRS validacao_v3.modelos
 for P in $MAQS; do
   IP=${P#*:}
-  scp -q /tmp/val_v3.tar pedro@$IP:/tmp/ && ssh pedro@$IP "cd ~/coord-seg-sla-v2 && rm -rf dt_v3 && tar xf /tmp/val_v3.tar" \
-    && echo "   ${P%%:*}: modelo e código copiados" || echo "   ${P%%:*}: FALHOU a cópia"
+  scp -q /tmp/val_v3.tar pedro@$IP:/tmp/ && ssh pedro@$IP "cd ~/coord-seg-sla-v2 && rm -rf $DIRS && tar xf /tmp/val_v3.tar" \
+    && echo "   ${P%%:*}: modelos e código copiados" || echo "   ${P%%:*}: FALHOU a cópia"
 done
-echo "RTGs: $(cat dt_v3/rtg.json | tr -d '\n ')"
+for T in $MODELOS; do
+  echo "   dt_v3_$T: $($PY -c "import json;r=json.load(open('dt_v3_$T/rtg.json'));print(f\"λ_op={r['lam_op']}  p90={r['p90']:+.3f}  p95={r['p95']:+.3f}\")")"
+done
 echo "PRONTO. Agora dispare a validação nas três máquinas (a mesma linha em cada uma)."
