@@ -395,3 +395,17 @@ fora da curva (o dp continua no relatório); (2) cada par mostra a carga e o atr
 acompanha o ruído": correlação de postos de |ruído A0| com carga, atraso e nº de hosts (n ≥ 8) — se a carga não
 acompanhar o ruído, ela não é a explicação e a refação por CPU é só seguro; (4) `--desde` separa os gêmeos do
 regime novo (pacote leve, a partir de 31/12 20h30) dos anteriores.
+
+### 8.12 Captura contínua (31/12, 21h30)
+Medido por janela nas topologias grandes (BOOK/pc4): abrir as capturas ~2 s, janela da sonda ~2,8 s (2,5 + ~0,3 s
+de espera dos pedidos), **fechar as capturas ~2,7–3,4 s**, processar ~0,4 s (pacote leve) → ~1% das janelas no
+ritmo de 5 s. Além do tempo, a captura de cada janela cobria MAIS que a janela (abertura interface a interface e
+o fechamento com tráfego e ataque correndo) — quanto mais, conforme a rede e a máquina — e dela saem os alertas
+do Snort (detecção usada pelas regras), a contagem do ataque e a vazão. A latência/SLA (da sonda) não era afetada.
+`CapturaContinua` (capture.py): um dumpcap por captura no episódio inteiro, escrevendo num pipe (sem buffer de
+arquivo); cada janela é recortada pelos carimbos em [t0, t1) — o mesmo intervalo da sonda (`janela_relogio`) —,
+com os blocos originais byte a byte; espera um pacote ≥ t1 + 0,2 s (ordem entre interfaces). Opção
+`capture_mode: continuous`, config `configs/step_timing_captura.yaml` (= rapido + captura contínua).
+**Muda a medição da detecção** (alertas contados em 2,5 s, não em 2,5–8 s): piloto de gêmeos `captura` × `rapido`
+nos cenários do piloto antes de usar, com os critérios "não piorar" (8.7). Espera-se menos alertas por janela.
+Escalonador passa a encerrar também dumpcap órfão.

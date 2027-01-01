@@ -39,8 +39,18 @@ class SmartEnv(EntityEnv):
         self.victims = set()
         self.undo_history = []
 
+    def _parar_capturas(self):
+        capturas, self._capturas = getattr(self, "_capturas", None), None
+        if capturas:
+            for c in capturas[1:]:
+                try:
+                    c.parar()
+                except Exception:
+                    pass
+
     def close(self):
         self.undo_history.clear()
+        self._parar_capturas()                  # antes de a rede sumir
         if self.fabric:
             fabric = self.fabric
             fabric.__exit__(None, None, None)
@@ -108,10 +118,26 @@ class SmartEnv(EntityEnv):
         client_cap = self.folder / f"{label}.clients.pcapng"
         edge_ports, client_ports = self.capture_ports(net)
         t_abrir = time.monotonic()
-        with capture(cap, edge_ports), capture(client_cap, client_ports):
+        if self.timing.get("capture_mode") == "continuous":
+            # captura ligada o episódio inteiro; a janela é recortada pelo horário, no MESMO intervalo da sonda
+            if getattr(net, "probe_mode", None) != "persistent":
+                raise ValueError("capture_mode: continuous exige probe_mode: persistent")
+            portas = (tuple(edge_ports), tuple(client_ports))
+            if getattr(self, "_capturas", None) is None or self._capturas[0] != portas:
+                self._parar_capturas()
+                from .smart_network.capture import CapturaContinua
+                self._capturas = (portas, CapturaContinua(edge_ports), CapturaContinua(client_ports))
             t_janela = time.monotonic()
             probes = net.sample(duration)
             t_fechar = time.monotonic()
+            t0w, t1w = net.janela_relogio
+            self._capturas[1].recortar(t0w, t1w, cap)
+            self._capturas[2].recortar(t0w, t1w, client_cap)
+        else:
+            with capture(cap, edge_ports), capture(client_cap, client_ports):
+                t_janela = time.monotonic()
+                probes = net.sample(duration)
+                t_fechar = time.monotonic()
         start = time.monotonic()
         # onde vai o tempo da janela (só registro): abrir as capturas, a janela da sonda (inclui esperar
         # os pedidos começados nela terminarem) e fechar as capturas

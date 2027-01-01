@@ -193,7 +193,7 @@ def gerar(medidas, duracoes, n_cenarios_500=500, reps_por_cenario=6, maquinas=3,
             "não são os mesmos cenários, então ainda não dá para comparar)")
         R.p("\n| config | cenários | ruído 00 (dp) | ruído A0 (dp) | Δ por janela 00 | antes | durante | depois |")
         R.p("|---|---|---|---|---|---|---|---|")
-        for c in [ORIGINAL, "continua_manha", "continua", "estavel", "trafego", "rapido"]:
+        for c in [ORIGINAL, "continua_manha", "continua", "estavel", "trafego", "rapido", "captura"]:
             m = medidas.get(c, [])
             if not m:
                 continue
@@ -215,7 +215,7 @@ def gerar(medidas, duracoes, n_cenarios_500=500, reps_por_cenario=6, maquinas=3,
         "diferença média por janela entre os gêmeos do A0.")
     R.p("\n| config | cenários | ruído 00 (dp) | ruído A0 (dp) | Δ por janela 00 | antes | durante | depois |")
     R.p("|---|---|---|---|---|---|---|---|")
-    for c in [ORIGINAL, "continua_manha"] + [x for x in ("continua", "estavel", "trafego", "rapido")
+    for c in [ORIGINAL, "continua_manha"] + [x for x in ("continua", "estavel", "trafego", "rapido", "captura")
                                               if x not in (NOVA, BASE)] + [BASE, NOVA]:
         m = [r for r in medidas.get(c, []) if r["sid"] in comuns]
         if not m:
@@ -389,15 +389,15 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("roots", nargs="+")
     ap.add_argument("--saida", default="relatorio_piloto.md")
-    ap.add_argument("--nova", default="estavel", help="config avaliada (estavel, trafego, rapido)")
+    ap.add_argument("--nova", default="estavel", help="config avaliada (estavel, trafego, rapido, captura)")
     ap.add_argument("--base", default=None, help="config de referência (padrão: continua; para a rapido: trafego)")
     ap.add_argument("--resumo", action="store_true",
                     help="na tela, só a tabela de ruído, os critérios e o veredito (o arquivo sai completo)")
     args = ap.parse_args(argv)
     medidas, duracoes = carregar(args.roots)
-    base = args.base or ("trafego" if args.nova == "rapido" else "continua")
+    base = args.base or {"rapido": "trafego", "captura": "rapido"}.get(args.nova, "continua")
     rel = gerar(medidas, duracoes, nova=args.nova, base_cfg=base,
-                modo="nao_piorar" if args.nova == "rapido" else "melhorar")
+                modo="nao_piorar" if args.nova in ("rapido", "captura") else "melhorar")
     texto = "\n".join(rel.linhas)
     print(resumir(rel.linhas) if args.resumo else texto)
     Path(args.saida).write_text(texto + "\n", encoding="utf8")

@@ -7,6 +7,8 @@ em cada configuração de execução:
     continua  — sonda de SLA aberta uma vez por episódio (step_timing_persistente.yaml)
     estavel   — sonda contínua + tráfego legítimo contínuo + ritmo fixo entre janelas (step_timing_estavel.yaml)
     trafego   — sonda contínua + tráfego legítimo contínuo, SEM ritmo fixo (step_timing_trafego.yaml)
+    rapido    — trafego + processamento rápido (resultado idêntico) + ritmo fixo de 5 s (step_timing_rapido.yaml)
+    captura   — rapido + captura contínua recortada pelo horário da janela (step_timing_captura.yaml)
 
     runs_piloto/<config>/A e /B — cada uma com 00 (r0) e A0 (r0)
 
@@ -33,7 +35,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 CONFIGS = {"atual": "configs/step_timing.yaml", "continua": "configs/step_timing_persistente.yaml",
            "estavel": "configs/step_timing_estavel.yaml", "trafego": "configs/step_timing_trafego.yaml",
-           "rapido": "configs/step_timing_rapido.yaml"}
+           "rapido": "configs/step_timing_rapido.yaml", "captura": "configs/step_timing_captura.yaml"}
 # pastas guardadas de rodadas anteriores (não são rodadas de novo; entram só na análise)
 ARQUIVADAS = ("continua_manha",)
 
@@ -98,6 +100,8 @@ def cmd_rodar(args):
                                      and timings["trafego"].get("probe_mode") == "persistent"
                                      and not timings["trafego"].get("fixed_cadence")):
         raise SystemExit("configs/step_timing_trafego.yaml: esperado sonda contínua + tráfego contínuo, sem ritmo fixo")
+    if "captura" in timings and timings["captura"].get("capture_mode") != "continuous":
+        raise SystemExit("configs/step_timing_captura.yaml: esperado capture_mode: continuous")
     if "rapido" in timings and not (timings["rapido"].get("processing") == "rapido"
                                     and timings["rapido"].get("fixed_cadence")):
         raise SystemExit("configs/step_timing_rapido.yaml: esperado processing: rapido + fixed_cadence")

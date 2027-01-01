@@ -66,7 +66,7 @@ def _cleanup_interfaces(worker_id):
     )
 
 
-ORFAOS = re.compile(r"coord_seg_sla/net/probe\.py|\bITGSend\b|\bITGRecv\b|\bhping3\b|\bab -q\b|\bsnort\b")
+ORFAOS = re.compile(r"coord_seg_sla/net/probe\.py|\bITGSend\b|\bITGRecv\b|\bhping3\b|\bab -q\b|\bsnort\b|\bdumpcap\b")
 
 
 def orfaos(ps_saida, idade_min=120):

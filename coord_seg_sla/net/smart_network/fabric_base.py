@@ -343,6 +343,8 @@ class Fabric:
         self._start_persistent_probes()
         vip = {name: self.services[g].vip for g, names in self.groups.items() for name in names}
         t0 = time.monotonic()
+        t0_relogio = time.time()               # o mesmo instante no relógio dos carimbos dos pacotes
+        self.janela_relogio = (t0_relogio, t0_relogio + seconds)
         for name, ip in vip.items():
             self._ctl(name, ip)
         time.sleep(max(0.0, t0 + seconds - time.monotonic()))
