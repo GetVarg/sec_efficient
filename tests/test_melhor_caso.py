@@ -51,3 +51,23 @@ def test_analisar_pareia_com_o_a0(tmp_path):
     linhas = {l.split()[0]: l for l in texto.splitlines() if l.startswith("  port_hopping")}
     assert "agiu em 1/1" in texto and "vence 1/1" in texto
     assert "forte − atual" in texto
+
+
+def test_escolher_total_e_min_durante(tmp_path, monkeypatch):
+    import argparse
+    import scripts.custo_ataque as ca
+    import coord_seg_sla.experiments.scenarios as sc
+    from scripts import melhor_caso
+    cen = [dict(id=f"s{i}", phases=[2.5, 2.5 * (1 + i % 3), 5.0], topology=["h"] * (1 + i),
+                strata=dict(attack_type="AB"[i % 2])) for i in range(30)]
+    monkeypatch.setattr(sc, "bank", lambda path: cen)
+    monkeypatch.setattr(ca, "custos", lambda roots, manter: [dict(sid=c["id"], custo=1.0, strata=c["strata"]) for c in cen])
+    split = tmp_path / "split.json"
+    split.write_text(json.dumps({"train": [c["id"] for c in cen]}))
+    saida = tmp_path / "ids.json"
+    melhor_caso.cmd_escolher(argparse.Namespace(roots=[], split=str(split), scenarios="x", min_durante=2,
+                                                total=10, saida=str(saida)))
+    d = json.loads(saida.read_text())
+    ids = sum((d[m] for m in ("book", "pc4", "mint35")), [])
+    assert len(ids) == 10 and sum(d["por_ataque"].values()) == 10
+    assert all(int(i[1:]) % 3 != 0 for i in ids)            # i % 3 == 0 → 1 janela de ataque: fora

@@ -43,30 +43,45 @@ def _ordem(sid):
     return hashlib.sha256(f"{sid}|melhor_caso".encode()).hexdigest()
 
 
+def _n_durante(cenario, janela=2.5):
+    from coord_seg_sla.experiments.scenarios import windows
+    return [n for n, _ in windows(cenario["phases"], janela)].count("durante")
+
+
 def cmd_escolher(args):
     from coord_seg_sla.experiments.scenarios import bank
     from scripts.custo_ataque import custos
     from scripts.piloto_gemeos import dividir
     treino = set(json.loads(Path(args.split).read_text())["train"])
+    cenarios = {c["id"]: c for c in bank(Path(args.scenarios))}
     linhas = custos(args.roots, treino)
     por = collections.defaultdict(list)
     for x in linhas:
-        if x["custo"] >= LIMIAR:
+        if x["custo"] >= LIMIAR and _n_durante(cenarios[x["sid"]]) >= args.min_durante:
             por[str(x["strata"].get("attack_type"))].append(x["sid"])
-    escolhidos = []
-    for ataque, sids in sorted(por.items()):
-        escolhidos += sorted(sids, key=_ordem)[:POR_ATAQUE]
+    # até `por_ataque` por tipo; com --total, reparte o total o mais igual possível entre os tipos
+    escolhidos, faltam = [], args.total
+    for k, (ataque, sids) in enumerate(sorted(por.items(), key=lambda kv: len(kv[1]))):
+        cota = (min(len(sids), -(-faltam // (len(por) - k))) if args.total else POR_ATAQUE)
+        pegos = sorted(sids, key=_ordem)[:cota]
+        escolhidos += pegos
+        if args.total:
+            faltam -= len(pegos)
     n = len(escolhidos)
     cotas = {m: round(f * n) for m, f in COTAS.items()}
     cotas["book"] += n - sum(cotas.values())
-    reparto = dividir(list(bank(Path(args.scenarios))), escolhidos, cotas)
-    IDS.write_text(json.dumps(dict(
-        descricao="Experimento do melhor caso: cenários de treino com o ataque visível (custo ≥ 0,61), "
-                  f"até {POR_ATAQUE} por tipo de ataque, sorteio fixo pelo id",
-        por_ataque={a: len(sorted(s, key=_ordem)[:POR_ATAQUE]) for a, s in sorted(por.items())},
-        **reparto), indent=1))
-    print(f"{n} cenários em {IDS}: " + ", ".join(f"{m} {len(v)}" for m, v in reparto.items()))
-    print("por tipo de ataque:", {a: min(len(s), POR_ATAQUE) for a, s in sorted(por.items())})
+    reparto = dividir(list(cenarios.values()), escolhidos, cotas)
+    por_ataque = collections.Counter(str((cenarios[s].get("strata") or {}).get("attack_type")) for s in escolhidos)
+    saida = Path(args.saida)
+    saida.write_text(json.dumps(dict(
+        descricao="Experimento do melhor caso: cenários de TREINO com o ataque visível (custo ≥ 0,61, só 00/A0) e "
+                  f"≥ {args.min_durante} janela(s) de ataque; "
+                  + (f"{args.total} no total, repartidos entre os tipos" if args.total else f"até {POR_ATAQUE} por tipo")
+                  + "; sorteio fixo pelo id",
+        por_ataque=dict(sorted(por_ataque.items())), **reparto), indent=1))
+    print(f"{n} cenários em {saida}: " + ", ".join(f"{m} {len(v)}" for m, v in reparto.items()))
+    print("por tipo de ataque:", dict(sorted(por_ataque.items())),
+          "| disponíveis:", {a: len(s) for a, s in sorted(por.items())})
 
 
 def cmd_rodar(args):
@@ -76,21 +91,33 @@ def cmd_rodar(args):
     from coord_seg_sla.experiments.scenarios import bank
     from coord_seg_sla.net.instance import Instance
     from scripts.schedule import _matar_orfaos
-    ids = set(json.loads(IDS.read_text())[args.maquina])
+    import random
+    ids = set(json.loads(Path(args.ids).read_text())[args.maquina])
     timings = {c: yaml.safe_load(Path(f).read_text()) for c, f in CONFIGS.items()}
+    tipo_de = {v: k for k, v in CURTO.items()}
+    runs = [r.strip() for r in args.runs.split(",")] if args.runs else [f"{c}_{k}" for c in CONFIGS for k in CURTO.values()]
+    for r in runs:
+        c, _, k = r.partition("_")
+        if c not in CONFIGS or k not in tipo_de:
+            raise SystemExit(f"run desconhecido: {r} (use <atual|forte>_<{'|'.join(CURTO.values())}>)")
     instance, out = Instance(0), Path(args.output)
-    print(f"{len(ids)} cenários a rodar ({args.maquina})", flush=True)
+    print(f"{len(ids)} cenários a rodar ({args.maquina}); runs: {runs}; ordem sorteada: {args.sortear_ordem}", flush=True)
     for scenario in bank(Path(args.scenarios)):
         if scenario["id"] not in ids:
             continue
         _matar_orfaos()
         clean, calibrated = clean_reference(out, instance, scenario, timings["atual"], args.cfg, 0)
         print(clean, flush=True)
-        print(collect(out, instance, calibrated, timings["atual"], args.cfg, "nothing", 0, attack=True), flush=True)
-        for config, timing in timings.items():
-            for tipo, curto in CURTO.items():
-                print(collect(out, instance, calibrated, timing, args.cfg, f"{config}_{curto}", 0,
-                              attack=True, agent=OraculoReativo(tipo)), flush=True)
+        fila = ["A0"] + runs
+        if args.sortear_ordem:    # ordem fixa por cenário (retomável), diferente entre cenários
+            random.Random(_ordem(scenario["id"])).shuffle(fila)
+        for r in fila:
+            if r == "A0":
+                print(collect(out, instance, calibrated, timings["atual"], args.cfg, "nothing", 0, attack=True), flush=True)
+                continue
+            c, _, k = r.partition("_")
+            print(collect(out, instance, calibrated, timings[c], args.cfg, r, 0,
+                          attack=True, agent=OraculoReativo(tipo_de[k])), flush=True)
 
 
 RUN = re.compile(r"^(?P<sid>[^-/]+)-(?P<variant>00|A0|AD)-(?P<name>[^/]+)-r0$")
@@ -174,7 +201,13 @@ def main(argv=None):
     e.add_argument("roots", nargs="+")
     e.add_argument("--split", default="configs/split_v3.json")
     e.add_argument("--scenarios", default="configs/scenarios_v2.yaml")
+    e.add_argument("--min-durante", type=int, default=1, help="só cenários com pelo menos N janelas de ataque")
+    e.add_argument("--total", type=int, default=None, help="nº total de cenários (repartido entre os tipos)")
+    e.add_argument("--saida", default=str(IDS))
     r = sub.add_parser("rodar")
+    r.add_argument("--ids", default=str(IDS))
+    r.add_argument("--runs", default=None, help="ex.: atual_ph,forte_ph,atual_rd (padrão: todos)")
+    r.add_argument("--sortear-ordem", action="store_true", help="sorteia a ordem do A0 e dos runs em cada cenário")
     r.add_argument("--maquina", required=True)
     r.add_argument("--cfg", default="/usr/local/etc/snort/snort.lua")
     r.add_argument("--scenarios", default="configs/scenarios_v2.yaml")

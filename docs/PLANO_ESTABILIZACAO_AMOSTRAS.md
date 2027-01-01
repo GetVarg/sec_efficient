@@ -649,3 +649,8 @@ Config escolhida, 500 cenários × (00, A0, 3 AD mixture), split refeito se os i
 *Antes de treinar:* revisão (`validar_coleta`) aprovada e aprendibilidade no treino com veredito
 APRENDÍVEL ou FRACO (se NÃO, não treinar: reportar). Depois, treino com os λ_op da seção 10.5,
 validação (seleção) e teste (100, uma vez). A v3 fica como linha de base.
+
+**Etapa 1 implementada (1/1, 20h05):** `melhor_caso.py escolher --min-durante 2 --total 30 --saida
+configs/melhor_caso2_ids.json` e `melhor_caso.sh --etapa1` (runs `atual_ph,forte_ph,atual_rd`, ordem do A0 e
+dos runs sorteada por cenário, saída `runs_mc2/`). A config `forte` é a nova (só o port hopping que remapeia).
+Decisões do autor para a etapa 2: depois do ataque ≥ 2 janelas; ataque de 3 a 6 janelas; o braço C3 entra.
