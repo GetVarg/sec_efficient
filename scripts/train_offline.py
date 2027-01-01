@@ -9,6 +9,7 @@ O teste NÃO é usado aqui: só treino e validação. Salva checkpoint, divisão
 
 import argparse
 import json
+import random
 from pathlib import Path
 
 import torch
@@ -36,7 +37,12 @@ def main():
     parser.add_argument("--fractions", type=float, nargs=3, default=(0.70, 0.10, 0.20),
                         metavar=("TREINO", "VAL", "TESTE"))
     parser.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
-    parser.add_argument("--split", help="reaproveita um split.json de uma iteração anterior")
+    parser.add_argument("--split", help="reaproveita um split.json de uma iteração anterior (ex.: configs/split_v3.json)")
+    parser.add_argument("--val-de-treino", type=float, default=None, metavar="FRAÇÃO",
+                        help="separa esta fração dos cenários de TREINO para a parada antecipada e deixa a "
+                             "validação do split intocada (ela fica para o rollout). Ex.: 0.1")
+    parser.add_argument("--max-ignorados", type=float, default=0.01,
+                        help="aborta se mais que esta fração dos episódios de treino falhar ao carregar")
     parser.add_argument("--output", required=True)
     args = parser.parse_args()
 
@@ -44,6 +50,14 @@ def main():
     pairs = paired(discover(args.roots))
     split = (json.loads(Path(args.split).read_text(encoding="utf8")) if args.split
              else split_by_scenario(list(pairs), args.fractions, args.seed))
+    if args.val_de_treino:
+        # a validação de parada sai do treino; a validação do split não é tocada aqui
+        treino = sorted(split["train"])
+        random.Random(args.seed).shuffle(treino)
+        corte = round(args.val_de_treino * len(treino))
+        split = {"train": sorted(treino[corte:]), "val": sorted(treino[:corte]),
+                 "origem": f"{args.split}: 'train' dividido {1 - args.val_de_treino:.0%}/{args.val_de_treino:.0%} "
+                           f"(semente {args.seed}); 'val' e 'test' do split não usados no treino"}
     data = {}
     for name in ("train", "val"):
         ids = [i for i in split[name] if i in pairs]
@@ -51,6 +65,9 @@ def main():
         print(f"{name}: {len(ids)} cenários, {len(data[name])} episódios, {len(skipped)} ignorados")
         for folder, reason in skipped[:5]:
             print("  ignorado:", folder, reason)
+        if name == "train" and len(skipped) > args.max_ignorados * max(len(data[name]) + len(skipped), 1):
+            raise SystemExit(f"PARE: {len(skipped)} episódios de treino não carregaram "
+                             f"(máximo {args.max_ignorados:.0%}); veja os motivos acima")
 
     torch.manual_seed(args.seed)
     model = ManagementTransformer(width=args.width, heads=args.heads)
@@ -64,6 +81,13 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     torch.save({k: v.cpu() for k, v in model.state_dict().items()}, out / "model.pt")
     (out / "split.json").write_text(json.dumps(split, indent=1), encoding="utf8")
+    iniciais = sorted(float(e.returns[0]) for e in data["train"])
+    q = lambda p: iniciais[min(len(iniciais) - 1, round(p * (len(iniciais) - 1)))]
+    rtg = {"p50": q(0.50), "p75": q(0.75), "p90": q(0.90), "p95": q(0.95), "max": iniciais[-1],
+           "n_episodios": len(iniciais),
+           "descricao": "percentis do retorno total (relativo ao A0) dos episódios de treino: candidatos a RTG"}
+    (out / "rtg.json").write_text(json.dumps(rtg, indent=1), encoding="utf8")
+    print("RTG candidatos:", {k: round(v, 3) for k, v in rtg.items() if isinstance(v, float)})
     (out / "history.json").write_text(json.dumps({"args": vars(args), "history": history}, indent=1), encoding="utf8")
     print("salvo em", out)
 

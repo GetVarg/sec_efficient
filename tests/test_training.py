@@ -265,3 +265,21 @@ def test_decision_engine_epsilon_explora_sem_modelo():
     a = DTPolicy(None, scenario, epsilon=1.0, seed=7).choose(obs, res, options)
     b = DTPolicy(None, scenario, epsilon=1.0, seed=7).choose(obs, res, options)
     assert a in options and a is b
+
+
+def test_train_offline_split_v3_val_de_treino(runs, tmp_path, monkeypatch):
+    """Com --val-de-treino, a validação de parada sai do treino e a val/teste do split ficam de fora."""
+    import sys
+    from scripts import train_offline
+    split = tmp_path / "split.json"
+    split.write_text(json.dumps(dict(train=[f"s{k}" for k in range(5)], val=["s5"], test=["solo"], semente=1)))
+    out = tmp_path / "modelo"
+    monkeypatch.setattr(sys, "argv", ["x", str(runs), "--split", str(split), "--val-de-treino", "0.2",
+                                      "--epochs", "1", "--output", str(out), "--device", "cpu"])
+    train_offline.main()
+    usado = json.loads((out / "split.json").read_text())
+    assert len(usado["val"]) == 1 and len(usado["train"]) == 4
+    assert "s5" not in usado["train"] + usado["val"] and "solo" not in usado["train"] + usado["val"]
+    rtg = json.loads((out / "rtg.json").read_text())
+    assert rtg["p50"] <= rtg["p90"] <= rtg["max"] and rtg["n_episodios"] == 4
+    assert (out / "model.pt").exists()

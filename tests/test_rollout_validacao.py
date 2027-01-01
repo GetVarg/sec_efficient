@@ -54,3 +54,42 @@ def test_checar_pega_rtg_e_modelo_faltando(tmp_path):
     out = _checar(tmp_path, "ids.json", "RTG_ITER2", "0.58")
     assert out.returncode == 1
     assert "FALHOU  RTG do dt_iter2" in out.stdout and "FALHOU  modelo dt_iter2/model.pt" in out.stdout
+
+
+def _repo_v3(tmp_path, maquina_host="pedro-300E5M-300E5L", com_modelo=True, ids=None):
+    import sys
+    (tmp_path / "scripts").mkdir()
+    for f in ("validacao_v3.sh", "rollout_dt.py", "schedule.py"):
+        shutil.copy(ROOT / "scripts" / f, tmp_path / "scripts")
+    (tmp_path / "configs").mkdir()
+    shutil.copy(ROOT / "configs/step_timing_v3.yaml", tmp_path / "configs")
+    (tmp_path / "configs/split_v3.json").write_text(json.dumps({"test": ["t1"], "val": ["v1", "v2"]}))
+    (tmp_path / "configs/val_v3_maquinas.json").write_text(json.dumps(ids or {"mint35": ["v1", "v2"]}))
+    (tmp_path / ".venv/bin").mkdir(parents=True)
+    (tmp_path / ".venv/bin/python").symlink_to(sys.executable)
+    if com_modelo:
+        (tmp_path / "dt_v3").mkdir()
+        (tmp_path / "dt_v3/model.pt").write_text("x")
+        (tmp_path / "dt_v3/rtg.json").write_text(json.dumps({"p75": 0.1, "p90": 0.2, "p95": 0.31}))
+    fake = tmp_path / "bin"
+    fake.mkdir()
+    (fake / "hostname").write_text(f"#!/bin/sh\necho {maquina_host}\n")
+    (fake / "hostname").chmod(0o755)
+    import os
+    env = dict(os.environ, PATH=f"{fake}:{os.environ['PATH']}", PYTHONPATH=f"{tmp_path}:{ROOT}")
+    return subprocess.run(["bash", "scripts/validacao_v3.sh", "--checar"], cwd=tmp_path,
+                          capture_output=True, text=True, env=env)
+
+
+def test_validacao_v3_checar_ok(tmp_path):
+    out = _repo_v3(tmp_path)
+    assert "máquina: mint35" in out.stdout and "2 cenários nesta máquina" in out.stdout
+    falhas = [l for l in out.stdout.splitlines() if l.startswith("FALHOU") and "snort" not in l]
+    assert not falhas, out.stdout
+
+
+def test_validacao_v3_recusa_teste_e_modelo_faltando(tmp_path):
+    out = _repo_v3(tmp_path, com_modelo=False, ids={"mint35": ["v1", "t1"]})
+    assert out.returncode == 1
+    assert "FALHOU  modelo dt_v3/model.pt" in out.stdout and "FALHOU  nenhum cenário de teste" in out.stdout
+    assert "FALHOU  RTGs" in out.stdout

@@ -30,6 +30,7 @@ from coord_seg_sla.experiments.collector import clean_reference, collect
 from coord_seg_sla.experiments.scenarios import bank
 from coord_seg_sla.net.instance import Instance
 from coord_seg_sla.learning.decision_engine import load_model, DTPolicy
+from scripts.schedule import _matar_orfaos
 
 
 def _nome_valido(nome):
@@ -62,7 +63,9 @@ def main():
     p.add_argument("--cfg", required=True, help="caminho do snort.lua")
     p.add_argument("--output", type=Path, default=ROOT / "runs_dt")
     p.add_argument("--model", help="model.pt treinado (dt_iter1/model.pt); ou use --modelo")
-    p.add_argument("--test-ids", type=Path, required=True, help="test_ids.json do reservar_teste")
+    p.add_argument("--test-ids", type=Path, help="test_ids.json do reservar_teste (formato antigo)")
+    p.add_argument("--ids", type=Path, help="JSON com listas de cenários (ex.: configs/val_v3_maquinas.json)")
+    p.add_argument("--chave", help="com --ids: a lista a usar (ex.: book, pc4, mint35, val)")
     p.add_argument("--rtg", type=float, help="retorno-alvo (um percentil dos retornos de treino)")
     p.add_argument("--modelo", action="append", default=[], metavar="NOME=CAMINHO@RTG",
                    help="modelo a rodar como AD-<NOME> (repetível); substitui --model/--rtg")
@@ -75,6 +78,8 @@ def main():
                    help="prob. de ação aleatória na geração (ε-greedy; 0 = só DT)")
     p.add_argument("--limit", type=int, help="processa só os N primeiros (para debugar poucos casos)")
     args = p.parse_args()
+    if (args.test_ids is None) == (args.ids is None) or (args.ids is not None and not args.chave):
+        p.error("passe --test-ids, ou --ids com --chave")
     if (not 0 <= args.worker_global_id < args.num_workers_global
             or args.repetitions < 1 or not 0.0 <= args.epsilon <= 1.0):
         p.error("Partição, repetições ou epsilon inválidos")
@@ -95,7 +100,9 @@ def main():
     timing = yaml.safe_load(args.timing.read_text())
     instance = Instance(args.instance)
     models = [(nome, load_model(caminho, device="cpu"), rtg) for nome, caminho, rtg in specs]
-    test_ids = set(json.loads(args.test_ids.read_text())["test_ids"])
+    test_ids = (set(json.loads(args.test_ids.read_text())["test_ids"]) if args.test_ids
+                else set(json.loads(args.ids.read_text())[args.chave]))
+    print(f"{len(test_ids)} cenários a rodar", flush=True)
     conditioned = args.mode == "dt"
 
     processed = 0
@@ -107,6 +114,7 @@ def main():
         if args.limit is not None and processed >= args.limit:
             break
         processed += 1
+        _matar_orfaos()   # sobras de uma simulação derrubada antes (o laço de reinício retoma daqui)
         # 00 (calibra o SLA) e A0 (contrafactual):
         clean, calibrated = clean_reference(args.output, instance, scenario, timing, args.cfg, 0)
         print(clean)

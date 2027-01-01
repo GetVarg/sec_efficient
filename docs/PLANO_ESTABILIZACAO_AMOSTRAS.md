@@ -454,3 +454,52 @@ trajetórias AD para a parada antecipada do treino (`queue_v2 liberar` + `restri
 acabar); o teste é avaliado por rollout do modelo (que roda o próprio 00/A0).
 Primeiras 1,6 h da v3: 38 cenários, 23,5/h; gêmeos (n=13): mediana |ruído A0| 0,306 (piloto 0,452), ruído 00 0,324,
 ritmo 0–2% estourado, sinal 0,750.
+
+## 10. Revisão dos dados, treino e validação da v3 (1/1, 14h45 — fixado ANTES de ver os dados)
+
+### 10.1 Revisão dos dados antes do treino (`scripts/validar_coleta.py`)
+O treino só é disparado se todos passarem (o `scripts/treino_v3.sh` para no primeiro REPROVADO):
+
+| Critério | Limite | Por quê |
+|---|---|---|
+| C1 completude | ≥ 98% dos 350 cenários de treino com 00 + A0 + AD r0..r2 | cenário sem A0 não tem retorno relativo |
+| C2 duplicatas | 0 runs em duas máquinas | entraria duas vezes no treino |
+| C3 split | treino/val/teste disjuntos; 0 runs fora do split | vazamento |
+| C4 sonda | ≤ 2% das janelas sem nenhuma resposta | janela vazia vira dano máximo |
+| C5 ritmo | ≤ 5% das janelas com > 50 ms de atraso | a janela mediria outro instante |
+| C6 captura | ≤ 2% das janelas sem pacote | KPIs de rede vazios |
+| C7 legível | 0 runs ilegíveis ou com recompensa NaN/inf | quebra o treino |
+| C8 política | ≥ 99% dos AD com o modo da mixture gravado | prova que a coleta é a v3 |
+| C9 ataque | mediana de ΣSLA(00) − ΣSLA(A0) no treino ≥ 0,306 (o ruído mediano dos gêmeos) | sem ataque visível não há o que aprender |
+
+O teste de aprendibilidade (seção 9) roda só no treino e é **informativo**: um NÃO não invalida os
+dados, mas diz que o DT provavelmente vai empatar com a mixture.
+
+### 10.2 Treino (galactus)
+`train_offline --mode dt --epochs 50 --patience 8 --split configs/split_v3.json --val-de-treino 0.1`:
+só os cenários de treino vão para o galactus; a parada antecipada usa 10% dos cenários de TREINO
+(semente 0). A validação do split (50) fica para o rollout e o teste (100) não é tocado. O treino
+aborta se > 1% dos episódios não carregar. Salva `dt_v3/rtg.json` (p50/p75/p90/p95/máx do retorno
+dos episódios de treino).
+
+### 10.3 Validação (rollout nos 50 cenários de validação; `scripts/validacao_v3.sh`)
+Por cenário, contra o mesmo 00/A0: `dt75`, `dt90`, `dt95` (o DT com RTG = p75/p90/p95) e a mixture ×3.
+Cenários repartidos em `configs/val_v3_maquinas.json` (BOOK 20, pc4 17, mint35 13 — os menores).
+Custo: 8 runs por cenário, 400 no total, ~3,5 h com as três máquinas.
+
+**Regra de decisão (fixada antes):** comparação pareada de ΔSLA contra a mixture
+(`scripts/comparar_pareado.py --base mixture`).
+- Um `dt*` **supera** a mixture se o teste do sinal der p < 0,05 **e** o IC 95% bootstrap da diferença
+  média não cruzar 0. Senão, é **empate** (não "quase supera").
+- O RTG levado ao teste é o do `dt*` com a maior diferença média de ΔSLA contra a mixture na validação.
+- O teste (100 cenários) roda **uma vez**, no fim, com o RTG escolhido, qualquer que seja o resultado.
+
+### 10.4 Referência: resultados anteriores (dados v2, medição antiga, outros cenários — só orientação)
+| Medida | Antes | v3 |
+|---|---|---|
+| DT da iteração 0 contra o A0 | retorno relativo ≈ 0 (λ_op = 0), ρ ≈ −0,09: **empate** | a medir |
+| Validação pareada, 50 cenários de teste: `dt_best2`, `dt_iter2`, `dt_iter2_top3`, mixture | **empate** entre todas; nenhuma supera o A0 em SLA | a medir |
+| dp do ΔSLA ao repetir o A0 (mesma semente) | 0,279 (val) / 0,305 (ciclo); ruído/efeito = 0,71 | — |
+| dp do ruído A0 dos gêmeos (episódio) | config antiga no piloto 0,665; `trafego` no piloto 0,529 | 0,520 (n=13, 1/1 02h41) |
+| mediana de \|ruído A0\| dos gêmeos | `trafego` no piloto 0,452 | **0,306** |
+| custo mediano do ataque (00 − A0) nos gêmeos | — | 0,750 |

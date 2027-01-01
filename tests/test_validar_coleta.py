@@ -1,20 +1,61 @@
-"""Validação dos dados da coleta (scripts/validar_coleta.py)."""
+"""Revisão dos dados antes do treino (scripts/validar_coleta.py)."""
+import csv
 import json
 
 from scripts.validar_coleta import validar
 from tests.test_recalcular_sla import ATAQUE, LIMPO, _run
 
 
-def test_completude_duplicata_e_split(tmp_path):
+def _com_modo(pasta):
+    """Marca o modo da mixture em cada janela (como a coleta v3 grava)."""
+    f = pasta / "steps.csv"
+    linhas = list(csv.DictReader(f.open()))
+    for r in linhas:
+        res = json.loads(r["resources"])
+        res["policy_mode"] = "random"
+        r["resources"] = json.dumps(res)
+    with f.open("w", newline="") as s:
+        w = csv.DictWriter(s, fieldnames=list(linhas[0]))
+        w.writeheader()
+        w.writerows(linhas)
+
+
+def _cenario(raiz, sid, reps=3):
+    _run(raiz, sid, "00", "nothing", LIMPO)
+    _run(raiz, sid, "A0", "nothing", ATAQUE)
+    for r in range(reps):
+        _com_modo(_run(raiz, sid, "AD", "mixture", ATAQUE, rep=r))
+
+
+def _split(tmp_path, **kw):
+    f = tmp_path / "split.json"
+    f.write_text(json.dumps(kw))
+    return f
+
+
+def test_dados_limpos_aprovados(tmp_path):
+    a = tmp_path / "book" / "runs_v3" / "w0"
+    _cenario(a, "s1")
+    texto, ok = validar([a.parent], _split(tmp_path, train=["s1"], val=["s2"], test=["s3"]), reps=3)
+    assert ok, texto
+    assert "1/1 cenários de treino completos" in texto and "APROVADO" in texto
+
+
+def test_incompleto_duplicata_e_vazamento_reprovam(tmp_path):
     a, b = tmp_path / "book" / "runs_v3" / "w0", tmp_path / "pc4" / "runs_v3" / "w0"
-    for sid in ("s1", "s2"):
-        _run(a, sid, "00", "nothing", LIMPO)
-        _run(a, sid, "A0", "nothing", ATAQUE)
-        for r in range(3 if sid == "s1" else 1):
-            _run(a, sid, "AD", "mixture", ATAQUE, rep=r)
-    _run(b, "s1", "00", "nothing", LIMPO)                    # duplicata em outra máquina
-    split = tmp_path / "split.json"
-    split.write_text(json.dumps(dict(train=["s1"], val=["s2"], test=["s3"])))
-    out = validar([a.parent, b.parent], split, reps=3)
-    assert "train             1 completos de 1" in out and "val               0 completos de 1 |   1 incompletos" in out
-    assert "2. DUPLICATAS: 1" in out and "incompleto: s2 (val)" in out
+    _cenario(a, "s1")
+    _cenario(a, "s2", reps=1)
+    _run(b, "s1", "00", "nothing", LIMPO)                       # duplicata em outra máquina
+    texto, ok = validar([a.parent, b.parent], _split(tmp_path, train=["s1", "s2"], val=["s2"], test=[]), reps=3)
+    assert not ok
+    assert "FALHOU C1 completo" in texto and "FALHOU C2 duplicata" in texto and "FALHOU C3 split" in texto
+    assert "incompleto: s2" in texto and "REPROVADO" in texto
+
+
+def test_ad_sem_modo_reprova(tmp_path):
+    a = tmp_path / "book" / "runs_v3" / "w0"
+    _run(a, "s1", "00", "nothing", LIMPO)
+    _run(a, "s1", "A0", "nothing", ATAQUE)
+    _run(a, "s1", "AD", "mixture", ATAQUE)
+    texto, ok = validar([a.parent], _split(tmp_path, train=["s1"], val=[], test=[]), reps=1)
+    assert not ok and "FALHOU C8 política" in texto
