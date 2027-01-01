@@ -612,3 +612,40 @@ no relógio (2,5 s medidos + 5 s de folga), então o ataque dura 7,5–22,5 s. A
 depois de ver a 1ª janela do ataque: com 1 janela, não há o que defender. Além disso só 2,5 s de cada
 7,5 s são medidos (a sonda roda o tempo todo, mas o SLA só olha a janela). Duração do ataque e fases são
 decisão do autor.
+
+## 12. Proposta v4: formulação e validação em etapas (1/1, 19h55 — critérios fixados ANTES de rodar)
+
+**Diagnóstico que motiva (seções 10–11):** a mixture empata com o A0 com qualquer duração de ataque
+(média AD − A0 = −0,01 / +0,05 / +0,02 com 1 / 2 / 3 janelas de ataque); o oráculo reativo não alcança o
+ataque em 45% dos cenários (1 janela); onde alcança, o port hopping que remapeia deu +0,61 e o redirect
++0,30 (n = 8, ICs cruzando 0); o deslocamento fracionário do início do ataque cria janelas curtas
+(ex.: 0,67 s) e pode eliminar o slot antes do ataque.
+
+**Mudanças propostas:**
+- **C1 Defesa:** `defesas.port_hopping: remapear` (já no código; só ela — banda 25% e réplicas UDP/ICMP fora).
+- **C2 Tempo:** fases em janelas inteiras; deslocamento do início do ataque em janelas inteiras; no mínimo
+  1 janela cheia antes e 1 depois do ataque (decisão do autor); ataque de 3 a 6 janelas (a confirmar).
+- **C3 Medição (opcional, braço de piloto):** janela de SLA de ~5 s começando ~2 s depois da ação, em vez
+  de 2,5 s (mais amostras, pulando o transiente). Não testado; o passo curto de 5 s piorou o ruído antes.
+
+**Etapa 1 — melhor caso com poder (~1,5 h), a defesa funciona quando há tempo?**
+30 cenários de TREINO com ≥ 2 janelas de ataque e custo do ataque ≥ 0,61 (critério só de 00/A0),
+estratificados por tipo de ataque. Por cenário: 00, A0 e o oráculo com `atual_ph`, `forte_ph` (só C1) e
+`atual_rd`, na rep 0, **ordem dos runs sorteada** por cenário.
+*Passa* se alguma ação tiver ΔSLA médio contra o A0 ≥ 0,24 (0,5× o ruído) com IC 95% > 0.
+*Se nenhuma passar:* parar — com tempo e alvo certos as ações não defendem; o problema é o catálogo
+de ações, não o tempo, e a recoleta não se justifica.
+
+**Etapa 2 — piloto de tempo (~2–3 h), o tempo novo mede bem?**
+20 cenários de treino com as fases de C2. Por cenário: 00, A0, A0 gêmeo (mesma semente) e o oráculo
+`forte_ph`; braços C2 (medição atual de 2,5 s) e, se o autor quiser, C2+C3.
+*Passa* se: (a) o ruído POR JANELA dos gêmeos não piorar em relação à v3 (dp 0,13–0,19 por janela; os
+episódios ficam mais longos, então a comparação é por janela); (b) o oráculo agir em ≥ 90% dos
+cenários; (c) o custo mediano do ataque ficar ≥ 2× o ruído do episódio; (d) o efeito do `forte_ph`
+não cair em relação à etapa 1. Entre os braços que passarem, fica o de menor ruído por janela.
+
+**Etapa 3 — coleta v4 (~25–30 h), só se 1 e 2 passarem.**
+Config escolhida, 500 cenários × (00, A0, 3 AD mixture), split refeito se os ids mudarem.
+*Antes de treinar:* revisão (`validar_coleta`) aprovada e aprendibilidade no treino com veredito
+APRENDÍVEL ou FRACO (se NÃO, não treinar: reportar). Depois, treino com os λ_op da seção 10.5,
+validação (seleção) e teste (100, uma vez). A v3 fica como linha de base.
