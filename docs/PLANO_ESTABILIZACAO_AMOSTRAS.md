@@ -920,3 +920,13 @@ covariável na análise). R1 oficial amanhã, com os pares da noite.
 O autor mudou o plano de energia da pc4 (Windows): estado mínimo do processador na tomada 90% e gráficos em
 desempenho máximo. É mudança de CONDIÇÃO com hora marcada: os runs da pc4 antes e depois de ~14h58 podem ser
 comparados (`instabilidade_00 --desde`), e a hora de cada run fica gravada. Nenhum run é escolhido pelo resultado.
+
+### 18.7 As ações pioram o SLA na coleta v4 (2/1, 16h30)
+`efeito_acoes_v4` (124 cenários, 619 AD): dentro do cenário, com a ação durante o ataque − sem resposta:
+port_hopping −0,35 [−0,54; −0,16], filtrar_origem −0,47 [−0,69; −0,27], port_remap −0,09 [−0,26; +0,09],
+limitar_origem −0,04, combinado −0,03 — o oráculo dava +0,79 / +0,74. Aprendibilidade (tabela por ataque × ação
+dominante), MESMOS cenários: na v3 a mixture fica ≈ 0 ou positiva (SYN replica_increase +0,15; UDP replica +0,56;
+STRESS port_hopping +0,27); na v4 quase tudo negativo, até ações sem bloqueio (SYN replica_increase −1,24, rollback
+−1,28; UDP replica −0,53). Suspeitas: (a) filtro em falso positivo; (b) reinício de 4 s; (c) ação logo antes da
+janela (transição medida). `scripts/transiente_acoes.py` separa: Δ dos runs sem filtro e sem port_hopping, e o
+perfil janela a janela (t, t+1, t+2) depois de cada ação, na rep 0.
