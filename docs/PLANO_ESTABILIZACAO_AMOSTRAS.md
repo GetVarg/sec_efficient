@@ -672,3 +672,23 @@ cenário por máquina, 00/A0/oráculo `forte_ph`). A C3 fica fora. **Ataque de 3
 (`configs/step_timing_v4.yaml`: 1–2 antes, 3–4 de ataque, ≥ 2 depois = 7–8 janelas; a v3 já rodava 7 por
 causa do deslocamento fracionário, então o custo de tempo por run fica perto do da v3). A coleta v4 só
 começa se a etapa 1 passar e o teste rápido der FUNCIONA.
+
+### 12.1 Resultado da etapa 1 (1/1, 21h50): NÃO PASSOU — a coleta v4 não foi disparada
+30 cenários de treino com ≥ 2 janelas de ataque (22 com 2, 8 com 3); o oráculo agiu em 30/30.
+ΔSLA contra o A0 (mesmo cenário e semente): `forte_ph` **+0,179 [−0,039, +0,397]** (0,37× o ruído; vence
+22/30), `atual_ph` −0,087 [−0,216, +0,042], `atual_rd` −0,178 [−0,497, +0,142]. Critério (≥ 0,24 com IC > 0):
+nenhuma ação passa. O port hopping que remapeia é melhor que o atual (+0,266 [+0,038, +0,495]) e ajuda em
+TCP (+0,81) e POST (+0,49), mas o efeito da MELHOR defesa possível (detecção perfeita, alvo certo, tempo)
+é ~0,4× o ruído por episódio — pequeno demais para justificar a coleta v4 como estava planejada. O
++0,30 do redirect no 1º melhor caso (n = 8) não se repetiu.
+
+**A carga da CPU não explica o dano** (`scripts/carga_por_ataque.py`): A0 − 00 na mesma janela, fases
+'durante'/'depois', aumento mediano de load1/CPUs entre −0,013 e +0,014 em todos os tipos de ataque;
+carga máxima mediana do A0 0,19–0,28; ρ(aumento, custo) = +0,15. O dano dos ataques é de rede/servidor,
+não da CPU compartilhada do emulador (dentro do que o load1, média de 1 min, enxerga). Por que o
+`forte_ph` não ajuda contra SYN/STRESS fica em aberto (n = 4 por tipo; congestionamento antes da borda é
+hipótese, não verificada).
+
+**Próximos passos (recomendação):** terminar a validação da v3 (resultado principal: DT × mixture com as
+ações atuais); tratar os diagnósticos (ruído/teto, ataque curto, ações fracas) como resultado; catálogo de
+defesas mais forte como trabalho futuro, com o melhor caso como portão antes de qualquer coleta nova.
