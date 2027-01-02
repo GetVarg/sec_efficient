@@ -18,6 +18,7 @@ Critérios (PLANO §18):
      dos runs AD da v4 (senão o DT não tem exemplos para aprender a usá-las).
 """
 import argparse
+import datetime
 import json
 import re
 import socket
@@ -113,7 +114,7 @@ def _f(v, fmt="{:.3f}"):
     return fmt.format(v) if v is not None else "—"
 
 
-def comparar(caminhos):
+def comparar(caminhos, desde=None):
     v3, v4, ac = [], [], []
     for c in caminhos:
         try:
@@ -124,9 +125,11 @@ def comparar(caminhos):
         for p in m["v3"]:
             v3.append(dict(p, maquina=m["maquina"]))
         for p in m["v4"]:
-            v4.append(dict(p, maquina=m["maquina"]))
+            if desde is None or (p.get("t") or 0) >= desde:
+                v4.append(dict(p, maquina=m["maquina"]))
         ac.append(m["acoes_v4"])
-    print(f"pares de gêmeos: v3 {len(v3)} | v4 {len(v4)}")
+    print(f"pares de gêmeos: v3 {len(v3)} | v4 {len(v4)}"
+          + (" (v4 só desde " + datetime.datetime.fromtimestamp(desde).strftime("%d/%m %H:%M") + ")" if desde else ""))
 
     # ---- R1: ruído por janela, por porte
     print("\nR1 — ruído POR JANELA do A0 (média de |Δ| nas janelas de cada par; mediana entre pares), por porte")
@@ -220,6 +223,7 @@ def main(argv=None):
     sub.add_parser("medir")
     c = sub.add_parser("comparar")
     c.add_argument("jsons", nargs="+")
+    c.add_argument("--desde", default=None, help="'AAAA-MM-DD HH:MM': só os pares da v4 terminados depois")
     d = sub.add_parser("detalhe")
     d.add_argument("jsons", nargs="+")
     d.add_argument("--porte", default="large")
@@ -229,7 +233,8 @@ def main(argv=None):
     elif args.cmd == "detalhe":
         detalhe(args.jsons, args.porte)
     else:
-        comparar(args.jsons)
+        desde = datetime.datetime.strptime(args.desde, "%Y-%m-%d %H:%M").timestamp() if args.desde else None
+        comparar(args.jsons, desde)
 
 
 if __name__ == "__main__":

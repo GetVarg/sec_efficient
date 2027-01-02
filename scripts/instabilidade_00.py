@@ -52,7 +52,7 @@ def _faixa(t):
     return "0h–7h" if h < 7 else "7h–12h" if h < 12 else "12h–18h" if h < 18 else "18h–24h"
 
 
-def comparar(caminhos, ocioso=None):
+def comparar(caminhos, ocioso=None, desde=None):
     linhas = []
     for c in caminhos:
         try:
@@ -62,7 +62,11 @@ def comparar(caminhos, ocioso=None):
             continue
         for versao in ("v3", "v4"):
             for r in m[versao]:
+                if versao == "v4" and desde is not None and r["t"] < desde:
+                    continue
                 linhas.append(dict(r, versao=versao, maquina=m["maquina"][:6]))
+    if desde is not None:
+        print("v4 só com os 00 terminados desde " + datetime.datetime.fromtimestamp(desde).strftime("%d/%m %H:%M"))
 
     def resumo(rs):
         v = sorted(r["salto"] for r in rs)
@@ -105,12 +109,14 @@ def main(argv=None):
     sub.add_parser("medir")
     c = sub.add_parser("comparar")
     c.add_argument("jsons", nargs="+")
+    c.add_argument("--desde", default=None, help="'AAAA-MM-DD HH:MM': só os 00 da v4 terminados depois")
     c.add_argument("--ocioso", default=None, help="'AAAA-MM-DD HH:MM|AAAA-MM-DD HH:MM' em que a BOOK ficou sem uso")
     args = p.parse_args(argv)
     if args.cmd == "medir":
         medir()
     else:
-        comparar(args.jsons, args.ocioso)
+        desde = datetime.datetime.strptime(args.desde, "%Y-%m-%d %H:%M").timestamp() if args.desde else None
+        comparar(args.jsons, args.ocioso, desde)
 
 
 if __name__ == "__main__":
