@@ -915,3 +915,8 @@ BOOK grandes 0,079 × 0,064 (v3 à tarde: 0,088), mint35 0,100 × 0,122, **pc4 0
 que a pc4 teve na v3 (0,163 × 0,112 de madrugada). Leitura: nada indica a v4 pior que a v3 nas mesmas condições; a
 medição piora à tarde nas duas versões (suspeita: calor). O horário de cada run fica gravado (pode entrar como
 covariável na análise). R1 oficial amanhã, com os pares da noite.
+
+### 18.6 Energia da pc4 alterada no meio da coleta (2/1, ~14h58)
+O autor mudou o plano de energia da pc4 (Windows): estado mínimo do processador na tomada 90% e gráficos em
+desempenho máximo. É mudança de CONDIÇÃO com hora marcada: os runs da pc4 antes e depois de ~14h58 podem ser
+comparados (`instabilidade_00 --desde`), e a hora de cada run fica gravada. Nenhum run é escolhido pelo resultado.
