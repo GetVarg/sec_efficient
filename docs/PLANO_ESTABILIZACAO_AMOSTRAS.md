@@ -930,3 +930,16 @@ STRESS port_hopping +0,27); na v4 quase tudo negativo, até ações sem bloqueio
 −1,28; UDP replica −0,53). Suspeitas: (a) filtro em falso positivo; (b) reinício de 4 s; (c) ação logo antes da
 janela (transição medida). `scripts/transiente_acoes.py` separa: Δ dos runs sem filtro e sem port_hopping, e o
 perfil janela a janela (t, t+1, t+2) depois de cada ação, na rep 0.
+
+### 18.8 Resultado: a medição está sã; o custo vem do filtro e do reinício (2/1, 16h45)
+`transiente_acoes` (124 cenários, 620 AD). TESTE 1 — Δ do episódio: runs sem filtrar_origem e sem port_hopping
+**−0,047 [−0,148; +0,052] (n=171) ≈ 0, como a v3**; com filtrar_origem −0,609 (n=268); com port_hopping −0,496
+(n=303). TESTE 2 — perfil janela a janela (rep 0): só o port_hopping tem a janela da entrada bem pior (t −0,24 ×
+t+1 −0,09: a pausa de 4 s, como desenhado); filtrar_origem fica negativo e PERSISTENTE (−0,18/−0,14/−0,13: bloqueio
+de clientes legítimos marcados pelo Snort); as demais ações não mostram transição medida (port_remap −0,06/−0,09/−0,01;
+limitar_origem +0,01/+0,04/+0,03; réplica +0,01/−0,07/−0,07). Leitura (§18.7): (c) descartada — o momento da ação
+não pune as ações em geral; o prejuízo é de (a) filtro em falso positivo e (b) reinício, custos reais. A mixture usa
+um dos dois em 72% dos runs AD. Aprendibilidade nos mesmos 124 cenários: v3 R² +0,013, ganho −0,12 (p 0,90), FRACO;
+v4 R² +0,050 (p 0,02), ganho +0,08 (p 0,29), FRACO. **Nos dados, nenhuma ação ajuda de forma confiável** — o DT
+aprenderia a evitar o filtro e o reinício, mas não teria exemplos de defesa que melhora o SLA (o oráculo mostrou que
+existem: port_remap +0,79 nas vítimas certas, no começo do ataque).
