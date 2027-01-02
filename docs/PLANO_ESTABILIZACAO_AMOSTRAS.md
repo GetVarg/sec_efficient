@@ -951,3 +951,11 @@ runs sem nenhuma resposta ao alerta. Leitura: fração de runs com Δ > +1,0 cla
 exemplos (o DT, condicionado num retorno alto, tem o que imitar; o especialista vira reforço, não necessidade); igual
 ou menor → os "bons" são sorte e faltam exemplos (o especialista é necessário). Ressalva: reps ≥ 1 têm semente de
 tráfego diferente do A0, então o ruído dos gêmeos subestima o acaso para elas; a régua "sem resposta" inclui isso.
+
+### 18.10 Resultado: faltam bons exemplos (2/1, 16h51)
+Fração de runs com Δ > +1,0: acaso (gêmeos) 7,4%; sem resposta 3,0%; port_remap sem filtro nem reinício 6,0% (Δ > +0,5:
+26% × 22% do acaso; mediana +0,12 × −0,15 dos sem resposta); limitar sem filtro nem reinício 5,3%; todos os AD 4,3%.
+Nenhum grupo passa do acaso nos ganhos grandes. Os 12 melhores runs não têm padrão de ação, e 4 deles são do mesmo
+cenário (3d590390, ICMP, reps 1–4): um A0 de azar faz todos os AD daquele cenário parecerem ganho — o Δ usa um A0 só.
+Leitura (§18.9): **faltam exemplos de defesa boa nos dados**; port_remap e limitar sem filtro/reinício ficam um pouco
+acima dos sem resposta (Δ mediano +0,12 e 0,00 × −0,15), mas dentro do ruído. O especialista passa a ser necessário.
