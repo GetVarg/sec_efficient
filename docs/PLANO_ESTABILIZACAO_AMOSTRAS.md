@@ -844,3 +844,23 @@ aprovado e aprendibilidade ≠ NÃO). R1 falha → a medição piorou de verdade
 paralelismo antes de seguir. R2 falha → o ataque mais longo não deixou o ataque mais visível que na v3. R3 falha →
 a mixture quase não usa as ações novas: o DT não teria exemplos (corrigir a mixture antes de coletar mais).
 Sem dado suficiente em R1 → repetir com mais gêmeos.
+
+### 18.1 Resultado e hipótese (2/1, 13h10 — teste fixado ANTES de coletar os dados dele)
+`comparar_v3_v4`: **R1 FALHA nos grandes** (ruído por janela do A0 1,64× a v3; pequenos 1,10× PASSA), R2 PASSA no
+geral (4,0× × 2,9×; pequenos 10,1× × 4,9×, grandes 0,8× × 2,1×), R3 PASSA (cada ação nova em ~40% dos AD).
+Detalhe dos 8 pares grandes da v4: todos na BOOK, 74–75 hosts; o ruído sobe também no **00** (sem ataque e sem
+ação: por janela 0,17 × 0,075 nos grandes da v3 na BOOK) e na fase 'antes'. O que isso descarta:
+* **ataque mais longo e ações novas:** o 00 não tem nenhum dos dois;
+* **paralelismo:** os grandes da v3 na BOOK rodaram com 2 simulações e ruído baixo; na v4 o ruído continua com 1
+  (poucos pares);
+* **config:** entre v3 e v4, para um 00 só mudam `action_timing`, `fases_em_janelas` e `defesas`, que não agem sem ação.
+O que sobra: **todos os gêmeos da v3 rodaram de madrugada** (BOOK 01h–07h; o único grande da v3 de dia na BOOK,
+12h12, também teve o 00 ruidoso: 0,248) e **todos os da v4 de dia**, na BOOK em uso (o lado Windows — navegador,
+energia, temperatura — não aparece na carga do WSL).
+
+**Teste (H_dia):** gêmeos dos cenários grandes na BOOK terminados entre 23h e 7h, com a BOOK parada, na tomada e em
+desempenho máximo. Para ter pares suficientes numa noite, a BOOK passa a 30% de gêmeos (`coleta_v4.gemeos`; a escolha
+continua sorteada pelo id, antes do resultado). **Critério:** com ≥ 5 pares noturnos, ruído por janela do A0 dos
+grandes ≤ 1,2× a v3 (0,103) → a causa é o uso de dia: a v4 fica confirmada, e os cenários grandes feitos de dia na
+BOOK (identificados pelo horário, não pelo resultado) são refeitos à noite no fim da coleta. Se a noite continuar
+> 1,2× → a causa é da v4 nos grandes: parar os grandes e testar a config da v3 × v4 em 00 gêmeos antes de seguir.

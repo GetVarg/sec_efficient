@@ -26,6 +26,8 @@ CFG=/usr/local/etc/snort/snort.lua
 TIMING="$(cat coleta_v4.timing 2>/dev/null || echo configs/step_timing_v4.yaml)"
 OUT=runs_v4
 GEMEOS=0.05
+# fração de gêmeos sobrescrevível por máquina (PLANO §18.1: mais gêmeos dos cenários grandes à noite na BOOK)
+[ -f coleta_v4.gemeos ] && GEMEOS="$(cat coleta_v4.gemeos)"
 
 case "$(hostname)" in
   BOOK-H6JGR19NR1*|book-h6jgr19nr1*) MAQ=book;   SLOTS=3; ORDEM=large; TAM="";              FILA="pedro@$CENTRAL:$REPO_CENTRAL" ;;
