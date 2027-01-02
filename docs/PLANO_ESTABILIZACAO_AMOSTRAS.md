@@ -864,3 +864,14 @@ continua sorteada pelo id, antes do resultado). **Critério:** com ≥ 5 pares n
 grandes ≤ 1,2× a v3 (0,103) → a causa é o uso de dia: a v4 fica confirmada, e os cenários grandes feitos de dia na
 BOOK (identificados pelo horário, não pelo resultado) são refeitos à noite no fim da coleta. Se a noite continuar
 > 1,2× → a causa é da v4 nos grandes: parar os grandes e testar a config da v3 × v4 em 00 gêmeos antes de seguir.
+
+### 18.2 Devolver os grandes feitos de dia já esta noite (2/1, 13h20, decisão do autor)
+Em vez de esperar o resultado de H_dia, os cenários GRANDES que a BOOK rodou de dia (7h–23h de 2/1) voltam para a
+fila hoje à noite (`scripts/devolver_por_horario.py`) e são refeitos com a BOOK parada. Escolha por condição
+(máquina + porte + horário), nunca pelo resultado: os que "pareciam ruins" não são escolhidos à parte (§10.6).
+Nada é apagado: as pastas vão para `runs_v4_devolvidos_dia/` (os gêmeos de dia servem para comparar dia × noite
+nos MESMOS cenários). Se H_dia for confirmada, os refeitos entram no treino e os de dia ficam de fora. Se for
+refutada, o problema é da v4 nos grandes, e os grandes param de qualquer jeito (§18.1) — devolver cedo não piora
+esse caso. Para a BOOK do dia seguinte: enquanto H_dia não for decidida, ela só roda os grandes à noite.
+Registro do Windows (`typeperf`: CPU total, desempenho do processador, RAM livre, a cada 30 s) para cruzar com o
+horário dos gêmeos: é a medida da condição, não só o horário.
