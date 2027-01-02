@@ -86,3 +86,14 @@ def test_oraculo_combinado_usa_a_acao_do_tipo_de_ataque():
     texto = analisar(dados)
     bloco = texto.split("ORÁCULO COMBINADO — config v4")[1]
     assert "+1.000" in bloco.splitlines()[1] and "PASSA" in bloco
+
+
+def test_gemeo_do_a0_mede_o_ruido_e_o_ritmo(tmp_path):
+    a, g = tmp_path / "runs_mc_v4" / "w0", tmp_path / "runs_mc_v4_gemeos" / "w0"
+    for sid in ("s1", "s2"):
+        _run(a, sid, "00", "nothing", LIMPO)
+        _run(a, sid, "A0", "nothing", ATAQUE)
+        _run(g, sid, "A0", "nothing", ATAQUE)
+    dados = carregar([a.parent, g.parent])
+    assert "A0g" in dados["s1"] and dados["s1"]["A0"]["sla"] == dados["s1"]["A0g"]["sla"]
+    assert "GÊMEOS (2): ruído por janela dp 0.000" in analisar(dados)

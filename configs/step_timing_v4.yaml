@@ -1,9 +1,11 @@
 # Config de tempo da coleta v4 (docs/PLANO_ESTABILIZACAO_AMOSTRAS.md §12; decisão de 1/1 21h15): fases em janelas
-# inteiras (1–2 antes, ataque de 3–4, ≥ 2 depois: 7–8 janelas), medição de 2,5 s como na v3 (sem a C3).
+# inteiras (1–2 antes, ataque de 3–4, ≥ 2 depois: 7–8 janelas) e medição de 5 s por janela com 2,5 s de folga
+# (C3, decisão de 1/1 22h30: o passo continua 7,5 s; a medição começa ~2 s depois da ação — não testada antes;
+# o melhor caso v4 mede o ruído e o ritmo com um gêmeo do A0).
 # Base: step_timing_v3.yaml (sonda e tráfego contínuos, processamento rápido, captura contínua, ritmo fixo,
 # ação imediata) + port hopping que remapeia.
-capture_window_s: 2.5
-processing_budget_s: 5.0
+capture_window_s: 5.0
+processing_budget_s: 2.5
 save_step_pcap: false
 probe_mode: persistent
 traffic_mode: continuous

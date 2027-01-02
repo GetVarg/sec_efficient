@@ -48,10 +48,9 @@ fila_status() {
 ok=1
 check() { if eval "$2"; then echo "OK      $1"; else echo "FALHOU  $1"; ok=0; fi; }
 REPS="$(cat coleta_v3.reps 2>/dev/null || echo 3)"   # reps do AD por cenário (echo 2 > coleta_v3.reps)
-A0REPS="$(cat coleta_v3.a0reps 2>/dev/null || echo 1)"   # A0 das reps 0..N−1 (echo 3 > coleta_v3.a0reps)
 REFAZER="$(cat coleta_v3.refazer 2>/dev/null || echo 1)"   # refazer runs com CPU estourada (echo 0 > coleta_v3.refazer desliga)
 echo "config: $TIMING"
-echo "máquina: $MAQ | simulações em paralelo: $(cat coleta_v3.slots 2>/dev/null || echo $SLOTS) | reps AD: $REPS | A0 por rep: $A0REPS | refazer se CPU estourar: $REFAZER | fila: $FILA"
+echo "máquina: $MAQ | simulações em paralelo: $(cat coleta_v3.slots 2>/dev/null || echo $SLOTS) | reps AD: $REPS | refazer se CPU estourar: $REFAZER | fila: $FILA"
 check "venv do repo"                          '[ -x .venv/bin/python ]'
 check "config trafego ($TIMING)"              'grep -q "traffic_mode: continuous" $TIMING && grep -q "probe_mode: persistent" $TIMING'
 check "run_simulation com gêmeos de controle" 'grep -q -- "--gemeos-frac" scripts/run_simulation.py'
@@ -59,7 +58,6 @@ check "schedule com --queue-dir"              'grep -q -- "--queue-dir" scripts/
 check "sonda contínua instalada"              'grep -q "def stream" coord_seg_sla/net/probe.py'
 check "tráfego contínuo instalado"            'grep -q "_start_continuous_traffic" coord_seg_sla/net/smart_network/fabric_base.py'
 check "modo da mixture gravado por passo"     'grep -q "policy_mode" coord_seg_sla/experiments/collector.py && grep -q "last_mode" coord_seg_sla/experiments/policies.py'
-check "A0 por repetição instalado"            'grep -q -- "--a0-reps" scripts/run_simulation.py && grep -q -- "--a0-reps" scripts/schedule.py'
 check "refazer por CPU instalado"             'grep -q -- "--refazer-cpu-max" scripts/run_simulation.py && grep -q -- "--refazer-cpu-max" scripts/schedule.py'
 check "processamento rápido (se a config pedir)"  '! grep -q "processing: rapido" $TIMING || [ -f coord_seg_sla/net/smart_network/pcap_rapido.py ]'
 check "código importa"                        '.venv/bin/python -c "import scripts.run_simulation, scripts.schedule, scripts.monitor_coleta" 2>/dev/null'
@@ -79,7 +77,7 @@ for i in $(seq 1 50); do
   echo "== início $i em $(date) | $MAQ | $S simulação(ões) ==" >> coleta_v3.log
   .venv/bin/python -m scripts.schedule --queue "$FILA" --queue-dir queue_v3 --worker-name "$MAQ" \
       --max-slots "$S" --claim-order "$ORDEM" --scenarios configs/scenarios_v2.yaml --timing "$TIMING" \
-      --cfg "$CFG" --output "$OUT" --repetitions "$REPS" --gemeos-frac "$GEMEOS" --gemeos-iniciais 4 --a0-reps "$A0REPS" --refazer-cpu-max "$REFAZER" --refazer-cpu-limite 0.2 >> coleta_v3.log 2>&1
+      --cfg "$CFG" --output "$OUT" --repetitions "$REPS" --gemeos-frac "$GEMEOS" --gemeos-iniciais 4 --refazer-cpu-max "$REFAZER" --refazer-cpu-limite 0.2 >> coleta_v3.log 2>&1
   c=$?
   echo "== saiu com codigo $c em $(date) ==" >> coleta_v3.log
   [ "$c" -eq 0 ] && break

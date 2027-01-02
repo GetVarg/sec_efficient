@@ -52,17 +52,6 @@ def test_port_hopping_remapear_so_clientes_passam_e_rollback_libera(tmp_path, mo
     assert not service.restrito and ("del-flows", f"cookie={service.cookie}/-1") in comandos
 
 
-def test_banda_com_passo_e_teto_configuraveis(tmp_path, monkeypatch):
-    env, _, bandwidth, _ = _env(tmp_path, monkeypatch, {"bw_passo": 0.25, "bw_teto": 1.5})
-    env.apply(Action(1, "bw_decrease"))
-    assert bandwidth["l1"] == pytest.approx(7.5)
-    env.apply(Action(1, "bw_increase"))
-    env.apply(Action(1, "bw_increase"))
-    assert bandwidth["l1"] == pytest.approx(12.5)
-    env.apply(Action(1, "bw_increase"))
-    assert bandwidth["l1"] == pytest.approx(15.0) and Action(1, "bw_increase") not in env.valid_actions()
-
-
 def test_filtrar_e_limitar_origem_so_com_a_chave_e_com_origem_marcada(tmp_path, monkeypatch):
     env, service, _, _ = _env(tmp_path, monkeypatch)
     net = env.fabric

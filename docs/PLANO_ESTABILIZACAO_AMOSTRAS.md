@@ -714,3 +714,17 @@ com `configs/step_timing_v4.yaml` (ataque de 3–4 janelas): 00, A0 e oráculos 
 ordem sorteada, rep 0. **Critério:** o ORÁCULO COMBINADO — port hopping nos ataques por conexão e SYN
 (TCP, HTTP, POST, STRESS, SYN), filtro nos volumétricos (UDP, ICMP) — com ΔSLA médio contra o A0 ≥ 0,24
 e IC 95% > 0 em todos os cenários juntos. Passa → coleta v4. Não passa → fechar com a v3 e os diagnósticos.
+
+### 13.1 Limpeza e C3 (1/1, 22h45, decisão do autor)
+**Entra na v4:** a medição de 5 s por janela com 2,5 s de folga (C3; `configs/step_timing_v4.yaml`:
+`capture_window_s: 5.0`, `processing_budget_s: 2.5`; o passo continua 7,5 s). Não foi testada antes; o
+melhor caso v4 ganhou um gêmeo do A0 por cenário (`--gemeo`) para medir o ruído por janela (v3: 0,157) e
+o ritmo (≤ 5% de janelas atrasadas) junto com as defesas.
+**Removido do código (fica no histórico do git):** passo/teto de banda configuráveis (`bw_passo`,
+`bw_teto`), réplicas para UDP/ICMP (`replicas_todo_ip`), A0 por repetição (`--a0-reps`), as regras de soma
+robusta (`reduzir_ruido.py`), o piloto de tempo (`piloto_tempo.py/.sh`, configs `step_timing_v4_c2/c3`), o
+teste rápido (`teste_v4.py`, substituído pelo melhor caso v4) e a config `step_timing_v3_defesas.yaml`.
+`melhor_caso.sh` passou a rodar só o melhor caso v4; a análise continua lendo os runs `forte_*` antigos.
+**Fica:** port hopping que remapeia, fases em janelas inteiras, filtrar/limitar origem (todos opcionais
+por config) e as ferramentas de diagnóstico (validar_coleta, aprendibilidade, custo_ataque,
+efeito_por_janela, carga_por_ataque, melhor_caso + oráculo).

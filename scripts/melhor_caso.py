@@ -4,21 +4,23 @@ Pergunta: as ações são fracas, ou é a política que as usa mal? Aqui a polí
 (coord_seg_sla/experiments/oraculo.py): espera ver o ataque e aplica UMA ação do tipo pedido no grupo
 atacado de verdade. Se nem assim a ação supera o ruído, a ação é fraca.
 
-Por cenário (rep 0, a mesma semente de tráfego em todos os runs): 00, A0 e, para cada tipo de ação,
-um AD com o oráculo — com as ações de hoje (config `atual`) e com as defesas reforçadas (config `forte`,
-configs/step_timing_v3_defesas.yaml). Nomes dos runs: `<config>_<tipo>` (ex.: forte_ph).
+Por cenário (rep 0, a mesma semente de tráfego em todos os runs): 00, A0 (e, com --gemeo, um gêmeo do A0
+para medir o ruído) e um AD com o oráculo por tipo de ação pedido em --runs, nomeado `<config>_<tipo>`:
+configs `atual` (step_timing_v3.yaml, as ações de sempre) e `v4` (step_timing_v4.yaml: tempo novo e defesas da
+v4). A análise também lê os runs `forte_*` dos melhores casos de 1/1 (config já apagada).
 
   escolher  (na BOOK, com os dados da coleta v3) sorteia os cenários: só de TREINO, com o ataque visível
             (custo do ataque ΣSLA(00) − ΣSLA(A0) ≥ 0,61 = 2× o ruído dos gêmeos — critério que só usa
-            00 e A0, nunca o resultado de uma ação), até 3 por tipo de ataque; reparte entre as máquinas
+            00 e A0, nunca o resultado de uma ação), repartidos por tipo de ataque e entre as máquinas
   rodar     (em cada máquina) roda os cenários da sua lista; retoma do que já terminou
   analisar  (na BOOK) ΔSLA de cada ação contra o A0 do mesmo cenário, em múltiplos do ruído, por tipo
-            de ataque, e forte × atual pareado
+            de ataque; o oráculo combinado; o ruído e o ritmo medidos nos gêmeos
 
-Uso:
-    PYTHONPATH="$PWD" .venv/bin/python scripts/melhor_caso.py escolher runs_v3 ~/espelho_v3/*/runs_v3
-    sudo tmux new -d -s mc "bash scripts/melhor_caso.sh"          # em cada máquina
-    PYTHONPATH="$PWD" .venv/bin/python scripts/melhor_caso.py analisar runs_mc ~/espelho_v3/*/runs_mc
+Uso (melhor caso v4, PLANO §13):
+    PYTHONPATH="$PWD" .venv/bin/python scripts/melhor_caso.py escolher runs_v3 ~/espelho_v3/*/runs_v3 \
+        --total 35 --saida configs/melhor_caso_v4_ids.json
+    sudo tmux new -d -s mcv4 "bash scripts/melhor_caso.sh"        # em cada máquina
+    PYTHONPATH="$PWD" .venv/bin/python scripts/melhor_caso.py analisar runs_mc_v4 runs_mc_v4_gemeos ...
 """
 import argparse
 import collections
@@ -29,8 +31,10 @@ import re
 import statistics
 from pathlib import Path
 
-CONFIGS = {"atual": "configs/step_timing_v3.yaml", "forte": "configs/step_timing_v3_defesas.yaml",
-           "v4": "configs/step_timing_v4.yaml"}
+CONFIGS = {"atual": "configs/step_timing_v3.yaml", "v4": "configs/step_timing_v4.yaml"}
+# nomes de config que a análise reconhece nos runs (a `forte` de 1/1 — port hopping que remapeia + banda 25% +
+# réplicas p/ UDP/ICMP — rodou nos melhores casos 1 e 2; a config foi apagada, os runs continuam legíveis)
+NOMES = ("atual", "forte", "v4")
 CURTO = {"port_hopping": "ph", "replica_increase": "ri", "replica_expand": "re", "redirect": "rd",
          "bw_decrease": "bw", "filtrar_origem": "fo", "limitar_origem": "lo"}
 # oráculo combinado (PLANO §13, fixado antes): a ação certa por tipo de ataque
@@ -112,12 +116,13 @@ def cmd_rodar(args):
         base = timings[args.base]       # 00 e A0 com a mesma config de tempo dos runs (v4: fases novas)
         clean, calibrated = clean_reference(out, instance, scenario, base, args.cfg, 0)
         print(clean, flush=True)
-        fila = ["A0"] + runs
+        fila = ["A0"] + (["A0g"] if args.gemeo else []) + runs
         if args.sortear_ordem:    # ordem fixa por cenário (retomável), diferente entre cenários
             random.Random(_ordem(scenario["id"])).shuffle(fila)
         for r in fila:
-            if r == "A0":
-                print(collect(out, instance, calibrated, base, args.cfg, "nothing", 0, attack=True), flush=True)
+            if r in ("A0", "A0g"):   # o gêmeo é o A0 de novo, em <saída>_gemeos (mede o ruído)
+                destino = out if r == "A0" else out.with_name(out.name + "_gemeos")
+                print(collect(destino, instance, calibrated, base, args.cfg, "nothing", 0, attack=True), flush=True)
                 continue
             c, _, k = r.partition("_")
             print(collect(out, instance, calibrated, timings[c], args.cfg, r, 0,
@@ -140,9 +145,14 @@ def carregar(roots):
             agiu = any(r["action"]["action_type"] != "NOTHING" for r in rows[1:])
             nome = m["variant"] if m["variant"] != "AD" else m["name"]
             fases = [(r.get("resources") or {}).get("phase") for r in rows[1:]]
-            out[m["sid"]][nome] = dict(sla=sum(episode_rewards(meta["scenario"], rows, cfg)["sla"]), agiu=agiu,
+            if nome == "A0" and raiz.name.endswith("_gemeos"):
+                nome = "A0g"
+            termos = episode_rewards(meta["scenario"], rows, cfg)["sla"]
+            out[m["sid"]][nome] = dict(sla=sum(termos), termos=termos, agiu=agiu,
                                        ataque=str((meta["scenario"].get("strata") or {}).get("attack_type")),
-                                       n_durante=fases.count("durante"))
+                                       n_durante=fases.count("durante"),
+                                       atrasos=[(r.get("resources") or {}).get("cadence_late_s") for r in rows
+                                                if (r.get("resources") or {}).get("cadence_late_s") is not None])
     return out
 
 
@@ -163,14 +173,23 @@ def analisar(dados):
     janelas = collections.Counter(c["A0"]["n_durante"] for c in dados.values() if "A0" in c)
     L.append("janelas da fase 'durante' por cenário (A0): " + ", ".join(f"{k}: {v}" for k, v in sorted(janelas.items()))
              + "  — com 1 só, a defesa reativa vê o ataque quando ele já acabou")
+    gemeos = [c for c in dados.values() if "A0" in c and "A0g" in c]
+    if gemeos:
+        por_janela = [x - y for c in gemeos for x, y in zip(c["A0g"]["termos"], c["A0"]["termos"])]
+        ep = [c["A0g"]["sla"] - c["A0"]["sla"] for c in gemeos]
+        atrasos = [a for c in dados.values() for r in c.values() for a in r.get("atrasos", [])]
+        ritmo = sum(a > 0.05 for a in atrasos) / len(atrasos) if atrasos else float("nan")
+        L.append(f"GÊMEOS ({len(gemeos)}): ruído por janela dp {statistics.pstdev(por_janela):.3f} (v3: 0.157) | "
+                 f"ruído do episódio dp {statistics.pstdev(ep):.3f} (v3: {RUIDO}) | "
+                 f"ritmo: {ritmo:.1%} das janelas atrasadas (máx. 5%)")
     # runs em que o oráculo NÃO agiu são o A0 de novo, com a mesma semente: medem o ruído de graça
     parados = [c[n]["sla"] - c["A0"]["sla"] for c in dados.values() if "A0" in c
-               for n in c if n not in ("00", "A0") and not c[n]["agiu"]]
+               for n in c if n not in ("00", "A0", "A0g") and not c[n]["agiu"]]
     if len(parados) > 1:
         L.append(f"ruído medido nos runs em que o oráculo não agiu (= A0 de novo): dp {statistics.pstdev(parados):.3f} "
                  f"em {len(parados)} runs (gêmeos: {RUIDO})")
     for titulo, so_agiu in (("TODOS OS CENÁRIOS", False), ("SÓ ONDE O ORÁCULO AGIU", True)):
-        for config in CONFIGS:
+        for config in NOMES:
             L.append(f"\n=== {titulo} — config {config}")
             for tipo, curto in CURTO.items():
                 nome = f"{config}_{curto}"
@@ -188,7 +207,7 @@ def analisar(dados):
         L.append(f"  {tipo:<17} {_resumo(todos)}")
         L.append(f"  {'':<17} agiram: {_resumo(ambos)}")
         L.append(f"  {'':<17} nenhum agiu (só a config muda): {_resumo(nenhum)}")
-    for config in CONFIGS:
+    for config in NOMES:
         nomes = {f"{config}_{k}" for k in set(COMBINADO.values())}
         sel = [(c, f"{config}_{COMBINADO.get(c['A0']['ataque'])}") for c in dados.values() if "A0" in c]
         d = [c[n]["sla"] - c["A0"]["sla"] for c, n in sel if n in c]
@@ -200,7 +219,7 @@ def analisar(dados):
             L.append(f"  critério (≥ {0.5 * RUIDO:.2f} com IC 95% > 0): {'PASSA' if ok else 'NÃO PASSA'}")
     L.append("\n=== por tipo de ataque, SÓ ONDE O ORÁCULO AGIU: ΔSLA médio contra o A0 (n)")
     ataques = sorted({c["A0"]["ataque"] for c in dados.values() if "A0" in c})
-    cols = [f"{c}_{k}" for c in CONFIGS for k in CURTO.values()
+    cols = [f"{c}_{k}" for c in NOMES for k in CURTO.values()
             if any(f"{c}_{k}" in x for x in dados.values())]
     L.append("  " + "ataque".ljust(8) + "".join(f"{c:>10}" for c in cols))
     for a in ataques:
@@ -228,6 +247,7 @@ def main(argv=None):
     r.add_argument("--runs", default=None, help="ex.: atual_ph,forte_ph,atual_rd (padrão: todos)")
     r.add_argument("--sortear-ordem", action="store_true", help="sorteia a ordem do A0 e dos runs em cada cenário")
     r.add_argument("--base", default="atual", choices=list(CONFIGS), help="config de tempo do 00 e do A0")
+    r.add_argument("--gemeo", action="store_true", help="também roda um gêmeo do A0 (em <saída>_gemeos)")
     r.add_argument("--maquina", required=True)
     r.add_argument("--cfg", default="/usr/local/etc/snort/snort.lua")
     r.add_argument("--scenarios", default="configs/scenarios_v2.yaml")

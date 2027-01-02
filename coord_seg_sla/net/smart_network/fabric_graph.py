@@ -105,11 +105,7 @@ class FabricV2(Fabric):
                 backend.cmd("sysctl -w net.ipv4.tcp_synack_retries=10")
             svc.start()
             self.receivers.append(svc.pool[0].popen(["ITGRecv"], stdout=subprocess.DEVNULL))
-            # padrão: o que não é TCP/80 (UDP, ICMP) vai só para a 1ª réplica; com defesas.replicas_todo_ip,
-            # passa pelo mesmo balanceamento das réplicas (o grupo select do serviço)
-            destino = (f"group:{svc.id}" if (getattr(self, "defesas", None) or {}).get("replicas_todo_ip")
-                       else f"output:{svc.ports[0]}")
-            of(edge, "add-flow", f"priority=90,ip,nw_dst={svc.vip},actions={destino}")
+            of(edge, "add-flow", f"priority=90,ip,nw_dst={svc.vip},actions=output:{svc.ports[0]}")
             self.route(group, 0)
         self.marca("montagem_servicos_arp_rotas")
         # atacante: rota fixa (árvore de caminhos mínimos a partir da entrada), fora da observação

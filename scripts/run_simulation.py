@@ -95,9 +95,6 @@ def main():
     parser.add_argument(
         "--limit", type=int, help="processa só os N primeiros cenários (para cronometrar poucos casos)"
     )
-    parser.add_argument("--a0-reps", type=int, default=1,
-                        help="A0 das repetições 0..N−1 (cada um com a semente de tráfego da sua rep, para "
-                             "parear com o AD da mesma rep). Padrão 1: só o A0 da rep 0, como sempre")
     parser.add_argument("--gemeos-frac", type=float, default=0.0,
                         help="fração dos cenários com gêmeos de controle do 00 e do A0 (padrão 0 = nenhum)")
     parser.add_argument("--refazer-cpu-max", type=int, default=1,
@@ -107,7 +104,7 @@ def main():
     parser.add_argument("--gemeos-output", type=Path, default=None,
                         help="raiz dos gêmeos de controle (padrão: <output>_gemeos)")
     args = parser.parse_args()
-    if not 0 <= args.worker_global_id < args.num_workers_global or args.repetitions < 1 or args.a0_reps < 1:
+    if not 0 <= args.worker_global_id < args.num_workers_global or args.repetitions < 1:
         parser.error("Partição ou repetições inválidas")
     if not 0.0 <= args.gemeos_frac <= 1.0:
         parser.error("--gemeos-frac deve estar em [0, 1]")
@@ -150,13 +147,6 @@ def main():
         for repetition in range(args.repetitions):
             folder = cpu(args.output, lambda: collect(args.output, instance, calibrated, timing, args.cfg,
                                                       "mixture", repetition, attack=True))
-            published.append(folder)
-            print(folder)
-        # A0 das outras repetições (mesma calibração do 00 da rep 0; semente de tráfego da própria rep).
-        # Vem por último: um cenário já completo só ganha estes runs (os prontos não são refeitos).
-        for repetition in range(1, args.a0_reps):
-            folder = cpu(args.output, lambda: collect(args.output, instance, calibrated, timing, args.cfg,
-                                                      "nothing", repetition, attack=True))
             published.append(folder)
             print(folder)
         if args.results_destination:

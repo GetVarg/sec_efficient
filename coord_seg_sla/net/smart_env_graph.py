@@ -6,13 +6,13 @@ Ações (índice de entidade → alvo):
 O passo de banda é 3% da capacidade base do enlace (no v1: 0,3 Mbit/s em 10 Mbit/s)
 e a banda fica entre 10% e 100% da base.
 
-Defesas reforçadas (chave `defesas:` da config de tempo; sem ela, tudo como acima — os dados já
-coletados continuam válidos e comparáveis):
+Defesas da v4 (chave `defesas:` da config de tempo; sem ela, tudo como acima — os dados da v3 seguem
+válidos e comparáveis):
   * port_hopping: reinicio (padrão: troca a porta INTERNA e reinicia os servidores; o atacante segue,
     porque a borda reescreve o VIP:80 de todos) | remapear (a porta pública muda: só os clientes
     do grupo passam, o resto do TCP para o VIP:80 é descartado; sem reiniciar servidor);
-  * bw_passo: fração da base por ação (padrão 0,03); bw_teto: teto em múltiplos da base (padrão 1,0);
-  * replicas_todo_ip: UDP/ICMP também balanceados entre as réplicas (padrão: só TCP/80).
+  * filtro_origem: liga filtrar_origem / limitar_origem nas origens que o Snort marcou para o grupo
+    (limite_origem_mbps, padrão 1,0).
 """
 
 from functools import partial
@@ -69,8 +69,7 @@ class SmartEnvV2(SmartEnv):
 
     def _bw_limits(self, net, link):
         base = net.base_bandwidth[link]
-        d = self._defesas()
-        return BW_FLOOR * base, d.get("bw_teto", 1.0) * base, d.get("bw_passo", BW_STEP) * base
+        return BW_FLOOR * base, base, BW_STEP * base
 
     def valid_actions(self):
         net = self.fabric
