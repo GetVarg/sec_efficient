@@ -70,7 +70,8 @@ def pares(raiz, raiz_g):
                         hosts=st.get("n_hosts"),
                         delta_a0=[abs(x - y) for x, y in zip(a, b)], fases=fases,
                         delta_00=[abs(x - y) for x, y in zip(c, d)],
-                        ruido_a0=sum(b) - sum(a), sinal=sum(c) - sum(a)))
+                        ruido_a0=sum(b) - sum(a), sinal=sum(c) - sum(a),
+                        t=pasta_g.stat().st_mtime))
     return out
 
 
@@ -194,15 +195,39 @@ def comparar(caminhos):
              if tudo else "NÃO CONFIRMADA: ver qual critério falhou antes de seguir"))
 
 
+def detalhe(caminhos, porte="large"):
+    """Cada par de gêmeos do porte pedido: máquina, hora, hosts, ataque e o |Δ| médio por fase."""
+    import datetime
+    for c in caminhos:
+        m = json.loads(Path(c).read_text())
+        for versao in ("v3", "v4"):
+            for p in m[versao]:
+                if p["porte"] != porte:
+                    continue
+                fases = {}
+                for x, f in zip(p["delta_a0"], p["fases"]):
+                    fases.setdefault(f, []).append(x)
+                quando = datetime.datetime.fromtimestamp(p["t"]).strftime("%d/%m %H:%M") if p.get("t") else "?"
+                print(f"{versao}  {m['maquina'][:6]:<6} {quando}  {str(p.get('hosts')):>3} hosts  {p['tipo']:<6}"
+                      f"  A0/jan {statistics.mean(p['delta_a0']):.3f}  00/jan {statistics.mean(p['delta_00']):.3f}"
+                      f"  |ruído A0| {abs(p['ruido_a0']):.2f}  sinal {p['sinal']:+.2f}  "
+                      + "  ".join(f"{f} {statistics.mean(v):.2f}" for f, v in sorted(fases.items())))
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("medir")
     c = sub.add_parser("comparar")
     c.add_argument("jsons", nargs="+")
+    d = sub.add_parser("detalhe")
+    d.add_argument("jsons", nargs="+")
+    d.add_argument("--porte", default="large")
     args = p.parse_args(argv)
     if args.cmd == "medir":
         medir()
+    elif args.cmd == "detalhe":
+        detalhe(args.jsons, args.porte)
     else:
         comparar(args.jsons)
 
