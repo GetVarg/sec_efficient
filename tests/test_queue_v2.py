@@ -247,3 +247,24 @@ def test_restringir_deixa_so_o_treino_na_fila(tmp_path, monkeypatch):
         queue_v2.main(["liberar", "--dir", str(repo / "queue_v2")])
     with queue_v2.locked(repo / "queue_v2" / "queue.json") as state:
         assert "fora" not in {j["state"] for j in state["jobs"].values()}
+
+
+def test_teto_slots_rele_o_arquivo(tmp_path):
+    arq = tmp_path / "slots"
+    args = argparse.Namespace(max_slots=3, slots_arquivo=str(arq))
+    assert schedule.teto_slots(args) == 3                  # sem arquivo: o --max-slots
+    arq.write_text("1\n")
+    assert schedule.teto_slots(args) == 1
+    arq.write_text("9\n")
+    assert schedule.teto_slots(args) == 3                  # nunca passa do --max-slots
+    arq.write_text("lixo")
+    assert schedule.teto_slots(args) == 3
+
+
+def test_vigia_baixa_para_1_quando_a_regra_estoura(tmp_path, monkeypatch):
+    from scripts import vigia_v4
+    monkeypatch.setattr(vigia_v4, "medir", lambda *a: dict(gemeos=[dict(ruido_a0=0.9)] * 3, ritmo_estourado=0.0))
+    monkeypatch.setattr(vigia_v4.time, "sleep", lambda s: None)
+    arq = tmp_path / "coleta_v4.slots"
+    vigia_v4.main(["--arquivo", str(arq), "--duracao-h", "1"])
+    assert arq.read_text().strip() == "1"

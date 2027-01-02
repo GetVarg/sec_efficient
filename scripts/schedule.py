@@ -149,6 +149,19 @@ class RemoteQueue:
         return result.stdout.strip()
 
 
+def teto_slots(args):
+    """Simulações simultâneas permitidas AGORA: o nº em --slots-arquivo, se existir (o vigia da v4 pode baixá-lo
+    durante a coleta), senão --max-slots. Nunca passa de --max-slots; baixar não mata o que já está rodando:
+    só deixa de lançar até caber."""
+    arquivo = getattr(args, "slots_arquivo", None)
+    if arquivo:
+        try:
+            return max(1, min(args.max_slots, int(Path(arquivo).read_text().strip())))
+        except (OSError, ValueError):
+            pass
+    return args.max_slots
+
+
 def run_queue(args, scenarios, total, budget):
     """Modo fila: pega o próximo cenário que cabe sempre que há vaga. Devolve nº de falhas."""
     queue = RemoteQueue(args.queue, getattr(args, "queue_dir", "queue_v2"))
@@ -184,7 +197,7 @@ def run_queue(args, scenarios, total, budget):
                     print("aviso: fila inacessível ao registrar o fim:", error)
                     time.sleep(args.poll)
         launched = False
-        while free_ids and not exhausted:
+        while free_ids and not exhausted and len(running) < teto_slots(args):
             live = mem_available_mb() - (total - int(args.budget_frac * total))
             left = max(0, min(budget - committed, live))
             try:
@@ -247,6 +260,8 @@ def main():
     parser.add_argument("--claim-order", choices=("large", "small"), default="large",
                         help="large: pega o maior job que cabe; small: o menor (use nas máquinas de pouca RAM, ex. a de 3.5GB)")
     parser.add_argument("--max-slots", type=int, default=16, help="teto de instâncias concorrentes")
+    parser.add_argument("--slots-arquivo", default=None,
+                        help="arquivo com o nº de simulações simultâneas, relido a cada vaga (pode baixar durante a coleta)")
     parser.add_argument("--id-base", type=int, default=0,
                         help="primeiro id de instância (w<id>_); use outra faixa se outra coleta roda na mesma máquina")
     parser.add_argument("--poll", type=float, default=3.0, help="intervalo de verificação (s)")

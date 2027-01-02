@@ -12,8 +12,8 @@
 #   sudo tmux new -d -s coleta4 "bash scripts/coleta_v4.sh"   # dispara (reinicia sozinho se cair)
 #
 # Simulações em paralelo: BOOK 3, pc4 2, mint35 1 (o processamento ficou 17–106× mais rápido desde que 2
-# estouravam a CPU). REGRA fixada antes (§14): se nas primeiras ~2 h o monitor (`bash scripts/ver_coleta_v4.sh`)
-# disser VOLTAR PARA 1 numa máquina:  echo 1 > coleta_v4.slots  e reinicie a sessão tmux `coleta4` dela.
+# estouravam a CPU). REGRA fixada antes (§14), aplicada SOZINHA pelo vigia (scripts/vigia_v4.py, log em
+# vigia_v4.log): nas primeiras ~3 h, se o ruído dos gêmeos ou o ritmo desta máquina estourar, ela cai para 1.
 set -u
 cd "$(dirname "$0")/.." || exit 1
 
@@ -62,7 +62,8 @@ check "tráfego contínuo instalado"            'grep -q "_start_continuous_traf
 check "modo da mixture gravado por passo"     'grep -q "policy_mode" coord_seg_sla/experiments/collector.py && grep -q "last_mode" coord_seg_sla/experiments/policies.py'
 check "refazer por CPU instalado"             'grep -q -- "--refazer-cpu-max" scripts/run_simulation.py && grep -q -- "--refazer-cpu-max" scripts/schedule.py'
 check "processamento rápido (se a config pedir)"  '! grep -q "processing: rapido" $TIMING || [ -f coord_seg_sla/net/smart_network/pcap_rapido.py ]'
-check "código importa"                        '.venv/bin/python -c "import scripts.run_simulation, scripts.schedule, scripts.monitor_coleta" 2>/dev/null'
+check "código importa"                        '.venv/bin/python -c "import scripts.run_simulation, scripts.schedule, scripts.monitor_coleta, scripts.vigia_v4" 2>/dev/null'
+check "escalonador relê o nº de simulações"    'grep -q -- "--slots-arquivo" scripts/schedule.py'
 check "snort.lua"                             '[ -f $CFG ]'
 check "config v4 (fases, defesas, 5 s)"          'grep -q "fases_em_janelas" $TIMING && grep -q "filtro_origem: true" $TIMING && grep -q "capture_window_s: 5.0" $TIMING'
 check "defesas da v4 no código"                  'grep -q "def filtrar_origem" coord_seg_sla/net/smart_network/fabric_graph.py && grep -q "def fases_em_janelas" coord_seg_sla/experiments/scenarios.py'
@@ -73,6 +74,9 @@ check "fila queue_v4 acessível" 'echo "$FS" | python3 -c "import json,sys; t=js
 [ "$ok" = 1 ] || { echo "PARE: corrija o que FALHOU antes de rodar"; echo "$FS" | tail -n 3; exit 1; }
 [ "$CHECAR" = 1 ] && { echo "tudo certo — pode disparar"; exit 0; }
 
+# vigia da regra de paralelismo (§14): confere a cada 20 min nas primeiras 3 h e, se falhar, baixa para 1
+# (escreve coleta_v4.slots; o escalonador relê e para de lançar até sobrar 1)
+pgrep -f "[s]cripts.vigia_v4" >/dev/null || nohup .venv/bin/python -m scripts.vigia_v4 >> vigia_v4.log 2>&1 &
 ulimit -n 4096
 for i in $(seq 1 50); do
   mn -c >/dev/null 2>&1
@@ -80,7 +84,7 @@ for i in $(seq 1 50); do
   S="$(cat coleta_v4.slots 2>/dev/null || echo $SLOTS)"
   echo "== início $i em $(date) | $MAQ | $S simulação(ões) ==" >> coleta_v4.log
   .venv/bin/python -m scripts.schedule --queue "$FILA" --queue-dir queue_v4 --worker-name "$MAQ" \
-      --max-slots "$S" --claim-order "$ORDEM" --scenarios configs/scenarios_v2.yaml --timing "$TIMING" \
+      --max-slots "$S" --slots-arquivo coleta_v4.slots --claim-order "$ORDEM" --scenarios configs/scenarios_v2.yaml --timing "$TIMING" \
       --cfg "$CFG" --output "$OUT" --repetitions "$REPS" --gemeos-frac "$GEMEOS" --gemeos-iniciais 4 --refazer-cpu-max "$REFAZER" --refazer-cpu-limite 0.2 >> coleta_v4.log 2>&1
   c=$?
   echo "== saiu com codigo $c em $(date) ==" >> coleta_v4.log

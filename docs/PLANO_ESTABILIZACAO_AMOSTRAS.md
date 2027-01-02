@@ -745,3 +745,11 @@ efeito_por_janela, carga_por_ataque, melhor_caso + oráculo).
 - **Encadeamento (1/1, 23h):** `scripts/depois_de.sh` espera a sessão tmux `val` (validação da v3) e o
   `rollout_dt` terminarem em cada máquina e então dispara `melhor_caso.sh` (melhor caso v4) nela. A coleta v4
   NÃO é encadeada: depende do resultado do melhor caso.
+
+- **Encadeamento completo (decisão do autor, 1/1 23h10):** em cada máquina, validação da v3 → melhor caso v4
+  → coleta v4, sem esperar a análise (para não deixar as máquinas ociosas de madrugada). O melhor caso
+  continua valendo como portão: se disser NÃO PASSA, a coleta v4 é parada e seus dados não são usados.
+- **Regra de paralelismo automática:** `scripts/vigia_v4.py` (iniciado pelo `coleta_v4.sh`, log em
+  `vigia_v4.log`) confere a regra a cada 20 min nas primeiras 3 h; se estourar, escreve 1 em `coleta_v4.slots`
+  e o escalonador (`schedule --slots-arquivo`, relido a cada vaga) para de lançar até sobrar 1 simulação —
+  sem matar o que já está rodando.
