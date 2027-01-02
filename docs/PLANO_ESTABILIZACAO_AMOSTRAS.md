@@ -825,3 +825,22 @@ graça. `action_timing: window` (o modo antigo, código já testado): a ação e
 derruba a janela seguinte inteira — exagera (na realidade ~53% do passo), mas na direção certa. As demais ações
 (port_remap, filtro, limite, redirect, banda: regras de rede, valem em ms) quase não mudam. Alternativa
 descartada por tempo: sonda ligada no passo inteiro (medição exata, mas muda o SLA em relação à v3).
+
+## 18. A v4 é a coleta definitiva? Conferência no meio da coleta (2/1, 13h — critérios fixados ANTES de rodar)
+
+**Por que:** às 12h59 (60 cenários, 17 pares de gêmeos) a mediana de |ruído A0| subiu para 0,499 e a regra do vigia
+baixou a BOOK (0,723) e a pc4 (0,516) para 1 simulação. Mas a comparação do vigia com a v3 (0,306) não é justa:
+(1) a BOOK agora só pega cenários GRANDES, e o ruído cresce com o tamanho da rede (ρ = +0,48 com o nº de hosts);
+(2) o ataque da v4 dura 3–4 janelas (v3: 1–3), então o ruído do episódio soma mais janelas. O 00 e o A0 não têm
+ações, então as mudanças das ações não entram nessa conta. A regra do vigia já agiu e não muda.
+
+**Teste** (`scripts/comparar_v3_v4.py`, gêmeos da v3 e da v4 das três máquinas):
+* **R1** ruído POR JANELA do A0, por porte (small/large): v4 ≤ 1,2 × v3, em cada porte com ≥ 5 pares dos dois lados;
+* **R2** sinal do ataque ÷ ruído do episódio (medianas): v4 ≥ v3, no geral;
+* **R3** as ações novas estão nos dados: port_remap, filtrar_origem e limitar_origem, cada uma em ≥ 5% dos AD da v4.
+
+**Leitura fixada antes:** tudo passa → a v4 segue como coleta definitiva (os portões finais continuam: `validar_coleta`
+aprovado e aprendibilidade ≠ NÃO). R1 falha → a medição piorou de verdade no mesmo porte: investigar a máquina/
+paralelismo antes de seguir. R2 falha → o ataque mais longo não deixou o ataque mais visível que na v3. R3 falha →
+a mixture quase não usa as ações novas: o DT não teria exemplos (corrigir a mixture antes de coletar mais).
+Sem dado suficiente em R1 → repetir com mais gêmeos.
