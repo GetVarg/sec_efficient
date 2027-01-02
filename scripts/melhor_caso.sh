@@ -5,10 +5,15 @@
 # Retoma do que já terminou. Saída em runs_mc/, log em melhor_caso.log.
 set -u
 cd "$(dirname "$0")/.." || exit 1
-CHECAR=0; ETAPA1=0
-for a in "$@"; do case "$a" in --checar) CHECAR=1 ;; --etapa1) ETAPA1=1 ;; esac; done
+CHECAR=0; ETAPA1=0; V4=0
+for a in "$@"; do case "$a" in --checar) CHECAR=1 ;; --etapa1) ETAPA1=1 ;; --v4) V4=1 ;; esac; done
 # --etapa1 (PLANO §12): 30 cenários com ≥ 2 janelas de ataque, só atual_ph/forte_ph/atual_rd, ordem sorteada
-if [ "$ETAPA1" = 1 ]; then
+# --v4 (PLANO §13): catálogo completo da v4 no tempo novo — 00/A0 e oráculos v4_ph, v4_fo, v4_lo com
+#   configs/step_timing_v4.yaml (ataque de 3–4 janelas), ordem sorteada; serve também de teste de funcionamento
+if [ "$V4" = 1 ]; then
+  IDS=configs/melhor_caso_v4_ids.json; OUT=runs_mc_v4; LOG=melhor_caso_v4.log
+  EXTRA=(--ids "$IDS" --runs v4_ph,v4_fo,v4_lo --sortear-ordem --base v4 --output "$OUT")
+elif [ "$ETAPA1" = 1 ]; then
   IDS=configs/melhor_caso2_ids.json; OUT=runs_mc2; LOG=melhor_caso2.log
   EXTRA=(--ids "$IDS" --runs atual_ph,forte_ph,atual_rd --sortear-ordem --output "$OUT")
 else
@@ -27,6 +32,7 @@ check() { if eval "$2"; then echo "OK      $1"; else echo "FALHOU  $1"; ok=0; fi
 echo "máquina: $MAQ | saída: $OUT | lista: $IDS"
 check "venv do repo"                     '[ -x .venv/bin/python ]'
 check "config atual e forte"             '[ -f configs/step_timing_v3.yaml ] && grep -q "port_hopping: remapear" configs/step_timing_v3_defesas.yaml'
+[ "$V4" = 1 ] && check "config v4 (fases em janelas, filtro por origem)" 'grep -q "fases_em_janelas" configs/step_timing_v4.yaml && grep -q "filtro_origem: true" configs/step_timing_v4.yaml && grep -q "def filtrar_origem" coord_seg_sla/net/smart_network/fabric_graph.py'
 [ "$ETAPA1" = 1 ] && check "forte = só o port hopping (sem banda/réplicas)" '! grep -qE "^ *(bw_passo|replicas_todo_ip)" configs/step_timing_v3_defesas.yaml'
 check "defesas reforçadas no código"     'grep -q "def restringir" coord_seg_sla/net/defenses_remtd.py && grep -q "replicas_todo_ip" coord_seg_sla/net/smart_network/fabric_graph.py'
 check "oráculo no código"                '[ -f coord_seg_sla/experiments/oraculo.py ] && grep -q "agent.ligar" coord_seg_sla/experiments/collector.py'

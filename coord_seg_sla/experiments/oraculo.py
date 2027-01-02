@@ -9,13 +9,15 @@ não faz mais nada (não desfaz). É uma defesa com detecção perfeita e respos
 Só LÊ o ambiente (fase da próxima janela e vítimas da janela anterior): não chama o sorteio de alvos,
 então o ataque do run é o mesmo do A0 da mesma repetição (mesma semente).
 
-Tipos: port_hopping, replica_increase, replica_expand, redirect (o 1º caminho alternativo do grupo)
-e bw_decrease (no enlace do caminho da vítima com mais uso).
+Tipos: port_hopping, replica_increase, replica_expand, redirect (o 1º caminho alternativo do grupo),
+bw_decrease (no enlace do caminho da vítima com mais uso) e, na v4, filtrar_origem / limitar_origem
+(nas origens que o Snort marcou para o grupo; só existem com `defesas.filtro_origem`).
 """
 from coord_seg_sla.core.types import Action
 from coord_seg_sla.experiments.policies import IDLE
 
-TIPOS = ("port_hopping", "replica_increase", "replica_expand", "redirect", "bw_decrease")
+TIPOS = ("port_hopping", "replica_increase", "replica_expand", "redirect", "bw_decrease",
+         "filtrar_origem", "limitar_origem")
 
 
 class OraculoReativo:

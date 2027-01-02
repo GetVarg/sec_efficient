@@ -18,3 +18,5 @@ fases_em_janelas:
   depois_min: 2        # janelas cheias depois do ataque, no mínimo
 defesas:
   port_hopping: remapear
+  filtro_origem: true        # ações filtrar_origem (bloqueia) e limitar_origem (limita) nas origens marcadas pelo Snort
+  limite_origem_mbps: 1.0    # taxa máxima de uma origem limitada (a sonda usa ~4 kbit/s)

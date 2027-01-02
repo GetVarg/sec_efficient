@@ -61,3 +61,36 @@ def test_banda_com_passo_e_teto_configuraveis(tmp_path, monkeypatch):
     assert bandwidth["l1"] == pytest.approx(12.5)
     env.apply(Action(1, "bw_increase"))
     assert bandwidth["l1"] == pytest.approx(15.0) and Action(1, "bw_increase") not in env.valid_actions()
+
+
+def test_filtrar_e_limitar_origem_so_com_a_chave_e_com_origem_marcada(tmp_path, monkeypatch):
+    env, service, _, _ = _env(tmp_path, monkeypatch)
+    net = env.fabric
+    env.origens_marcadas = {"g": {"10.9.9.9"}}
+    assert Action(0, "filtrar_origem") not in env.valid_actions()        # sem a chave: catálogo de sempre
+    net.defesas = {"filtro_origem": True, "limite_origem_mbps": 2.0}
+    chamadas = []
+    net.filtrar_origem = lambda g, ips: chamadas.append(("filtra", g, tuple(ips))) or "ck"
+    net.desfiltrar = lambda g, ips, ck: chamadas.append(("desfiltra", g, tuple(ips), ck))
+    net.limitar_origem = lambda ips, mbps: chamadas.append(("limita", tuple(ips), mbps)) or ["intf"]
+    net.deslimitar = lambda feitas: chamadas.append(("deslimita", tuple(feitas)))
+    assert Action(0, "filtrar_origem") in env.valid_actions() and Action(0, "limitar_origem") in env.valid_actions()
+    env.apply(Action(0, "filtrar_origem"))
+    assert chamadas[-1] == ("filtra", "g", ("10.9.9.9",))
+    assert Action(0, "limitar_origem") not in env.valid_actions()        # a origem já foi tratada
+    env.apply(Action(None, "rollback"))
+    assert chamadas[-1] == ("desfiltra", "g", ("10.9.9.9",), "ck")
+    env.apply(Action(0, "limitar_origem"))
+    assert chamadas[-1] == ("limita", ("10.9.9.9",), 2.0)
+
+
+def test_modelo_da_v3_carrega_com_o_vocabulario_novo(tmp_path):
+    import torch
+    from coord_seg_sla.learning.decision_engine import load_model
+    from coord_seg_sla.learning.model import ManagementTransformer
+    estado = ManagementTransformer().state_dict()
+    estado["action.weight"] = estado["action.weight"][:10].clone()      # como um modelo da v3 (10 ações)
+    torch.save(estado, tmp_path / "m.pt")
+    modelo = load_model(tmp_path / "m.pt")
+    w = modelo.state_dict()["action.weight"]
+    assert w.shape[0] == 12 and torch.equal(w[:10], estado["action.weight"]) and not w[10:].any()

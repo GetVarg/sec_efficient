@@ -27,6 +27,14 @@ def load_model(path, device="cpu"):
     """Carrega um ManagementTransformer de um state_dict salvo por train_offline."""
     model = ManagementTransformer()
     state = torch.load(path, map_location=device, weights_only=True)
+    atual = model.state_dict()["action.weight"]
+    antigo = state.get("action.weight")
+    if antigo is not None and antigo.shape[0] < atual.shape[0]:
+        # modelo da v3 (vocabulário sem as ações da v4): as linhas novas ficam zeradas; essas ações
+        # só entram no catálogo com `defesas.filtro_origem`, que a v3 não usa
+        novo = torch.zeros_like(atual)
+        novo[: antigo.shape[0]] = antigo
+        state = dict(state, **{"action.weight": novo})
     model.load_state_dict(state)
     model.to(device).eval()
     return model

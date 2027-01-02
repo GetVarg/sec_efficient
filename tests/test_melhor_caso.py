@@ -71,3 +71,18 @@ def test_escolher_total_e_min_durante(tmp_path, monkeypatch):
     ids = sum((d[m] for m in ("book", "pc4", "mint35")), [])
     assert len(ids) == 10 and sum(d["por_ataque"].values()) == 10
     assert all(int(i[1:]) % 3 != 0 for i in ids)            # i % 3 == 0 → 1 janela de ataque: fora
+
+
+def test_oraculo_combinado_usa_a_acao_do_tipo_de_ataque():
+    def run(sla, ataque="TCP", agiu=True):
+        return dict(sla=sla, agiu=agiu, ataque=ataque, n_durante=3)
+    dados = {}
+    for k in range(6):
+        atk = "UDP" if k % 2 else "TCP"
+        dados[f"s{k}"] = {"A0": run(0.0, atk, False), "00": run(1.0, atk, False),
+                          "v4_ph": run(1.0 if atk == "TCP" else -1.0, atk),   # ph só serve no TCP
+                          "v4_fo": run(1.0 if atk == "UDP" else -1.0, atk),   # fo só serve no UDP
+                          "v4_lo": run(0.0, atk)}
+    texto = analisar(dados)
+    bloco = texto.split("ORÁCULO COMBINADO — config v4")[1]
+    assert "+1.000" in bloco.splitlines()[1] and "PASSA" in bloco

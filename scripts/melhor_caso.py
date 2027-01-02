@@ -29,9 +29,12 @@ import re
 import statistics
 from pathlib import Path
 
-CONFIGS = {"atual": "configs/step_timing_v3.yaml", "forte": "configs/step_timing_v3_defesas.yaml"}
+CONFIGS = {"atual": "configs/step_timing_v3.yaml", "forte": "configs/step_timing_v3_defesas.yaml",
+           "v4": "configs/step_timing_v4.yaml"}
 CURTO = {"port_hopping": "ph", "replica_increase": "ri", "replica_expand": "re", "redirect": "rd",
-         "bw_decrease": "bw"}
+         "bw_decrease": "bw", "filtrar_origem": "fo", "limitar_origem": "lo"}
+# oráculo combinado (PLANO §13, fixado antes): a ação certa por tipo de ataque
+COMBINADO = {"TCP": "ph", "HTTP": "ph", "POST": "ph", "STRESS": "ph", "SYN": "ph", "UDP": "fo", "ICMP": "fo"}
 IDS = Path("configs/melhor_caso_ids.json")
 LIMIAR = 0.61          # 2× o ruído mediano dos gêmeos (0,306)
 RUIDO = 0.48           # dp do ruído do episódio (aprendibilidade, gêmeos)
@@ -106,14 +109,15 @@ def cmd_rodar(args):
         if scenario["id"] not in ids:
             continue
         _matar_orfaos()
-        clean, calibrated = clean_reference(out, instance, scenario, timings["atual"], args.cfg, 0)
+        base = timings[args.base]       # 00 e A0 com a mesma config de tempo dos runs (v4: fases novas)
+        clean, calibrated = clean_reference(out, instance, scenario, base, args.cfg, 0)
         print(clean, flush=True)
         fila = ["A0"] + runs
         if args.sortear_ordem:    # ordem fixa por cenário (retomável), diferente entre cenários
             random.Random(_ordem(scenario["id"])).shuffle(fila)
         for r in fila:
             if r == "A0":
-                print(collect(out, instance, calibrated, timings["atual"], args.cfg, "nothing", 0, attack=True), flush=True)
+                print(collect(out, instance, calibrated, base, args.cfg, "nothing", 0, attack=True), flush=True)
                 continue
             c, _, k = r.partition("_")
             print(collect(out, instance, calibrated, timings[c], args.cfg, r, 0,
@@ -140,6 +144,10 @@ def carregar(roots):
                                        ataque=str((meta["scenario"].get("strata") or {}).get("attack_type")),
                                        n_durante=fases.count("durante"))
     return out
+
+
+def _ic_baixo(v):
+    return (statistics.mean(v) - 1.96 * statistics.stdev(v) / math.sqrt(len(v))) if len(v) > 1 else float("nan")
 
 
 def _resumo(v):
@@ -180,9 +188,20 @@ def analisar(dados):
         L.append(f"  {tipo:<17} {_resumo(todos)}")
         L.append(f"  {'':<17} agiram: {_resumo(ambos)}")
         L.append(f"  {'':<17} nenhum agiu (só a config muda): {_resumo(nenhum)}")
+    for config in CONFIGS:
+        nomes = {f"{config}_{k}" for k in set(COMBINADO.values())}
+        sel = [(c, f"{config}_{COMBINADO.get(c['A0']['ataque'])}") for c in dados.values() if "A0" in c]
+        d = [c[n]["sla"] - c["A0"]["sla"] for c, n in sel if n in c]
+        if d and all(any(n in c for c in dados.values()) for n in nomes):
+            ok = bool(d) and statistics.mean(d) >= 0.5 * RUIDO and _ic_baixo(d) > 0
+            L.append(f"\n=== ORÁCULO COMBINADO — config {config} (port hopping nos ataques por conexão e SYN, "
+                     f"filtro nos volumétricos)")
+            L.append(f"  {_resumo(d)}")
+            L.append(f"  critério (≥ {0.5 * RUIDO:.2f} com IC 95% > 0): {'PASSA' if ok else 'NÃO PASSA'}")
     L.append("\n=== por tipo de ataque, SÓ ONDE O ORÁCULO AGIU: ΔSLA médio contra o A0 (n)")
     ataques = sorted({c["A0"]["ataque"] for c in dados.values() if "A0" in c})
-    cols = [f"{c}_{k}" for c in CONFIGS for k in CURTO.values()]
+    cols = [f"{c}_{k}" for c in CONFIGS for k in CURTO.values()
+            if any(f"{c}_{k}" in x for x in dados.values())]
     L.append("  " + "ataque".ljust(8) + "".join(f"{c:>10}" for c in cols))
     for a in ataques:
         linha = "  " + a.ljust(8)
@@ -208,6 +227,7 @@ def main(argv=None):
     r.add_argument("--ids", default=str(IDS))
     r.add_argument("--runs", default=None, help="ex.: atual_ph,forte_ph,atual_rd (padrão: todos)")
     r.add_argument("--sortear-ordem", action="store_true", help="sorteia a ordem do A0 e dos runs em cada cenário")
+    r.add_argument("--base", default="atual", choices=list(CONFIGS), help="config de tempo do 00 e do A0")
     r.add_argument("--maquina", required=True)
     r.add_argument("--cfg", default="/usr/local/etc/snort/snort.lua")
     r.add_argument("--scenarios", default="configs/scenarios_v2.yaml")

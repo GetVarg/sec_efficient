@@ -38,6 +38,16 @@ class SmartEnvV2(SmartEnv):
     def host_flags(self, net, alerts):
         ip_to_host = {host.IP(): name for name, host in net.clients.items()}
         vip_to_host = {net.services[g].vip: hosts[0] for g, hosts in net.groups.items()}
+        # origens que o Snort marcou mandando tráfego para o VIP de cada grupo (na janela que acabou):
+        # é o que o defensor sabe para bloquear/limitar na entrada (v4, defesas.filtro_origem)
+        vip_grupo = {net.services[g].vip: g for g in net.groups}
+        marcadas = {g: set() for g in net.groups}
+        for alert in alerts:
+            g = vip_grupo.get(alert.dst_addr)
+            if g is not None and alert.src_addr:
+                marcadas[g].add(alert.src_addr)
+        if self is not None:
+            self.origens_marcadas = marcadas
         return alerts_to_host_flags(alerts, ip_to_host, vip_to_host)
 
     def build_observation(self, net, samples, flags, capacity):
@@ -51,6 +61,11 @@ class SmartEnvV2(SmartEnv):
 
     def _defesas(self):
         return getattr(self.fabric, "defesas", None) or {}
+
+    def _novas_origens(self, grupo):
+        """Origens marcadas para o grupo que ainda não foram bloqueadas nem limitadas."""
+        marcadas = (getattr(self, "origens_marcadas", None) or {}).get(grupo, set())
+        return sorted(marcadas - getattr(self, "origens_tratadas", set()))
 
     def _bw_limits(self, net, link):
         base = net.base_bandwidth[link]
@@ -72,6 +87,8 @@ class SmartEnvV2(SmartEnv):
                 kinds += ["replica_decrease", "replica_shrink"]
             kinds += [f"redirect:{j}" for j in range(len(net.candidates[name]))
                       if j != net.paths[name]]
+            if self._defesas().get("filtro_origem") and self._novas_origens(name):
+                kinds += ["filtrar_origem", "limitar_origem"]
             actions.extend(Action(i, k) for k in kinds)
         for k, link in enumerate(net.link_names):
             low, high, _ = self._bw_limits(net, link)
@@ -110,6 +127,19 @@ class SmartEnvV2(SmartEnv):
             if kind.startswith("redirect:"):
                 restore = partial(net.route, name, net.paths[name])
                 net.route(name, int(kind.split(":")[1]))
+            elif kind in ("filtrar_origem", "limitar_origem"):
+                ips = self._novas_origens(name)
+                self.origens_tratadas = getattr(self, "origens_tratadas", set()) | set(ips)
+                if kind == "filtrar_origem":
+                    cookie = net.filtrar_origem(name, ips)
+                    desfazer = partial(net.desfiltrar, name, ips, cookie)
+                else:
+                    feitas = net.limitar_origem(ips, self._defesas().get("limite_origem_mbps", 1.0))
+                    desfazer = partial(net.deslimitar, feitas)
+
+                def restore(ips=ips, desfazer=desfazer):
+                    desfazer()
+                    self.origens_tratadas = self.origens_tratadas - set(ips)
             elif kind == "port_hopping" and self._defesas().get("port_hopping") == "remapear":
                 estava = service.restrito
                 service.restringir([net.clients[h].IP() for h in net.groups[name]])

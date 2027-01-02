@@ -692,3 +692,25 @@ hipótese, não verificada).
 **Próximos passos (recomendação):** terminar a validação da v3 (resultado principal: DT × mixture com as
 ações atuais); tratar os diagnósticos (ruído/teto, ataque curto, ações fracas) como resultado; catálogo de
 defesas mais forte como trabalho futuro, com o melhor caso como portão antes de qualquer coleta nova.
+
+## 13. Catálogo completo da v4: defesa contra ataques volumétricos (1/1, 22h30 — fixado ANTES de rodar)
+
+UDP e ICMP usam o IP real do atacante (só o SYN sorteia a origem) e o Snort tem regras por origem para os
+dois (`ddos.rules`, `track by_src`). Duas ações novas (decisão do autor: as duas), só com
+`defesas.filtro_origem`:
+- **filtrar_origem (A):** descarta, no switch de ENTRADA de cada origem que o Snort marcou mandando tráfego
+  para o VIP do grupo (na janela que acabou), o tráfego dela para esse VIP. Risco real: um cliente marcado
+  por engano é bloqueado.
+- **limitar_origem (B):** limita a taxa de saída dessas origens na porta de acesso (`tbf`,
+  `limite_origem_mbps`, 1 Mbit/s; a sonda usa ~4 kbit/s).
+Cada origem é tratada uma vez (filtro ou limite); rollback desfaz. As duas ficam no FIM do vocabulário
+(`learning/actions.py`); `load_model` carrega os modelos da v3 com as linhas novas zeradas.
+**Pendente para o treino da v4:** `feasible_actions` (catálogo offline) ainda não reconstrói essas
+ações — os recursos gravados precisam passar a dizer quando havia origem marcada.
+
+**Melhor caso v4** (`melhor_caso.sh --v4`; também é o teste de funcionamento do tempo novo): 35
+cenários de treino com o ataque visível (custo ≥ 0,61 na v3, só 00/A0), 5 por tipo de ataque; por cenário,
+com `configs/step_timing_v4.yaml` (ataque de 3–4 janelas): 00, A0 e oráculos `v4_ph`, `v4_fo`, `v4_lo`,
+ordem sorteada, rep 0. **Critério:** o ORÁCULO COMBINADO — port hopping nos ataques por conexão e SYN
+(TCP, HTTP, POST, STRESS, SYN), filtro nos volumétricos (UDP, ICMP) — com ΔSLA médio contra o A0 ≥ 0,24
+e IC 95% > 0 em todos os cenários juntos. Passa → coleta v4. Não passa → fechar com a v3 e os diagnósticos.

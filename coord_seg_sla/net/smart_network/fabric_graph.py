@@ -160,6 +160,49 @@ class FabricV2(Fabric):
         self.install(flows)
         self.paths[group] = index
 
+    # -- defesa por origem na entrada (v4; defesas.filtro_origem) -------------------------
+    def entrada(self, ip):
+        """(host, switch de entrada) de um IP de cliente ou de atacante; None se desconhecido."""
+        for name, host in self.clients.items():
+            if host.IP() == ip:
+                grupo = next(g for g, hs in self.groups.items() if name in hs)
+                return host, self.access[grupo]
+        for a, node in enumerate(self.spec["attacker"]["nodes"]):
+            if self.atk_hosts[a].IP() == ip:
+                return self.atk_hosts[a], self.sw[node["entry"]]
+        return None
+
+    def filtrar_origem(self, group, ips):
+        """Descarta, no switch de entrada de cada origem, o tráfego dela para o VIP do grupo (A)."""
+        svc = self.services[group]
+        cookie = f"0x{0xf0000 + svc.id:x}"
+        for ip in ips:
+            par = self.entrada(ip)
+            if par:
+                of(par[1], "add-flow", f"cookie={cookie},priority=200,ip,nw_src={ip},nw_dst={svc.vip},actions=drop")
+        return cookie
+
+    def desfiltrar(self, group, ips, cookie):
+        for ip in ips:
+            par = self.entrada(ip)
+            if par:
+                of(par[1], "del-flows", f"cookie={cookie}/-1")
+
+    def limitar_origem(self, ips, mbps):
+        """Limita a taxa de saída de cada origem na sua porta de acesso (B); devolve as interfaces."""
+        feitas = []
+        for ip in ips:
+            par = self.entrada(ip)
+            if par:
+                intf = self.links[par[0], par[1]]
+                par[0].cmd(f"tc qdisc replace dev {intf.name} root tbf rate {mbps}mbit burst 32kbit latency 50ms")
+                feitas.append((par[0], intf.name))
+        return feitas
+
+    def deslimitar(self, feitas):
+        for host, intf in feitas:
+            host.cmd(f"tc qdisc del dev {intf} root")
+
     def path_links(self, group):
         from coord_seg_sla.experiments.topologies_v2 import path_links
 

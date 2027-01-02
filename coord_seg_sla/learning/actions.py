@@ -1,7 +1,10 @@
 """Catálogo offline de intervenções viáveis antes de cada decisão."""
 
 KINDS = ("NOTHING", "rollback", "bw_increase", "bw_decrease", "redirect",
-         "replica_increase", "replica_decrease", "replica_expand", "replica_shrink", "port_hopping")
+         "replica_increase", "replica_decrease", "replica_expand", "replica_shrink", "port_hopping",
+         # v4 (PLANO §13): só aparecem no catálogo com `defesas.filtro_origem`; no fim para não mudar os
+         # índices antigos (modelos da v3 carregam com as linhas novas zeradas — decision_engine.load_model)
+         "filtrar_origem", "limitar_origem")
 
 
 def action_indices(action, names):
