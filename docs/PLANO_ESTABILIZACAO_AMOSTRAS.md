@@ -663,3 +663,12 @@ ambas com o port hopping que remapeia. `scripts/piloto_tempo.py` / `piloto_tempo
 00, A0, A0 gêmeo e oráculo `forte_ph`, ordem sorteada. Definição fixada agora para o critério (c): o
 "ruído do episódio" é a mediana de |A0 gêmeo − A0| (como no C9 da revisão). Critério (e) acrescentado
 antes de rodar: ≤ 5% das janelas com o ritmo atrasado (a folga da c3 é menor).
+
+**Revisão do plano (1/1, 21h15, decisão do autor):** o piloto de tempo completo (etapa 2, ~2 h) sai — a C2
+não muda a medição (2,5 s + 5 s de folga), então o ruído por janela e o ritmo devem ser os da v3, e o
+oráculo age por construção (ataque ≥ 3 janelas); os gêmeos e o monitor da coleta vigiam o ruído desde
+as primeiras horas. No lugar, um **teste rápido de funcionamento** (`scripts/teste_v4.py`, ≤ 30 min: 1
+cenário por máquina, 00/A0/oráculo `forte_ph`). A C3 fica fora. **Ataque de 3 a 4 janelas**
+(`configs/step_timing_v4.yaml`: 1–2 antes, 3–4 de ataque, ≥ 2 depois = 7–8 janelas; a v3 já rodava 7 por
+causa do deslocamento fracionário, então o custo de tempo por run fica perto do da v3). A coleta v4 só
+começa se a etapa 1 passar e o teste rápido der FUNCIONA.
