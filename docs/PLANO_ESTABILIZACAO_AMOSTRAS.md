@@ -943,3 +943,11 @@ um dos dois em 72% dos runs AD. Aprendibilidade nos mesmos 124 cenários: v3 R²
 v4 R² +0,050 (p 0,02), ganho +0,08 (p 0,29), FRACO. **Nos dados, nenhuma ação ajuda de forma confiável** — o DT
 aprenderia a evitar o filtro e o reinício, mas não teria exemplos de defesa que melhora o SLA (o oráculo mostrou que
 existem: port_remap +0,79 nas vítimas certas, no começo do ataque).
+
+### 18.9 Média ruim ou falta de bons exemplos? (2/1, 16h55 — leitura fixada antes)
+`scripts/bons_exemplos.py`: distribuição de Δ dos AD por grupo (com port_remap / limitar_origem durante o ataque, com
+e sem filtro/reinício no run) contra duas réguas do acaso: o ruído dos gêmeos do A0 (± diferença, mesma semente) e os
+runs sem nenhuma resposta ao alerta. Leitura: fração de runs com Δ > +1,0 claramente maior que a das réguas → há bons
+exemplos (o DT, condicionado num retorno alto, tem o que imitar; o especialista vira reforço, não necessidade); igual
+ou menor → os "bons" são sorte e faltam exemplos (o especialista é necessário). Ressalva: reps ≥ 1 têm semente de
+tráfego diferente do A0, então o ruído dos gêmeos subestima o acaso para elas; a régua "sem resposta" inclui isso.
