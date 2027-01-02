@@ -875,3 +875,13 @@ refutada, o problema é da v4 nos grandes, e os grandes param de qualquer jeito 
 esse caso. Para a BOOK do dia seguinte: enquanto H_dia não for decidida, ela só roda os grandes à noite.
 Registro do Windows (`typeperf`: CPU total, desempenho do processador, RAM livre, a cada 30 s) para cruzar com o
 horário dos gêmeos: é a medida da condição, não só o horário.
+
+### 18.3 Janela sem uso e instabilidade do 00 em todos os cenários (2/1, 13h25)
+O autor ficou fora entre ~11h45 e ~13h15 (BOOK sem uso). Só 1 par de gêmeos grande caiu nessa janela (12h24): o 00
+continuou ruidoso (0,157 por janela contra ~0,075 na v3), o que enfraquece "uso pelo autor" como causa — mas é 1 par.
+Medida com mais poder (`scripts/instabilidade_00.py`): em TODO run 00 (sem ataque e sem ação), a média de
+|SLA(t) − SLA(t−1)| entre janelas vizinhas — uma por cenário, centenas na v3 e na v4, com máquina, porte e hora.
+Leitura fixada antes: se os grandes da v4 na BOOK durante a janela sem uso ficarem ≤ 1,2× os grandes da v3 na BOOK e os
+em uso acima disso → o uso explica; se os dois ficarem acima → não é o uso (ver hora do dia / estado do notebook);
+se os da v4 na BOOK ficarem ≈ v3 em qualquer horário → a instabilidade é só dos gêmeos (poucos pares) e R1 deve ser
+refeito com mais pares.
