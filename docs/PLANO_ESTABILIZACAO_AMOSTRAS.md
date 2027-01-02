@@ -905,3 +905,13 @@ pares. Observação à parte: na v3, a tarde (12h–18h, fim da coleta) foi mais
 **Decisões:** (1) a devolução dos grandes de dia (§18.2) fica CANCELADA — a condição não está associada a medição
 pior; os 24 cenários ficam. (2) A BOOK segue com 30% de gêmeos esta noite só para o R1 ter pares suficientes; volta
 a 5% depois. (3) R1 refeito amanhã cedo com todos os pares (`comparar_v3_v4`), mesma regra.
+
+### 18.5 Parcial das 13h20–14h50 (2/1)
+Gêmeos novos (4, todos grandes na BOOK): ruído por janela do A0 1,20× a v3 (no limite; n = 4), **00 por janela 0,071 ×
+0,087 na v3 (melhor)**, sinal ÷ ruído 6,1× × 2,1× nos grandes da v3. O ruído extra está nas janelas DURANTE o ataque
+(0,153 × 0,099) e concentrado no STRESS (o par ruidoso: |ruído A0| 0,92, sinal 0,79) — variabilidade do próprio
+ataque, não da medição (o 00 está limpo); ataque fica como está (decisão do autor). Instabilidade do 00 desde 13h20:
+BOOK grandes 0,079 × 0,064 (v3 à tarde: 0,088), mint35 0,100 × 0,122, **pc4 0,175 × 0,124** — o mesmo efeito da tarde
+que a pc4 teve na v3 (0,163 × 0,112 de madrugada). Leitura: nada indica a v4 pior que a v3 nas mesmas condições; a
+medição piora à tarde nas duas versões (suspeita: calor). O horário de cada run fica gravado (pode entrar como
+covariável na análise). R1 oficial amanhã, com os pares da noite.
