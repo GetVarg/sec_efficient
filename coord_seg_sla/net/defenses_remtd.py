@@ -101,7 +101,13 @@ class Service:
             raise
 
         def subir():
-            self.processes = self.listen(port)
+            for tentativa in (1, 2):
+                try:
+                    self.processes = self.listen(port)
+                    return
+                except Exception as erro:       # fica no log do run: o serviço continuaria fora do ar
+                    print(f"AVISO reinício do serviço {self.vip}: subida falhou (tentativa {tentativa}/2): {erro}",
+                          file=sys.stderr, flush=True)
         self._subida = threading.Timer(self.reinicio_s, subir)
         self._subida.daemon = True
         self._subida.start()

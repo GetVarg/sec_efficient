@@ -143,3 +143,13 @@ def test_desmontagem_cancela_subida_pendente(tmp_path, monkeypatch):
     env.apply(Action(0, "port_hopping"))
     service.concluir_subida(cancelar=True)
     assert not service.listen.called and service.processes == []
+
+
+def test_subida_que_falha_tenta_de_novo(tmp_path, monkeypatch):
+    env, service, _, _ = _env(tmp_path, monkeypatch)
+    service.processes = ["antigo"]
+    service.reinicio_s = 0.05
+    service.listen.side_effect = [RuntimeError("Servidor indisponível"), ["novo"]]
+    env.apply(Action(0, "port_hopping"))
+    service.concluir_subida()
+    assert service.listen.call_count == 2 and service.processes == ["novo"]
