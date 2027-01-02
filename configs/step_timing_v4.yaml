@@ -19,6 +19,9 @@ fases_em_janelas:
   durante: [3, 4]      # janelas de ataque (fixo por cenário)
   depois_min: 2        # janelas cheias depois do ataque, no mínimo
 defesas:
+  reinicio_s: 4.0            # port_hopping (que reinicia o serviço) deixa o serviço fora do ar por 4 s: o custo
+                             # aparece no SLA medido (a janela de 5 s começa ~2 s depois da ação; 4 s de pausa
+                             # caem ~2 s dentro dela). Vale também para o rollback de um port_hopping.
   port_remap: true           # ação port_remap: porta pública muda, só os clientes do grupo passam (o port_hopping de sempre continua)
   filtro_origem: true        # ações filtrar_origem (bloqueia) e limitar_origem (limita) nas origens marcadas pelo Snort
   limite_origem_mbps: 1.0    # taxa máxima de uma origem limitada (a sonda usa ~4 kbit/s)

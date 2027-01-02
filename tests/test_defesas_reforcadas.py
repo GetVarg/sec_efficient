@@ -105,3 +105,41 @@ def test_mixture_sorteia_a_resposta_ao_alerta_so_quando_ha_mais_de_uma():
     v4 = so_ph + [Action(0, "port_remap"), Action(0, "filtrar_origem"), Action(0, "limitar_origem")]
     vistas = {Policy._rule("rules", {0: (0.1,)}, [True], v4, rng).action_type for _ in range(200)}
     assert vistas == {"port_hopping", "port_remap", "filtrar_origem", "limitar_origem"}
+
+
+def test_reinicio_com_pausa_deixa_o_servico_fora_do_ar_e_sobe_depois(tmp_path, monkeypatch):
+    import time
+    env, service, _, comandos = _env(tmp_path, monkeypatch)
+    service.processes = ["antigo"]
+    service.listen.return_value = ["novo"]
+    service.reinicio_s = 0.2
+    inicio = time.monotonic()
+    env.apply(Action(0, "port_hopping"))
+    assert time.monotonic() - inicio < 0.15                       # não trava o passo
+    service.stop.assert_called_with(["antigo"])                   # derrubou antes de subir
+    assert service.port == 8081 and service.processes == []       # fora do ar, já apontando para a porta nova
+    assert not service.listen.called
+    service.concluir_subida()
+    service.listen.assert_called_once_with(8081)
+    assert service.processes == ["novo"]
+    env.apply(Action(None, "rollback"))                           # o rollback também reinicia (e também pausa)
+    assert service.port == 8080 and service.processes == []
+    service.concluir_subida()
+    assert service.processes == ["novo"]
+
+
+def test_sem_pausa_o_reinicio_e_instantaneo_como_sempre(tmp_path, monkeypatch):
+    env, service, _, _ = _env(tmp_path, monkeypatch)
+    service.processes = ["antigo"]
+    service.listen.return_value = ["novo"]
+    env.apply(Action(0, "port_hopping"))
+    assert service.processes == ["novo"] and service.port == 8081   # sobe o novo antes de derrubar o velho
+
+
+def test_desmontagem_cancela_subida_pendente(tmp_path, monkeypatch):
+    env, service, _, _ = _env(tmp_path, monkeypatch)
+    service.processes = ["antigo"]
+    service.reinicio_s = 5.0
+    env.apply(Action(0, "port_hopping"))
+    service.concluir_subida(cancelar=True)
+    assert not service.listen.called and service.processes == []

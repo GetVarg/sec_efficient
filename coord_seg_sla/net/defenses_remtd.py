@@ -1,6 +1,7 @@
 import select
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
 PROBE = str(Path(__file__).with_name("probe.py"))
@@ -23,6 +24,8 @@ class Service:
         self.active, self.port = 1, 8080
         self.restrito = False
         self.processes = []
+        self.reinicio_s = 0.0        # v4 (PLANO §16): tempo fora do ar ao reiniciar (port_hopping); 0 = instantâneo
+        self._subida = None          # subida pendente dos servidores novos (threading.Timer)
 
     def listen(self, port):
         started = []
@@ -68,6 +71,8 @@ class Service:
         self.configure(initial=True)
 
     def set_port(self, port):
+        if self.reinicio_s > 0:
+            return self._reiniciar_com_pausa(port)
         new = self.listen(port)
         old_port = self.port
         try:
@@ -79,6 +84,36 @@ class Service:
             raise
         old, self.processes = self.processes, new
         self.stop(old)
+
+    def _reiniciar_com_pausa(self, port):
+        """Reinício realista: derruba os servidores, aponta a borda para a porta nova e só sobe os servidores
+        novos `reinicio_s` segundos depois, sem travar o passo (o serviço fica fora do ar nesse intervalo e o
+        dano aparece no SLA medido). Um reinício pendente é concluído antes de começar outro."""
+        self.concluir_subida()
+        old_port, old = self.port, self.processes
+        self.processes = []
+        self.stop(old)
+        try:
+            self.port = port
+            self.configure()
+        except BaseException:
+            self.port = old_port
+            raise
+
+        def subir():
+            self.processes = self.listen(port)
+        self._subida = threading.Timer(self.reinicio_s, subir)
+        self._subida.daemon = True
+        self._subida.start()
+
+    def concluir_subida(self, cancelar=False):
+        """Espera a subida pendente terminar (antes de outro reinício). Com cancelar=True (desmontagem), se
+        ela ainda não começou, não sobe mais nada."""
+        if self._subida is not None:
+            if cancelar:
+                self._subida.cancel()
+            self._subida.join(timeout=self.reinicio_s + 35)
+            self._subida = None
 
     def set_replicas(self, count):
         old = self.active

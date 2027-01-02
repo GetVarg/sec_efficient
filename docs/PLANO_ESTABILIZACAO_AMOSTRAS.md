@@ -767,3 +767,13 @@ o serviço. A v4 trocaria essa ação pelo remapeamento; decisão do autor: mant
   sequência aleatória). A mixture da v4 fica um pouco diferente da da v3 — comparação entre versões é pelo DT.
 - **Melhor caso v4:** runs `v4_ph` (reinicia), `v4_pr` (remapeia), `v4_fo`, `v4_lo`. O oráculo combinado fixado
   na §13 ("port hopping que remapeia" nos ataques por conexão e SYN) passa a ser o `v4_pr`; o `v4_ph` é extra.
+
+## 16. Reinício realista do port_hopping (1/1, 23h35 — decisão do autor, entra no melhor caso v4 e na coleta v4)
+O port_hopping reinicia o serviço (é o que o DT líder da v3 aprendeu a usar), mas no emulador o servidor novo
+subia ANTES de o velho cair: reiniciar não custava nada. Com `defesas.reinicio_s` (v4: 4 s), o reinício
+derruba os servidores, aponta a borda para a porta nova e só sobe os novos `reinicio_s` depois (sem travar o
+passo): o serviço fica fora do ar e o custo aparece no SLA medido, sem peso arbitrário. Vale também para o
+rollback de um port_hopping. Por que 4 s: na v4 a janela de 5 s começa ~2 s depois da ação; uma pausa menor
+que isso quase não apareceria na medição. Sem a chave (v3), tudo como antes.
+A análise de custo por tipo de ação na recompensa (retreinar a v3 com o reinício custando mais) fica como
+alternativa offline, sem coleta.

@@ -539,6 +539,8 @@ class Fabric:
                 proc.kill()
                 proc.wait()
             for svc in self.services.values():
+                if hasattr(svc, "concluir_subida"):
+                    svc.concluir_subida(cancelar=True)   # não deixa servidor subindo depois da desmontagem
                 svc.stop(svc.processes)
             self.marca("desmontagem_processos")
         finally:

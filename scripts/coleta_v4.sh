@@ -66,7 +66,7 @@ check "código importa"                        '.venv/bin/python -c "import scri
 check "escalonador relê o nº de simulações"    'grep -q -- "--slots-arquivo" scripts/schedule.py'
 check "snort.lua"                             '[ -f $CFG ]'
 check "config v4 (fases, defesas, 5 s)"          'grep -q "fases_em_janelas" $TIMING && grep -q "filtro_origem: true" $TIMING && grep -q "capture_window_s: 5.0" $TIMING'
-check "defesas da v4 no código"                  'grep -q "def filtrar_origem" coord_seg_sla/net/smart_network/fabric_graph.py && grep -q "def fases_em_janelas" coord_seg_sla/experiments/scenarios.py'
+check "defesas da v4 no código"                  'grep -q "_reiniciar_com_pausa" coord_seg_sla/net/defenses_remtd.py && grep -q "def filtrar_origem" coord_seg_sla/net/smart_network/fabric_graph.py && grep -q "def fases_em_janelas" coord_seg_sla/experiments/scenarios.py'
 check "validação e melhor caso parados"          '! pgrep -f "[s]cripts.rollout_dt|[s]cripts.melhor_caso rodar" >/dev/null'
 check "nenhuma outra coleta rodando"          '! pgrep -f "[s]cripts.schedule --queue" >/dev/null'
 FS="$(fila_status 2>&1)"

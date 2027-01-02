@@ -22,7 +22,7 @@ ok=1
 check() { if eval "$2"; then echo "OK      $1"; else echo "FALHOU  $1"; ok=0; fi; }
 echo "máquina: $MAQ | saída: $OUT | lista: $IDS"
 check "venv do repo"                     '[ -x .venv/bin/python ]'
-check "config v4 (fases em janelas, filtro por origem, port_remap)" 'grep -q "fases_em_janelas" configs/step_timing_v4.yaml && grep -q "filtro_origem: true" configs/step_timing_v4.yaml && grep -q "port_remap: true" configs/step_timing_v4.yaml && grep -q "capture_window_s: 5.0" configs/step_timing_v4.yaml'
+check "config v4 (fases em janelas, filtro por origem, port_remap)" 'grep -q "fases_em_janelas" configs/step_timing_v4.yaml && grep -q "filtro_origem: true" configs/step_timing_v4.yaml && grep -q "port_remap: true" configs/step_timing_v4.yaml && grep -q "reinicio_s:" configs/step_timing_v4.yaml && grep -q "_reiniciar_com_pausa" coord_seg_sla/net/defenses_remtd.py && grep -q "capture_window_s: 5.0" configs/step_timing_v4.yaml'
 check "defesas da v4 no código"           'grep -q "def restringir" coord_seg_sla/net/defenses_remtd.py && grep -q "def filtrar_origem" coord_seg_sla/net/smart_network/fabric_graph.py'
 check "oráculo no código"                '[ -f coord_seg_sla/experiments/oraculo.py ] && grep -q "agent.ligar" coord_seg_sla/experiments/collector.py'
 check "lista de cenários desta máquina"  '.venv/bin/python -c "import json; assert json.load(open(\"$IDS\"))[\"$MAQ\"]" 2>/dev/null'
