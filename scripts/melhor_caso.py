@@ -36,9 +36,10 @@ CONFIGS = {"atual": "configs/step_timing_v3.yaml", "v4": "configs/step_timing_v4
 # réplicas p/ UDP/ICMP — rodou nos melhores casos 1 e 2; a config foi apagada, os runs continuam legíveis)
 NOMES = ("atual", "forte", "v4")
 CURTO = {"port_hopping": "ph", "replica_increase": "ri", "replica_expand": "re", "redirect": "rd",
-         "bw_decrease": "bw", "filtrar_origem": "fo", "limitar_origem": "lo"}
+         "bw_decrease": "bw", "filtrar_origem": "fo", "limitar_origem": "lo", "port_remap": "pr"}
 # oráculo combinado (PLANO §13, fixado antes): a ação certa por tipo de ataque
-COMBINADO = {"TCP": "ph", "HTTP": "ph", "POST": "ph", "STRESS": "ph", "SYN": "ph", "UDP": "fo", "ICMP": "fo"}
+# (o "port hopping que remapeia" do critério fixado é a ação port_remap, separada do port_hopping desde §15)
+COMBINADO = {"TCP": "pr", "HTTP": "pr", "POST": "pr", "STRESS": "pr", "SYN": "pr", "UDP": "fo", "ICMP": "fo"}
 IDS = Path("configs/melhor_caso_ids.json")
 LIMIAR = 0.61          # 2× o ruído mediano dos gêmeos (0,306)
 RUIDO = 0.48           # dp do ruído do episódio (aprendibilidade, gêmeos)
@@ -213,7 +214,7 @@ def analisar(dados):
         d = [c[n]["sla"] - c["A0"]["sla"] for c, n in sel if n in c]
         if d and all(any(n in c for c in dados.values()) for n in nomes):
             ok = bool(d) and statistics.mean(d) >= 0.5 * RUIDO and _ic_baixo(d) > 0
-            L.append(f"\n=== ORÁCULO COMBINADO — config {config} (port hopping nos ataques por conexão e SYN, "
+            L.append(f"\n=== ORÁCULO COMBINADO — config {config} (port_remap nos ataques por conexão e SYN, "
                      f"filtro nos volumétricos)")
             L.append(f"  {_resumo(d)}")
             L.append(f"  critério (≥ {0.5 * RUIDO:.2f} com IC 95% > 0): {'PASSA' if ok else 'NÃO PASSA'}")

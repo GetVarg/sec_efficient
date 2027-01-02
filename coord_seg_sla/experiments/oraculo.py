@@ -11,13 +11,14 @@ então o ataque do run é o mesmo do A0 da mesma repetição (mesma semente).
 
 Tipos: port_hopping, replica_increase, replica_expand, redirect (o 1º caminho alternativo do grupo),
 bw_decrease (no enlace do caminho da vítima com mais uso) e, na v4, filtrar_origem / limitar_origem
-(nas origens que o Snort marcou para o grupo; só existem com `defesas.filtro_origem`).
+(nas origens que o Snort marcou para o grupo; só existem com `defesas.filtro_origem`) e port_remap
+(com `defesas.port_remap`).
 """
 from coord_seg_sla.core.types import Action
 from coord_seg_sla.experiments.policies import IDLE
 
 TIPOS = ("port_hopping", "replica_increase", "replica_expand", "redirect", "bw_decrease",
-         "filtrar_origem", "limitar_origem")
+         "filtrar_origem", "limitar_origem", "port_remap")
 
 
 class OraculoReativo:

@@ -80,7 +80,7 @@ def test_oraculo_combinado_usa_a_acao_do_tipo_de_ataque():
     for k in range(6):
         atk = "UDP" if k % 2 else "TCP"
         dados[f"s{k}"] = {"A0": run(0.0, atk, False), "00": run(1.0, atk, False),
-                          "v4_ph": run(1.0 if atk == "TCP" else -1.0, atk),   # ph só serve no TCP
+                          "v4_pr": run(1.0 if atk == "TCP" else -1.0, atk),   # pr só serve no TCP
                           "v4_fo": run(1.0 if atk == "UDP" else -1.0, atk),   # fo só serve no UDP
                           "v4_lo": run(0.0, atk)}
     texto = analisar(dados)

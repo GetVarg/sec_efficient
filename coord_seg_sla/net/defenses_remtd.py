@@ -89,7 +89,7 @@ class Service:
             self.active = old
             raise
 
-    # -- port hopping "de verdade" (defesas.port_hopping: remapear) ------------------------------
+    # -- port_remap: port hopping "de verdade" (ação própria; defesas.port_remap) --------------------
     # A porta pública muda e só os clientes legítimos do grupo (conhecidos da operadora) são levados a
     # ela; o que continua chegando na porta antiga (o atacante, que não sabe a nova) é descartado.
     # Emulação: na borda, os clientes do grupo passam (prioridade 160) e o resto do TCP para o VIP na

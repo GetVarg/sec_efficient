@@ -3,7 +3,7 @@
 # (C3, decisão de 1/1 22h30: o passo continua 7,5 s; a medição começa ~2 s depois da ação — não testada antes;
 # o melhor caso v4 mede o ruído e o ritmo com um gêmeo do A0).
 # Base: step_timing_v3.yaml (sonda e tráfego contínuos, processamento rápido, captura contínua, ritmo fixo,
-# ação imediata) + port hopping que remapeia.
+# ação imediata) + port_remap (o port hopping que remapeia, como ação própria).
 capture_window_s: 5.0
 processing_budget_s: 2.5
 save_step_pcap: false
@@ -19,6 +19,6 @@ fases_em_janelas:
   durante: [3, 4]      # janelas de ataque (fixo por cenário)
   depois_min: 2        # janelas cheias depois do ataque, no mínimo
 defesas:
-  port_hopping: remapear
+  port_remap: true           # ação port_remap: porta pública muda, só os clientes do grupo passam (o port_hopping de sempre continua)
   filtro_origem: true        # ações filtrar_origem (bloqueia) e limitar_origem (limita) nas origens marcadas pelo Snort
   limite_origem_mbps: 1.0    # taxa máxima de uma origem limitada (a sonda usa ~4 kbit/s)

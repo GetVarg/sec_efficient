@@ -753,3 +753,17 @@ efeito_por_janela, carga_por_ataque, melhor_caso + oráculo).
   `vigia_v4.log`) confere a regra a cada 20 min nas primeiras 3 h; se estourar, escreve 1 em `coleta_v4.slots`
   e o escalonador (`schedule --slots-arquivo`, relido a cada vaga) para de lançar até sobrar 1 simulação —
   sem matar o que já está rodando.
+
+## 15. port_remap separado e mixture com as respostas novas (1/1, 23h20 — antes da coleta v4 começar)
+Na validação da v3 (25 cenários), o DT líder (`l015p95`, +0,25 [+0,05, +0,46] de ΔSLA sobre a mixture; 6/6
+modelos com λ_op > 0 positivos, 4 com IC > 0) só usa port_hopping + rollback — o port hopping que REINICIA
+o serviço. A v4 trocaria essa ação pelo remapeamento; decisão do autor: manter as duas.
+- **port_hopping** volta a ser sempre o de sempre (reinicia); **port_remap** é ação própria (`defesas.port_remap`;
+  a porta pública muda e só os clientes do grupo passam). `step_timing_v4.yaml` liga `port_remap` e
+  `filtro_origem`. Vocabulário: `port_remap` no fim (13 ações).
+- **Mixture:** no modo "rules", a resposta a um alerta é sorteada entre as disponíveis para o grupo
+  (port_hopping, port_remap, filtrar_origem, limitar_origem), para os dados da v4 terem exemplos de todas.
+  Com a config da v3 só existe o port_hopping e nada muda (sem sorteio: mesmo comportamento e mesma
+  sequência aleatória). A mixture da v4 fica um pouco diferente da da v3 — comparação entre versões é pelo DT.
+- **Melhor caso v4:** runs `v4_ph` (reinicia), `v4_pr` (remapeia), `v4_fo`, `v4_lo`. O oráculo combinado fixado
+  na §13 ("port hopping que remapeia" nos ataques por conexão e SYN) passa a ser o `v4_pr`; o `v4_ph` é extra.

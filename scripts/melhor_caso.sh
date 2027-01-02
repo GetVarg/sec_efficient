@@ -6,10 +6,10 @@
 set -u
 cd "$(dirname "$0")/.." || exit 1
 CHECAR=0; for a in "$@"; do [ "$a" = "--checar" ] && CHECAR=1; done   # aceita também o antigo --v4
-# Melhor caso v4 (PLANO §13): catálogo da v4 no tempo novo — 00, A0, gêmeo do A0 e oráculos v4_ph, v4_fo,
-# v4_lo com configs/step_timing_v4.yaml; ordem sorteada. Serve também de teste de funcionamento da v4.
+# Melhor caso v4 (PLANO §13): catálogo da v4 no tempo novo — 00, A0, gêmeo do A0 e oráculos v4_ph, v4_pr,
+# v4_fo, v4_lo com configs/step_timing_v4.yaml; ordem sorteada. Serve também de teste de funcionamento da v4.
 IDS=configs/melhor_caso_v4_ids.json; OUT=runs_mc_v4; LOG=melhor_caso_v4.log
-EXTRA=(--ids "$IDS" --runs v4_ph,v4_fo,v4_lo --sortear-ordem --base v4 --gemeo --output "$OUT")
+EXTRA=(--ids "$IDS" --runs v4_ph,v4_pr,v4_fo,v4_lo --sortear-ordem --base v4 --gemeo --output "$OUT")
 CFG=/usr/local/etc/snort/snort.lua
 case "$(hostname)" in
   BOOK-H6JGR19NR1*|book-h6jgr19nr1*) MAQ=book ;;
@@ -22,7 +22,7 @@ ok=1
 check() { if eval "$2"; then echo "OK      $1"; else echo "FALHOU  $1"; ok=0; fi; }
 echo "máquina: $MAQ | saída: $OUT | lista: $IDS"
 check "venv do repo"                     '[ -x .venv/bin/python ]'
-check "config v4 (fases em janelas, filtro por origem)" 'grep -q "fases_em_janelas" configs/step_timing_v4.yaml && grep -q "filtro_origem: true" configs/step_timing_v4.yaml && grep -q "capture_window_s: 5.0" configs/step_timing_v4.yaml'
+check "config v4 (fases em janelas, filtro por origem, port_remap)" 'grep -q "fases_em_janelas" configs/step_timing_v4.yaml && grep -q "filtro_origem: true" configs/step_timing_v4.yaml && grep -q "port_remap: true" configs/step_timing_v4.yaml && grep -q "capture_window_s: 5.0" configs/step_timing_v4.yaml'
 check "defesas da v4 no código"           'grep -q "def restringir" coord_seg_sla/net/defenses_remtd.py && grep -q "def filtrar_origem" coord_seg_sla/net/smart_network/fabric_graph.py'
 check "oráculo no código"                '[ -f coord_seg_sla/experiments/oraculo.py ] && grep -q "agent.ligar" coord_seg_sla/experiments/collector.py'
 check "lista de cenários desta máquina"  '.venv/bin/python -c "import json; assert json.load(open(\"$IDS\"))[\"$MAQ\"]" 2>/dev/null'

@@ -8,9 +8,9 @@ e a banda fica entre 10% e 100% da base.
 
 Defesas da v4 (chave `defesas:` da config de tempo; sem ela, tudo como acima — os dados da v3 seguem
 válidos e comparáveis):
-  * port_hopping: reinicio (padrão: troca a porta INTERNA e reinicia os servidores; o atacante segue,
-    porque a borda reescreve o VIP:80 de todos) | remapear (a porta pública muda: só os clientes
-    do grupo passam, o resto do TCP para o VIP:80 é descartado; sem reiniciar servidor);
+  * port_remap: liga a ação port_remap — a porta pública muda e só os clientes do grupo passam (o resto
+    do TCP para o VIP:80 é descartado), sem reiniciar servidor. O port_hopping continua sendo o de sempre
+    (troca a porta INTERNA e reinicia os servidores; o atacante segue, porque a borda reescreve o VIP:80);
   * filtro_origem: liga filtrar_origem / limitar_origem nas origens que o Snort marcou para o grupo
     (limite_origem_mbps, padrão 1,0).
 """
@@ -86,6 +86,8 @@ class SmartEnvV2(SmartEnv):
                 kinds += ["replica_decrease", "replica_shrink"]
             kinds += [f"redirect:{j}" for j in range(len(net.candidates[name]))
                       if j != net.paths[name]]
+            if self._defesas().get("port_remap") and not svc.restrito:
+                kinds += ["port_remap"]
             if self._defesas().get("filtro_origem") and self._novas_origens(name):
                 kinds += ["filtrar_origem", "limitar_origem"]
             actions.extend(Action(i, k) for k in kinds)
@@ -139,10 +141,9 @@ class SmartEnvV2(SmartEnv):
                 def restore(ips=ips, desfazer=desfazer):
                     desfazer()
                     self.origens_tratadas = self.origens_tratadas - set(ips)
-            elif kind == "port_hopping" and self._defesas().get("port_hopping") == "remapear":
-                estava = service.restrito
+            elif kind == "port_remap":
                 service.restringir([net.clients[h].IP() for h in net.groups[name]])
-                restore = (lambda: None) if estava else service.liberar
+                restore = service.liberar
             elif kind == "port_hopping":
                 restore = partial(service.set_port, service.port)
                 service.apply(kind)

@@ -40,16 +40,25 @@ def test_padrao_continua_como_sempre(tmp_path, monkeypatch):
     assert Action(1, "bw_increase") not in env.valid_actions()     # teto = base
 
 
-def test_port_hopping_remapear_so_clientes_passam_e_rollback_libera(tmp_path, monkeypatch):
-    env, service, _, comandos = _env(tmp_path, monkeypatch, {"port_hopping": "remapear"})
-    env.apply(Action(0, "port_hopping"))
+def test_port_remap_e_acao_propria_so_clientes_passam_e_rollback_libera(tmp_path, monkeypatch):
+    env, service, _, comandos = _env(tmp_path, monkeypatch, {"port_remap": True})
+    assert Action(0, "port_hopping") in env.valid_actions() and Action(0, "port_remap") in env.valid_actions()
+    env.apply(Action(0, "port_remap"))
     assert service.restrito and service.port == 8080               # não reinicia servidor
+    assert Action(0, "port_remap") not in env.valid_actions()      # já remapeado
     fluxos = [a for c, a in comandos if c == "add-flow"]
     assert any("nw_src=10.0.0.1" in f and "priority=160" in f for f in fluxos)
     assert any("nw_src=10.0.0.2" in f for f in fluxos)
     assert any("priority=155" in f and f.endswith("actions=drop") for f in fluxos)
     env.apply(Action(None, "rollback"))
     assert not service.restrito and ("del-flows", f"cookie={service.cookie}/-1") in comandos
+    env.apply(Action(0, "port_hopping"))                           # o port_hopping de sempre continua igual
+    assert service.port == 8081 and not service.restrito
+
+
+def test_sem_a_chave_nao_ha_port_remap(tmp_path, monkeypatch):
+    env, *_ = _env(tmp_path, monkeypatch)
+    assert Action(0, "port_remap") not in env.valid_actions()
 
 
 def test_filtrar_e_limitar_origem_so_com_a_chave_e_com_origem_marcada(tmp_path, monkeypatch):
@@ -82,4 +91,17 @@ def test_modelo_da_v3_carrega_com_o_vocabulario_novo(tmp_path):
     torch.save(estado, tmp_path / "m.pt")
     modelo = load_model(tmp_path / "m.pt")
     w = modelo.state_dict()["action.weight"]
-    assert w.shape[0] == 12 and torch.equal(w[:10], estado["action.weight"]) and not w[10:].any()
+    assert w.shape[0] == 13 and torch.equal(w[:10], estado["action.weight"]) and not w[10:].any()
+
+
+def test_mixture_sorteia_a_resposta_ao_alerta_so_quando_ha_mais_de_uma():
+    import random
+    from coord_seg_sla.experiments.policies import Policy
+    so_ph = [Action(0, "port_hopping")]
+    rng = random.Random(1)
+    estado = rng.getstate()
+    assert Policy._rule("rules", {0: (0.1,)}, [True], so_ph, rng) == Action(0, "port_hopping")
+    assert rng.getstate() == estado                                 # v3: não gasta sorteio
+    v4 = so_ph + [Action(0, "port_remap"), Action(0, "filtrar_origem"), Action(0, "limitar_origem")]
+    vistas = {Policy._rule("rules", {0: (0.1,)}, [True], v4, rng).action_type for _ in range(200)}
+    assert vistas == {"port_hopping", "port_remap", "filtrar_origem", "limitar_origem"}
