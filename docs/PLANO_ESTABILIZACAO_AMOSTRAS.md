@@ -959,3 +959,10 @@ Nenhum grupo passa do acaso nos ganhos grandes. Os 12 melhores runs não têm pa
 cenário (3d590390, ICMP, reps 1–4): um A0 de azar faz todos os AD daquele cenário parecerem ganho — o Δ usa um A0 só.
 Leitura (§18.9): **faltam exemplos de defesa boa nos dados**; port_remap e limitar sem filtro/reinício ficam um pouco
 acima dos sem resposta (Δ mediano +0,12 e 0,00 × −0,15), mas dentro do ruído. O especialista passa a ser necessário.
+
+### 18.11 Por ação, não por run: a ação ajuda quando cai na vítima durante o ataque? (2/1, 17h — leitura antes)
+`scripts/efeito_por_acao.py`: rep 0 (mesma semente do A0), cada ação aplicada vira um caso; efeito = média de
+D(t..t+2) − D(t−1), com D = SLA_AD − SLA_A0 por janela; alvo na vítima da janela (verdade gravada) × fora; régua do
+acaso = a mesma conta nos gêmeos. Leitura: algum tipo de ação NA VÍTIMA com efeito médio > 0 (IC acima de 0) e fração
+de casos > +0,3 bem acima do acaso → existem ações boas nos dados, no lugar certo (o DT pode aprender a mirar; o
+especialista vira reforço); senão, faltam (o especialista é necessário).
