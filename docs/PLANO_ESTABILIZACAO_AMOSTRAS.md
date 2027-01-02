@@ -966,3 +966,13 @@ D(t..t+2) − D(t−1), com D = SLA_AD − SLA_A0 por janela; alvo na vítima da
 acaso = a mesma conta nos gêmeos. Leitura: algum tipo de ação NA VÍTIMA com efeito médio > 0 (IC acima de 0) e fração
 de casos > +0,3 bem acima do acaso → existem ações boas nos dados, no lugar certo (o DT pode aprender a mirar; o
 especialista vira reforço); senão, faltam (o especialista é necessário).
+
+### 18.12 Resultado por ação (2/1, 16h56)
+Efeito por janela (rep 0; acaso dos gêmeos: 8,7% dos casos > +0,3). **Fora do ataque, agir atrapalha:** todas −0,127
+[−0,169; −0,087] (port_hopping −0,25, filtrar −0,24, redirect −0,11). **Durante o ataque, ≈ neutro no geral** (na
+vítima +0,015; fora +0,035), mas com mais ganhos grandes que o acaso (13–15% × 8,7%). **replica_increase na vítima
+durante o ataque ajuda: +0,121 [+0,053; +0,188], 21,7% > +0,3** (STRESS +0,174 [+0,031; +0,294]; POST +0,149 [+0,044;
++0,260]). port_remap na vítima +0,010 (n=24) e limitar_origem na vítima +0,008 (n=19): inconclusivos e longe do oráculo
+(que agia na 1ª janela do ataque, com o estado limpo). Leitura: há o que aprender — quando NÃO agir, o que não usar
+(filtro, reinício) e uma defesa que funciona (réplica na vítima); faltam exemplos da alavanca mais forte do oráculo
+(port_remap/limitar na vítima no começo do ataque).
