@@ -777,3 +777,44 @@ rollback de um port_hopping. Por que 4 s: na v4 a janela de 5 s começa ~2 s dep
 que isso quase não apareceria na medição. Sem a chave (v3), tudo como antes.
 A análise de custo por tipo de ação na recompensa (retreinar a v3 com o reinício custando mais) fica como
 alternativa offline, sem coleta.
+
+## 17. Resultado do melhor caso v4 e coleta v4 recomeçada (2/1, 09h40)
+
+**Melhor caso v4** (20 dos 35 cenários: mint35 8 + pc4 12; a BOOK não rodou a parte dela, então faltam
+~15 cenários, a maioria de topologia grande — limitação registrada). Config C3 (5 s + 2,5 s).
+
+| Oráculo (todos os cenários) | ΔSLA vs A0 | vence |
+|---|---|---|
+| port_remap | +0,788 [+0,356; +1,219] | 14/20 |
+| limitar_origem | +0,404 [−0,007; +0,814] | 13/20 |
+| port_hopping (reinício de 4 s) | +0,069 [−0,142; +0,279] | 12/20 |
+| filtrar_origem | −0,281 [−0,776; +0,213] | 8/20 |
+| **combinado** (port_remap nos por conexão/SYN, filtro nos volumétricos) | **+0,738 [+0,284; +1,192]** | 15/20 → **PASSA** (≥ 0,24 com IC > 0) |
+
+Por tipo (n = 2–4 por célula): port_remap ganha em todos os ataques por conexão (+0,66 a +2,36); contra os
+volumétricos o melhor é limitar_origem (ICMP +1,15, UDP +0,54). No SYN o filtro dá −1,80: as origens são
+falsas, então as únicas marcadas que existem na rede são clientes legítimos — custo real do bloqueio.
+
+**Bug encontrado e corrigido (bf9ad22f):** as origens já filtradas ficavam numa lista única da rede; filtrar
+o atacante no 1º grupo tirava o filtro das opções do 2º (o limite, que age no host, não sofria). Agora o
+filtro vale por (grupo, origem) e o limite por origem; o rollback do filtro tira só os próprios descartes.
+Explica o filtro ≈ 0 nos volumétricos. Os runs da coleta v4 já feitos usaram o código com o bug.
+
+**Ritmo: 11,9% de janelas atrasadas** (critério: ≤ 5%) — mint35 3,9%, pc4 18,8% (mesmo sem defesa, 13,8%).
+`scripts/atrasos_ritmo.py`: na pc4, atrasos comuns de 0,4–1,7 s (folga curta) e, num cenário grande
+(9f49e9abcd5d089c: STRESS, 53 hosts, 6 grupos), 7–14 s em TODOS os runs, nas janelas de ataque: carga de 8 a
+17 numa máquina de 8 núcleos; sonda 7,1 s (em vez de 5), recorte da captura 6 s, Snort 5,8 s (166 mil
+pacotes). É falta de CPU, não código lento (captura contínua e processamento rápido já estavam ligados).
+O recorte da captura é exato, então o SLA da janela continua certo; o atraso estica o episódio.
+
+**Decisões do autor (2/1 09h40):**
+* **Tempo da v3 na v4:** captura 2,5 s + folga 5 s (passo 7,5 s, como a v3; ritmo de 0,88% na coleta v3).
+  Alternativa descartada por tempo: 5 s + 4,5 s (passo 9,5 s). Ressalvas: (1) o melhor caso que passou foi
+  medido com 5 s de captura; (2) com a ação imediata, a pausa de 4 s do port_hopping cai quase toda no
+  intervalo entre janelas (fora da medição), como na v3. Fases, duração e potência do ataque: sem mudança
+  (o ataque continua com 3–4 passos de 7,5 s).
+* **Porte por máquina:** a pc4 e a mint35 só pegam cenários pequenos (`strata.size = small`, 221 dos 500);
+  a BOOK pega qualquer um, os maiores primeiro (279 grandes). `queue_v2 init` grava o porte;
+  `schedule --tamanho small`.
+* A coleta v4 recomeça do zero (fila `queue_v4` recriada; os runs da C3 ficam em `runs_v4_c3_descartado`).
+  Regra do vigia e critérios de `validar_coleta.py` sem mudança.

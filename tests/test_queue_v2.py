@@ -268,3 +268,12 @@ def test_vigia_baixa_para_1_quando_a_regra_estoura(tmp_path, monkeypatch):
     arq = tmp_path / "coleta_v4.slots"
     vigia_v4.main(["--arquivo", str(arq), "--duracao-h", "1"])
     assert arq.read_text().strip() == "1"
+
+
+def test_claim_por_tamanho_so_pega_o_porte_pedido():
+    """pc4/mint35 na v4: só os pequenos; a BOOK (sem --tamanho) pega qualquer um, os maiores primeiro."""
+    state = queue_v2.init_state({0: 20, 1: 40, 2: 70}, sizes={0: "small", 1: "small", 2: "large"})
+    assert queue_v2.claim(state, "pc4", 10 ** 6, **PARAMS, tamanho="small") == ("ok", 1)
+    assert queue_v2.claim(state, "book", 10 ** 6, **PARAMS) == ("ok", 2)
+    assert queue_v2.claim(state, "pc4", 10 ** 6, **PARAMS, tamanho="large") == ("none", None)
+    assert queue_v2.claim(state, "pc4", 10 ** 6, **PARAMS, tamanho="small") == ("ok", 0)

@@ -38,22 +38,31 @@ def reserve(job, base, per_host, safety):
     return int(base + per_host * job["hosts"]) + safety
 
 
-def init_state(costs, done=()):
-    """`costs`: {indice: hosts}. `done`: índices já concluídos."""
-    return {"jobs": {str(i): {"hosts": h, "state": "done" if i in set(done) else "pending",
-                               "by": None, "tries": 0} for i, h in sorted(costs.items())}}
+def init_state(costs, done=(), sizes=None):
+    """`costs`: {indice: hosts}. `done`: índices já concluídos. `sizes`: {indice: 'small'|'large'} (opcional),
+    o porte do cenário (strata.size), para o `claim --tamanho`."""
+    jobs = {}
+    for i, h in sorted(costs.items()):
+        jobs[str(i)] = {"hosts": h, "state": "done" if i in set(done) else "pending", "by": None, "tries": 0}
+        if sizes and sizes.get(i):
+            jobs[str(i)]["size"] = sizes[i]
+    return {"jobs": jobs}
 
 
-def claim(state, worker, budget, base, per_host, safety, prefer="large"):
+def claim(state, worker, budget, base, per_host, safety, prefer="large", tamanho=None):
     """Devolve (resultado, índice): 'ok' | 'wait' (há trabalho, mas nada cabe agora) | 'none'.
 
     `prefer`: 'large' (padrão) devolve o MAIOR job que cabe — mantém máquinas grandes
     em cenários grandes; 'small' devolve o MENOR que cabe — para máquinas de pouca RAM
     chewarem os cenários pequenos sem disputar os médios/grandes. Desempate: menor índice.
+    `tamanho`: se dado ('small'/'large'), só cenários desse porte — a pc4 e a mint35 não aguentam os grandes
+    na v4 (a CPU não dá conta do ataque + Snort: janelas atrasadas 10–14 s), então só pegam os pequenos.
     """
     pool = [(int(i), j) for i, j in state["jobs"].items()
             if j["state"] == "pending"
             or (j["state"] == "failed" and j["by"] == worker and j["tries"] < MAX_TRIES)]
+    if tamanho:
+        pool = [(i, j) for i, j in pool if j.get("size") == tamanho]
     if not pool:
         return "none", None
     fits = [(reserve(j, base, per_host, safety), i, j) for i, j in pool
@@ -133,6 +142,8 @@ def main(argv=None):
                         help="large: maior job que cabe; small: menor que cabe (máquinas de pouca RAM)")
     parser.add_argument("--simplest", action="store_true",
                         help="com --first N, pega os N cenários de MENOR topologia (metade mais simples)")
+    parser.add_argument("--tamanho", choices=("small", "large"), default=None,
+                        help="claim: só cenários desse porte (strata.size; a fila precisa ter sido criada com ele)")
     args = parser.parse_args(argv)
     path = args.dir / "queue.json"
     with locked(path) as state:
@@ -146,9 +157,10 @@ def main(argv=None):
                 indices = list(range(len(todos)))[: args.first]
             ready = completed_ids(args.roots)
             costs = {i: custo(todos[i]) for i in sorted(indices)}
+            sizes = {i: (todos[i].get("strata") or {}).get("size") for i in costs}
             done = {i for i in costs if todos[i]["id"] in ready}
             state.clear()
-            state.update(init_state(costs, done))
+            state.update(init_state(costs, done, sizes))
             print(f"fila criada: {len(costs)} cenários, {len(done)} já concluídos")
         elif args.command == "extend":
             # acrescenta cenários novos (índices ainda fora da fila) sem tocar nos existentes
@@ -196,7 +208,7 @@ def main(argv=None):
             print(f"liberados {n} cenários (voltaram para a fila)")
         elif args.command == "claim":
             result, index = claim(state, args.worker, args.budget, args.base, args.per_host,
-                                   args.safety, args.prefer)
+                                   args.safety, args.prefer, args.tamanho)
             print(f"{result} {index}" if result == "ok" else result)
         elif args.command in ("done", "fail"):
             finish(state, args.index, args.command == "done")

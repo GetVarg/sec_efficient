@@ -171,6 +171,8 @@ def run_queue(args, scenarios, total, budget):
     print("liberando reservas antigas desta máquina:", queue.call("release", "--worker", name))
     cost = ["--base", args.ram_base, "--per-host", args.ram_per_host, "--safety", args.safety,
             "--prefer", getattr(args, "claim_order", "large")]
+    if getattr(args, "tamanho", None):
+        cost += ["--tamanho", args.tamanho]
     free_ids = list(range(args.id_base, args.id_base + args.max_slots))
     running, committed, failures, errors, waits, exhausted = [], 0, 0, 0, 0, False
     # gêmeos iniciais: os primeiros cenários desta máquina ganham gêmeos de controle (alarme cedo de ruído)
@@ -259,6 +261,8 @@ def main():
     parser.add_argument("--safety", type=int, default=200, help="MB de folga por job")
     parser.add_argument("--claim-order", choices=("large", "small"), default="large",
                         help="large: pega o maior job que cabe; small: o menor (use nas máquinas de pouca RAM, ex. a de 3.5GB)")
+    parser.add_argument("--tamanho", choices=("small", "large"), default=None,
+                        help="modo fila: só pega cenários desse porte (strata.size)")
     parser.add_argument("--max-slots", type=int, default=16, help="teto de instâncias concorrentes")
     parser.add_argument("--slots-arquivo", default=None,
                         help="arquivo com o nº de simulações simultâneas, relido a cada vaga (pode baixar durante a coleta)")
