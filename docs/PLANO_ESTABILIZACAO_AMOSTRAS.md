@@ -818,3 +818,10 @@ O recorte da captura é exato, então o SLA da janela continua certo; o atraso e
   `schedule --tamanho small`.
 * A coleta v4 recomeça do zero (fila `queue_v4` recriada; os runs da C3 ficam em `runs_v4_c3_descartado`).
   Regra do vigia e critérios de `validar_coleta.py` sem mudança.
+
+**Ação antes da janela (2/1 09h48, decisão do autor):** com o tempo da v3 e a ação imediata, a pausa de 4 s
+do port_hopping caía quase toda entre as janelas (≤ 0,5 s dentro da medição), e o reinício voltaria a sair de
+graça. `action_timing: window` (o modo antigo, código já testado): a ação entra logo antes da janela. O reinício
+derruba a janela seguinte inteira — exagera (na realidade ~53% do passo), mas na direção certa. As demais ações
+(port_remap, filtro, limite, redirect, banda: regras de rede, valem em ms) quase não mudam. Alternativa
+descartada por tempo: sonda ligada no passo inteiro (medição exata, mas muda o SLA em relação à v3).

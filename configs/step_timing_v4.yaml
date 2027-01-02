@@ -5,7 +5,7 @@
 # pc4 18,8%, até 14 s num cenário grande com STRESS). O tempo da v3 tinha 0,88% na coleta v3, em paralelo, e não
 # alonga o passo. Ressalva: o melhor caso v4 (PASSA) foi medido com 5 s de captura.
 # Base: step_timing_v3.yaml (sonda e tráfego contínuos, processamento rápido, captura contínua, ritmo fixo,
-# ação imediata) + port_remap (o port hopping que remapeia, como ação própria).
+# ação imediata — aqui trocada por 'window', §17) + port_remap (o port hopping que remapeia, como ação própria).
 capture_window_s: 2.5
 processing_budget_s: 5.0
 save_step_pcap: false
@@ -15,15 +15,16 @@ traffic_warmup_s: 2.5
 processing: rapido
 fixed_cadence: true
 capture_mode: continuous
-action_timing: immediate
+action_timing: window     # a ação entra logo ANTES da janela (§17): o custo do reinício cai dentro da medição
 fases_em_janelas:
   antes: [1, 2]        # janelas cheias antes do ataque (o início do ataque varia por repetição)
   durante: [3, 4]      # janelas de ataque (fixo por cenário)
   depois_min: 2        # janelas cheias depois do ataque, no mínimo
 defesas:
-  reinicio_s: 4.0            # port_hopping (que reinicia o serviço) deixa o serviço fora do ar por 4 s. Com o
-                             # tempo da v3, a ação sai ~1 s depois da janela e a próxima começa 5 s depois:
-                             # a pausa cai quase toda FORA da medição (ver §17). Vale também para o rollback.
+  reinicio_s: 4.0            # port_hopping (que reinicia o serviço) deixa o serviço fora do ar por 4 s. Com a
+                             # ação logo antes da janela (action_timing: window), a janela de 2,5 s que vem
+                             # depois fica inteira fora do ar (exagera: na realidade ~53% do passo). Vale também
+                             # para o rollback de um port_hopping.
   port_remap: true           # ação port_remap: porta pública muda, só os clientes do grupo passam (o port_hopping de sempre continua)
   filtro_origem: true        # ações filtrar_origem (bloqueia) e limitar_origem (limita) nas origens marcadas pelo Snort
   limite_origem_mbps: 1.0    # taxa máxima de uma origem limitada (a sonda usa ~4 kbit/s)

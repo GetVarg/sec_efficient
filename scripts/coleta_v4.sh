@@ -66,7 +66,7 @@ check "processamento rápido (se a config pedir)"  '! grep -q "processing: rapid
 check "código importa"                        '.venv/bin/python -c "import scripts.run_simulation, scripts.schedule, scripts.monitor_coleta, scripts.vigia_v4" 2>/dev/null'
 check "escalonador relê o nº de simulações"    'grep -q -- "--slots-arquivo" scripts/schedule.py'
 check "snort.lua"                             '[ -f $CFG ]'
-check "config v4 (fases, defesas, tempo da v3)"  'grep -q "fases_em_janelas" $TIMING && grep -q "filtro_origem: true" $TIMING && grep -q "processing_budget_s: 5.0" $TIMING'
+check "config v4 (fases, defesas, tempo da v3)"  'grep -q "fases_em_janelas" $TIMING && grep -q "filtro_origem: true" $TIMING && grep -q "processing_budget_s: 5.0" $TIMING && grep -q "action_timing: window" $TIMING'
 check "filtro por grupo e fila por tamanho"     'grep -q "origens_filtradas" coord_seg_sla/net/smart_env_graph.py && grep -q -- "--tamanho" scripts/schedule.py'
 check "defesas da v4 no código"                  'grep -q "_reiniciar_com_pausa" coord_seg_sla/net/defenses_remtd.py && grep -q "def filtrar_origem" coord_seg_sla/net/smart_network/fabric_graph.py && grep -q "def fases_em_janelas" coord_seg_sla/experiments/scenarios.py'
 check "validação e melhor caso parados"          '! pgrep -f "[s]cripts.rollout_dt|[s]cripts.melhor_caso rodar" >/dev/null'
