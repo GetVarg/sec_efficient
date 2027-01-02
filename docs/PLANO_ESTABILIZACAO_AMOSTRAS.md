@@ -885,3 +885,23 @@ Leitura fixada antes: se os grandes da v4 na BOOK durante a janela sem uso ficar
 em uso acima disso → o uso explica; se os dois ficarem acima → não é o uso (ver hora do dia / estado do notebook);
 se os da v4 na BOOK ficarem ≈ v3 em qualquer horário → a instabilidade é só dos gêmeos (poucos pares) e R1 deve ser
 refeito com mais pares.
+
+### 18.4 Resultado da instabilidade do 00 (2/1, 13h20): o uso da BOOK NÃO é a causa
+Média de |SLA(t) − SLA(t−1)| nos runs 00 (mediana entre cenários):
+
+| | v3 | v4 |
+|---|---|---|
+| BOOK, grandes | 0,064 (n=108) | 0,076 (n=24) — 1,19× |
+| BOOK, grandes, 7h–12h | 0,063 (n=46) | 0,072 (n=17) |
+| BOOK, grandes, 12h–18h | 0,088 (n=12) | 0,079 (n=7) |
+| BOOK v4, grandes, sem uso (11h45–13h15) × em uso | — | 0,079 (n=9) × 0,072 (n=15) |
+| pc4, pequenos | 0,124 (n=14) | 0,132 (n=22) |
+| mint35, pequenos | 0,122 (n=125) | 0,081 (n=24) |
+
+Leitura (fixada em §18.3): a v4 na BOOK fica ≈ v3 no mesmo horário, e sem uso ≈ em uso → **não é o uso** e a
+medição limpa da v4 nos grandes não piorou; o R1 que falhou veio de 8 pares de gêmeos e deve ser refeito com mais
+pares. Observação à parte: na v3, a tarde (12h–18h, fim da coleta) foi mais instável nas duas máquinas (BOOK 0,088 ×
+0,060 de madrugada; pc4 0,163 × 0,112) — horário ou horas seguidas de coleta; acompanhar.
+**Decisões:** (1) a devolução dos grandes de dia (§18.2) fica CANCELADA — a condição não está associada a medição
+pior; os 24 cenários ficam. (2) A BOOK segue com 30% de gêmeos esta noite só para o R1 ter pares suficientes; volta
+a 5% depois. (3) R1 refeito amanhã cedo com todos os pares (`comparar_v3_v4`), mesma regra.
