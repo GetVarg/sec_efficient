@@ -42,7 +42,7 @@ def main(raizes):
                 continue
             meta, rows = load_run(pronto)
             hosts = len(((meta.get("scenario") or {}).get("network") or {}).get("switches") or ())
-            for r in rows[1:]:
+            for j, r in enumerate(rows[1:], 1):
                 a = (r.get("resources") or {}).get("cadence_late_s")
                 if a is None:
                     continue
@@ -55,7 +55,7 @@ def main(raizes):
                     grupos[f"AD, {acao}"].append(a)
                 por_hosts[hosts].append(a)
                 if a > 3.0:
-                    grandes.append((m["sid"], m["variant"], m["name"], r.get("t", "?"), a,
+                    grandes.append((m["sid"], m["variant"], m["name"], j, a,
                                     datetime.datetime.fromtimestamp(pronto.stat().st_mtime)))
         print(f"\n######## {raiz}")
         todos = [a for v in grupos.values() for a in v]
@@ -69,7 +69,7 @@ def main(raizes):
         if grandes:
             print(f"  atrasos > 3 s ({len(grandes)}): cenário, run, janela, atraso, hora em que o run terminou")
             for sid, var, nome, t, a, quando in sorted(grandes, key=lambda g: g[5]):
-                print(f"    {sid:<14} {var}-{nome:<16} t={t:<4} {a:5.1f} s  {quando:%d/%m %H:%M}")
+                print(f"    {sid:<14} {var}-{nome:<16} janela {t:<3} {a:5.1f} s  {quando:%d/%m %H:%M}")
 
 
 if __name__ == "__main__":
