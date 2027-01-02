@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Coleta v4 (docs/PLANO_ESTABILIZACAO_AMOSTRAS.md §14) — só se o melhor caso v4 passar.
 #
-# Cenários de TREINO de configs/split_v4.json (200, sorteados entre os 350 de treino da v3; validação e teste
-# são os mesmos 50/100 da v3), na fila `queue_v4` da mint35. Config configs/step_timing_v4.yaml: ataque de
+# Cenários de TREINO de configs/split_v4.json (os mesmos 350 de treino da v3; validação e teste também são os
+# mesmos 50/100), na fila `queue_v4` da mint35. Config configs/step_timing_v4.yaml: ataque de
 # 3–4 janelas, medição de 5 s, port hopping que remapeia, filtrar/limitar origem. Por cenário: 00 ×1,
 # A0 ×1, AD (mixture) ×5 em runs_v4/; gêmeos de controle em ~5% dos cenários (e nos 4 primeiros de cada
 # máquina) em runs_v4_gemeos/.

@@ -730,8 +730,7 @@ por config) e as ferramentas de diagnóstico (validar_coleta, aprendibilidade, c
 efeito_por_janela, carga_por_ataque, melhor_caso + oráculo).
 
 ## 14. Coleta v4 preparada (1/1, 23h — só dispara se o melhor caso v4 passar)
-- **Split** `configs/split_v4.json`: treino = 200 dos 350 de treino da v3 (sorteio fixo por sha256 do id);
-  validação e teste = os MESMOS 50 e 100 da v3 (comparáveis entre versões).
+- **Split** `configs/split_v4.json`: os MESMOS 350/50/100 da v3 (decisão do autor, 22h56: treino completo).
 - **Reps:** 5 AD (mixture) por cenário (decisão do autor; mais combinações de ações por cenário).
 - **Paralelismo:** BOOK 3, pc4 2, mint35 1 simulações (o processamento ficou 17–106× mais rápido desde que
   2 estouravam a CPU; com 1 simulação as máquinas ficam em ~20–30% de CPU).
@@ -743,3 +742,6 @@ efeito_por_janela, carga_por_ataque, melhor_caso + oráculo).
 - **Disparo:** `scripts/coleta_v4.sh` (fila `queue_v4` na mint35, saída `runs_v4/`).
 - **Pendente antes de TREINAR na v4:** `feasible_actions` reconstruir filtrar/limitar origem a partir dos
   recursos gravados (hoje o catálogo offline não as conhece).
+- **Encadeamento (1/1, 23h):** `scripts/depois_de.sh` espera a sessão tmux `val` (validação da v3) e o
+  `rollout_dt` terminarem em cada máquina e então dispara `melhor_caso.sh` (melhor caso v4) nela. A coleta v4
+  NÃO é encadeada: depende do resultado do melhor caso.
