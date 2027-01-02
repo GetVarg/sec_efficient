@@ -180,10 +180,12 @@ class FabricV2(Fabric):
         return cookie
 
     def desfiltrar(self, group, ips, cookie):
+        """Tira só os descartes destas origens (outro filtro do mesmo grupo, com o mesmo cookie, fica)."""
+        vip = self.services[group].vip
         for ip in ips:
             par = self.entrada(ip)
             if par:
-                of(par[1], "del-flows", f"cookie={cookie}/-1")
+                of(par[1], "del-flows", f"cookie={cookie}/-1,ip,nw_src={ip},nw_dst={vip}")
 
     def limitar_origem(self, ips, mbps):
         """Limita a taxa de saída de cada origem na sua porta de acesso (B); devolve as interfaces."""

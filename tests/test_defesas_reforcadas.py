@@ -75,11 +75,37 @@ def test_filtrar_e_limitar_origem_so_com_a_chave_e_com_origem_marcada(tmp_path, 
     assert Action(0, "filtrar_origem") in env.valid_actions() and Action(0, "limitar_origem") in env.valid_actions()
     env.apply(Action(0, "filtrar_origem"))
     assert chamadas[-1] == ("filtra", "g", ("10.9.9.9",))
-    assert Action(0, "limitar_origem") not in env.valid_actions()        # a origem já foi tratada
+    assert Action(0, "filtrar_origem") not in env.valid_actions()        # já filtrada para este grupo
+    assert Action(0, "limitar_origem") in env.valid_actions()            # limitar ainda muda algo (o host todo)
     env.apply(Action(None, "rollback"))
     assert chamadas[-1] == ("desfiltra", "g", ("10.9.9.9",), "ck")
+    assert Action(0, "filtrar_origem") in env.valid_actions()            # o rollback devolve a origem
     env.apply(Action(0, "limitar_origem"))
     assert chamadas[-1] == ("limita", ("10.9.9.9",), 2.0)
+    assert Action(0, "limitar_origem") not in env.valid_actions()
+
+
+def test_a_mesma_origem_atacando_dois_grupos_e_filtravel_nos_dois(tmp_path, monkeypatch):
+    """O filtro descarta só o tráfego para o VIP de UM grupo; já filtrar no 1º não pode esconder o 2º.
+    O limite age no host, então limitar uma vez já cobre os dois."""
+    env, _, _, _ = _env(tmp_path, monkeypatch)
+    net = env.fabric
+    outro = Service(1, "edge", ["c0", "c1"], [4, 5])
+    net.groups["k"] = ["h3"]
+    net.services["k"], net.paths["k"], net.candidates["k"] = outro, 0, [["z"]]
+    net.clients["h3"] = SimpleNamespace(IP=lambda: "10.0.1.1")
+    net.defesas = {"filtro_origem": True}
+    net.filtrar_origem = lambda g, ips: "ck"
+    net.desfiltrar = lambda g, ips, ck: None
+    net.limitar_origem = lambda ips, mbps: ["intf"]
+    net.deslimitar = lambda feitas: None
+    env.origens_marcadas = {"g": {"10.9.9.9"}, "k": {"10.9.9.9"}}
+    env.apply(Action(0, "filtrar_origem"))
+    assert Action(1, "filtrar_origem") in env.valid_actions()
+    env.apply(Action(1, "filtrar_origem"))
+    assert Action(1, "filtrar_origem") not in env.valid_actions()
+    env.apply(Action(0, "limitar_origem"))
+    assert Action(1, "limitar_origem") not in env.valid_actions()
 
 
 def test_modelo_da_v3_carrega_com_o_vocabulario_novo(tmp_path):

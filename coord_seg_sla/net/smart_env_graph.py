@@ -62,10 +62,19 @@ class SmartEnvV2(SmartEnv):
     def _defesas(self):
         return getattr(self.fabric, "defesas", None) or {}
 
-    def _novas_origens(self, grupo):
-        """Origens marcadas para o grupo que ainda não foram bloqueadas nem limitadas."""
+    def _novas_origens(self, grupo, kind):
+        """Origens marcadas para o grupo que a ação ainda não cobre.
+
+        O filtro vale por (grupo, origem): descarta só o tráfego da origem para o VIP DESTE grupo, então a
+        mesma origem atacando outro grupo continua filtrável lá. O limite vale por origem: restringe a
+        interface do host, e isso já cobre todos os grupos que ela ataca.
+        """
         marcadas = (getattr(self, "origens_marcadas", None) or {}).get(grupo, set())
-        return sorted(marcadas - getattr(self, "origens_tratadas", set()))
+        if kind == "filtrar_origem":
+            feitas = {ip for g, ip in getattr(self, "origens_filtradas", set()) if g == grupo}
+        else:
+            feitas = getattr(self, "origens_limitadas", set())
+        return sorted(marcadas - feitas)
 
     def _bw_limits(self, net, link):
         base = net.base_bandwidth[link]
@@ -88,8 +97,8 @@ class SmartEnvV2(SmartEnv):
                       if j != net.paths[name]]
             if self._defesas().get("port_remap") and not svc.restrito:
                 kinds += ["port_remap"]
-            if self._defesas().get("filtro_origem") and self._novas_origens(name):
-                kinds += ["filtrar_origem", "limitar_origem"]
+            if self._defesas().get("filtro_origem"):
+                kinds += [k for k in ("filtrar_origem", "limitar_origem") if self._novas_origens(name, k)]
             actions.extend(Action(i, k) for k in kinds)
         for k, link in enumerate(net.link_names):
             low, high, _ = self._bw_limits(net, link)
@@ -129,18 +138,20 @@ class SmartEnvV2(SmartEnv):
                 restore = partial(net.route, name, net.paths[name])
                 net.route(name, int(kind.split(":")[1]))
             elif kind in ("filtrar_origem", "limitar_origem"):
-                ips = self._novas_origens(name)
-                self.origens_tratadas = getattr(self, "origens_tratadas", set()) | set(ips)
+                ips = self._novas_origens(name, kind)
                 if kind == "filtrar_origem":
+                    chaves, atributo = {(name, ip) for ip in ips}, "origens_filtradas"
                     cookie = net.filtrar_origem(name, ips)
                     desfazer = partial(net.desfiltrar, name, ips, cookie)
                 else:
+                    chaves, atributo = set(ips), "origens_limitadas"
                     feitas = net.limitar_origem(ips, self._defesas().get("limite_origem_mbps", 1.0))
                     desfazer = partial(net.deslimitar, feitas)
+                setattr(self, atributo, getattr(self, atributo, set()) | chaves)
 
-                def restore(ips=ips, desfazer=desfazer):
+                def restore(chaves=chaves, atributo=atributo, desfazer=desfazer):
                     desfazer()
-                    self.origens_tratadas = self.origens_tratadas - set(ips)
+                    setattr(self, atributo, getattr(self, atributo) - chaves)
             elif kind == "port_remap":
                 service.restringir([net.clients[h].IP() for h in net.groups[name]])
                 restore = service.liberar
