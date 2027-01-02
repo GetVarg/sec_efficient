@@ -728,3 +728,18 @@ teste rápido (`teste_v4.py`, substituído pelo melhor caso v4) e a config `step
 **Fica:** port hopping que remapeia, fases em janelas inteiras, filtrar/limitar origem (todos opcionais
 por config) e as ferramentas de diagnóstico (validar_coleta, aprendibilidade, custo_ataque,
 efeito_por_janela, carga_por_ataque, melhor_caso + oráculo).
+
+## 14. Coleta v4 preparada (1/1, 23h — só dispara se o melhor caso v4 passar)
+- **Split** `configs/split_v4.json`: treino = 200 dos 350 de treino da v3 (sorteio fixo por sha256 do id);
+  validação e teste = os MESMOS 50 e 100 da v3 (comparáveis entre versões).
+- **Reps:** 5 AD (mixture) por cenário (decisão do autor; mais combinações de ações por cenário).
+- **Paralelismo:** BOOK 3, pc4 2, mint35 1 simulações (o processamento ficou 17–106× mais rápido desde que
+  2 estouravam a CPU; com 1 simulação as máquinas ficam em ~20–30% de CPU).
+- **Regra fixada antes:** nas primeiras ~2 h, por máquina, se a mediana de |ruído A0| dos gêmeos passar de
+  1,15 × 0,306 = 0,352 ou o ritmo passar de 5% das janelas atrasadas, a máquina volta para 1 simulação
+  (`echo 1 > coleta_v4.slots` e reiniciar a sessão). `scripts/ver_coleta_v4.sh` mostra o veredito por máquina
+  (`monitor_coleta juntar --regra-v4`). Os 4 primeiros cenários de cada máquina têm gêmeos, para o veredito
+  sair cedo.
+- **Disparo:** `scripts/coleta_v4.sh` (fila `queue_v4` na mint35, saída `runs_v4/`).
+- **Pendente antes de TREINAR na v4:** `feasible_actions` reconstruir filtrar/limitar origem a partir dos
+  recursos gravados (hoje o catálogo offline não as conhece).

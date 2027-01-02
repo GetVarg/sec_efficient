@@ -193,6 +193,29 @@ def julgar(gemeos):
     return "OK"
 
 
+# Regra de paralelismo da v4 (PLANO §14, fixada antes): por máquina, nas primeiras ~2 h, se a mediana de
+# |ruído A0| dos gêmeos passar de 1,15 × o da v3 (0,306) ou o ritmo passar de 5% das janelas atrasadas, a
+# máquina volta para 1 simulação.
+RUIDO_V3, FATOR_V4, RITMO_V4 = 0.306, 1.15, 0.05
+
+
+def regra_v4(medidas):
+    """Linhas com o veredito da regra de paralelismo da v4, máquina a máquina."""
+    L = [f"REGRA DA v4 (volta para 1 simulação se mediana |ruído A0| > {FATOR_V4 * RUIDO_V3:.3f} "
+         f"ou ritmo > {RITMO_V4:.0%}):"]
+    for nome, m in sorted(medidas.items()):
+        g = m.get("gemeos") or []
+        med = statistics.median(abs(x["ruido_a0"]) for x in g) if g else None
+        ritmo = m.get("ritmo_estourado")
+        falha = [f"ruído {med:.3f}" for _ in [0] if med is not None and med > FATOR_V4 * RUIDO_V3]
+        falha += [f"ritmo {ritmo:.0%}" for _ in [0] if ritmo is not None and ritmo > RITMO_V4]
+        estado = ("VOLTAR PARA 1 SIMULAÇÃO (" + ", ".join(falha) + ")" if falha
+                  else ("ainda sem gêmeos — espere" if med is None else "OK, pode manter"))
+        L.append(f"  {nome:<22} gêmeos {len(g):>2} | mediana |ruído A0| "
+                 f"{'—' if med is None else f'{med:.3f}'} | ritmo {'—' if ritmo is None else f'{ritmo:.0%}'} → {estado}")
+    return L
+
+
 CONSELHO = {
     "POUCOS": f"ainda poucos gêmeos (precisa de {MIN_GEMEOS}) — só acompanhe",
     "OK": "ruído típico no nível do piloto (ou abaixo)",
@@ -288,6 +311,7 @@ def main(argv=None):
     b.add_argument("--detalhe", action="store_true", help="lista cada par de gêmeos")
     b.add_argument("--desde", default=None,
                    help="só gêmeos terminados a partir de 'AAAA-MM-DD HH:MM' (p.ex. depois de uma mudança)")
+    b.add_argument("--regra-v4", action="store_true", help="acrescenta o veredito da regra de paralelismo da v4")
     args = p.parse_args(argv)
     if args.cmd == "medir":
         gem = args.gemeos or args.raiz.parent / f"{args.raiz.name}_gemeos"
@@ -316,6 +340,9 @@ def main(argv=None):
             m["gemeos"] = [g for g in m["gemeos"] if g.get("t", 0) >= t0]
         print(f"(gêmeos só a partir de {args.desde})")
     print(tabela(medidas, fila, args.total, args.detalhe))
+    if args.regra_v4:
+        print()
+        print("\n".join(regra_v4(medidas)))
 
 
 if __name__ == "__main__":

@@ -97,3 +97,17 @@ def test_aprendibilidade_pareia_com_o_a0_da_mesma_rep(tmp_path):
     assert runs["mixtureTrue"]["y"] > 0                                                    # LIMPO − ATAQUE
     so0 = carregar([a.parent], reps={0})
     assert len(so0) == 1 and so0[0]["rep0"]
+
+
+def test_regra_v4_do_paralelismo():
+    from scripts.monitor_coleta import regra_v4
+    g = lambda *v: [dict(ruido_a0=x) for x in v]
+    linhas = regra_v4({"book": dict(gemeos=g(0.2, -0.3, 0.25), ritmo_estourado=0.01),
+                       "pc4": dict(gemeos=g(0.5, -0.6, 0.4), ritmo_estourado=0.0),
+                       "mint35": dict(gemeos=g(0.1), ritmo_estourado=0.09),
+                       "x": dict(gemeos=[], ritmo_estourado=None)})
+    texto = "\n".join(linhas)
+    assert "book" in texto and "OK, pode manter" in [l for l in linhas if "book" in l][0]
+    assert "VOLTAR PARA 1" in [l for l in linhas if "pc4" in l][0]
+    assert "ritmo 9%" in [l for l in linhas if "mint35" in l][0] and "VOLTAR" in [l for l in linhas if "mint35" in l][0]
+    assert "ainda sem gêmeos" in [l for l in linhas if l.strip().startswith("x")][0]
