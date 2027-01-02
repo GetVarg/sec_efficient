@@ -8,6 +8,7 @@ quanto elas atrasam (mediana, p90, máximo). Serve para decidir se a folga preci
 Uso: python scripts/atrasos_ritmo.py <runs_maquina1> [<runs_maquina2> ...]
 """
 import collections
+import datetime
 import re
 import statistics
 import sys
@@ -34,6 +35,7 @@ def main(raizes):
     for raiz in map(Path, raizes):
         grupos = collections.defaultdict(list)
         por_hosts = collections.defaultdict(list)
+        grandes = []
         for pronto in raiz.glob("w*/*/pronto"):
             m = RUN.match(pronto.parent.name)
             if not m or not (pronto / "steps.csv").exists():
@@ -52,6 +54,9 @@ def main(raizes):
                 else:
                     grupos[f"AD, {acao}"].append(a)
                 por_hosts[hosts].append(a)
+                if a > 3.0:
+                    grandes.append((m["sid"], m["variant"], m["name"], r.get("t", "?"), a,
+                                    datetime.datetime.fromtimestamp(pronto.stat().st_mtime)))
         print(f"\n######## {raiz}")
         todos = [a for v in grupos.values() for a in v]
         print(_linha("TUDO", todos))
@@ -61,6 +66,10 @@ def main(raizes):
             print("  por nº de switches na topologia:")
             for h in sorted(por_hosts):
                 print(_linha(f"  {h} switches", por_hosts[h]))
+        if grandes:
+            print(f"  atrasos > 3 s ({len(grandes)}): cenário, run, janela, atraso, hora em que o run terminou")
+            for sid, var, nome, t, a, quando in sorted(grandes, key=lambda g: g[5]):
+                print(f"    {sid:<14} {var}-{nome:<16} t={t:<4} {a:5.1f} s  {quando:%d/%m %H:%M}")
 
 
 if __name__ == "__main__":
